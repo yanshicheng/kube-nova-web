@@ -344,7 +344,7 @@
                         <line x1="16" y1="17" x2="8" y2="17"></line>
                       </svg>
                     </div>
-                    <span>部署文档</span>
+                    <span>文档</span>
                     <svg
                       width="14"
                       height="14"

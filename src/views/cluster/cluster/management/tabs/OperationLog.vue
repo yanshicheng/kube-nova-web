@@ -198,10 +198,10 @@
       <el-select v-model="filterStatus" placeholder="状态" style="width: 120px">
         <el-option :value="-1" label="全部状态" />
         <el-option :value="1" label="成功"
-          ><span class="status-option success"><CheckCircle :size="14" /> 成功</span></el-option
+          ><span class="status-option success">成功</span></el-option
         >
         <el-option :value="0" label="失败"
-          ><span class="status-option fail"><XCircle :size="14" /> 失败</span></el-option
+          ><span class="status-option fail"> 失败</span></el-option
         >
       </el-select>
       <div class="total-badge" v-if="total > 0">共 {{ total }} 条</div>
@@ -221,7 +221,6 @@
                 <span class="time">{{ formatTime(log.createdAt).split(' ')[1] }}</span>
                 <div class="status-line">
                   <div class="status-dot" :class="log.status === 1 ? 'success' : 'fail'">
-                    <component :is="log.status === 1 ? CheckCircle : XCircle" :size="12" />
                   </div>
                   <div class="line"></div>
                 </div>

@@ -180,6 +180,16 @@
           <span>{{ syncLoading ? '同步中' : '同步' }}</span>
         </button>
 
+        <!-- 新增定价按钮 -->
+        <button
+          class="btn-pricing"
+          @click.stop="handlePricing"
+          :disabled="syncLoading || deleteLoading"
+        >
+          <DollarSign />
+          <span>定价</span>
+        </button>
+
         <button
           class="btn-delete"
           :class="{ loading: deleteLoading }"
@@ -222,7 +232,8 @@
     Terminal,
     ArrowRight,
     RefreshCw,
-    Clock
+    Clock,
+    DollarSign
   } from 'lucide-vue-next'
   import type { Cluster } from '@/api/manager/cluster'
   import {
@@ -242,6 +253,7 @@
     (e: 'sync', cluster: Cluster): void
     (e: 'delete', cluster: Cluster): void
     (e: 'update-avatar', cluster: Cluster): void
+    (e: 'pricing', cluster: Cluster): void
   }
 
   const props = defineProps<Props>()
@@ -360,6 +372,12 @@
     } finally {
       avatarLoading.value = false
     }
+  }
+
+  // 定价按钮点击事件
+  const handlePricing = () => {
+    if (props.syncLoading || deleteLoading.value) return
+    emit('pricing', props.cluster)
   }
 </script>
 
@@ -696,6 +714,18 @@
             &.loading {
               background: #409eff;
               color: white;
+            }
+          }
+
+          /* 新增定价按钮样式 */
+          &.btn-pricing {
+            background: #fef3c7;
+            color: #d97706;
+
+            &:hover:not(:disabled) {
+              background: #f59e0b;
+              color: white;
+              transform: scale(1.05);
             }
           }
 
