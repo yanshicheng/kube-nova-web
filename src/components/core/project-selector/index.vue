@@ -1,6 +1,7 @@
 <template>
   <div class="art-project-selector">
     <ElSelect
+      ref="selectRef"
       v-model="selectedProjectId"
       filterable
       clearable
@@ -35,7 +36,7 @@
 </template>
 
 <script setup lang="ts">
-  import { ref, onMounted, watch, computed } from 'vue'
+  import { ref, onMounted, onUnmounted, watch, computed, nextTick } from 'vue'
   import { ElSelect, ElOption, ElMessage } from 'element-plus'
   import { useProjectStore } from '@/store/modules/project'
   import { mittBus } from '@/utils/sys'
@@ -50,6 +51,7 @@
   const loading = computed(() => projectStore.loading)
 
   const selectedProjectId = ref<number | undefined>()
+  const selectRef = ref<InstanceType<typeof ElSelect> | null>(null)
 
   watch(selectedProject, (newVal) => {
     if (newVal) {
@@ -59,15 +61,46 @@
     }
   })
 
+  /**
+   * 打开项目选择器下拉框
+   */
+  const openSelector = async () => {
+    console.log('[ArtProjectSelector] 收到打开下拉框事件')
+
+    await projectStore.fetchProjects()
+    console.log('[ArtProjectSelector] 项目数据加载完成，项目数量:', projects.value.length)
+
+    await nextTick()
+
+    if (selectRef.value) {
+      console.log('[ArtProjectSelector] selectRef 存在')
+      // 直接设置 expanded 属性打开下拉框
+      ;(selectRef.value as any).expanded = true
+      console.log('[ArtProjectSelector] 已设置 expanded = true')
+    } else {
+      console.error('[ArtProjectSelector] selectRef 不存在！')
+    }
+  }
+
   onMounted(async () => {
+    console.log('[ArtProjectSelector] 组件已挂载')
+
     await projectStore.fetchProjects()
 
     if (selectedProject.value) {
       selectedProjectId.value = selectedProject.value.id
     }
+
+    // 注册事件监听
+    mittBus.on('openProjectSelector', openSelector)
+    console.log('[ArtProjectSelector] 已注册 openProjectSelector 事件监听')
   })
 
-  // 处理下拉框显示/隐藏
+  onUnmounted(() => {
+    mittBus.off('openProjectSelector', openSelector)
+    console.log('[ArtProjectSelector] 已移除 openProjectSelector 事件监听')
+  })
+
   const handleVisibleChange = async (visible: boolean) => {
     if (visible) {
       await projectStore.fetchProjects()

@@ -700,10 +700,6 @@
                 <span class="label">超分配总量</span>
                 <span class="value">{{ formatCPU(resourceStats.gpu.capacityTotal) }}</span>
               </div>
-              <div class="info-item">
-                <span class="label">实际使用总量</span>
-                <span class="value">{{ formatCPU(resourceStats.gpu.usedTotal) }}</span>
-              </div>
               <div class="info-item highlight">
                 <span class="label">剩余总量</span>
                 <span class="value success">{{

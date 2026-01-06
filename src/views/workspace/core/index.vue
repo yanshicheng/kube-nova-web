@@ -95,21 +95,15 @@
         <ElSkeleton :rows="8" animated />
       </div>
 
-      <!-- 未选择工作空间的提示 -->
+      <!-- 未完成选择时显示引导提示 -->
       <div v-else-if="!isWorkspaceReady" class="empty-state">
-        <ElEmpty description=" ">
-          <template #image>
-            <div class="empty-icon">
-              <Layers :size="64" />
-            </div>
-          </template>
-          <template #description>
-            <div class="empty-description">
-              <h3>请先选择集群和工作空间</h3>
-              <p>通过上方的选择器选择集群和工作空间后,即可管理 Kubernetes 资源</p>
-            </div>
-          </template>
-        </ElEmpty>
+        <SelectionGuideState
+          level="project-cluster-workspace"
+          :project="selectedProject"
+          :cluster="managementStore.selectedCluster"
+          :workspace="managementStore.selectedWorkspace"
+          resource-name="Kubernetes 配置"
+        />
       </div>
 
       <!-- Tab内容 -->
@@ -232,6 +226,7 @@
   import ServiceAccountManagement from './serviceaccount/index.vue'
   import RoleManagement from './role/index.vue'
   import RoleBindingManagement from './rolebinding/index.vue'
+  import SelectionGuideState from '@/components/SelectionGuideState/index.vue'
 
   defineOptions({ name: 'CoreConfigPage' })
 
@@ -286,7 +281,7 @@
     )
   })
 
-  // 添加所有标签页到 loadedTabs
+  // 标签页懒加载标记
   const loadedTabs = ref({
     configmap: false,
     secret: false,
@@ -298,7 +293,7 @@
     rolebinding: false
   })
 
-  // 添加所有标签页到 refreshTriggers
+  // 标签页刷新触发器
   const refreshTriggers = ref({
     configmap: 0,
     secret: 0,
@@ -359,7 +354,7 @@
           if (cluster) {
             managementStore.setCluster(cluster, true)
           } else {
-            console.warn('⚠️ 缓存的集群不存在，清空选择')
+            console.warn('缓存的集群不存在，清空选择')
             saveToStorage(STORAGE_KEY_CLUSTER, null)
             saveToStorage(STORAGE_KEY_WORKSPACE, null)
             saveToStorage(STORAGE_KEY_TAB, null)
@@ -369,7 +364,7 @@
         }
       }
     } catch (error) {
-      console.error('❌ 加载集群失败:', error)
+      console.error('加载集群失败:', error)
       clusters.value = []
     } finally {
       loadingClusters.value = false
@@ -442,14 +437,14 @@
             await nextTick()
             loadedTabs.value[activeTab.value as keyof typeof loadedTabs.value] = true
           } else {
-            console.warn('⚠️ 缓存的工作空间不存在，清空选择')
+            console.warn('缓存的工作空间不存在，清空选择')
             saveToStorage(STORAGE_KEY_WORKSPACE, null)
             managementStore.setWorkspace(null)
           }
         }
       }
     } catch (error) {
-      console.error('❌ 加载工作空间失败:', error)
+      console.error('加载工作空间失败:', error)
       workspaces.value = []
     } finally {
       loadingWorkspaces.value = false
@@ -537,7 +532,7 @@
       await Promise.all([projectStore.ensureInitialized(), managementStore.ensureInitialized()])
 
       if (!selectedProject.value) {
-        console.warn('⚠️ 未选择项目，清空所有状态')
+        console.warn('未选择项目，清空所有状态')
         saveToStorage(STORAGE_KEY_CLUSTER, null)
         saveToStorage(STORAGE_KEY_WORKSPACE, null)
         saveToStorage(STORAGE_KEY_TAB, null)
@@ -550,7 +545,7 @@
         await loadWorkspaces()
       }
     } catch (error) {
-      console.error('❌ 页面初始化失败:', error)
+      console.error('页面初始化失败:', error)
     } finally {
       setTimeout(() => {
         isInitializing.value = false
@@ -662,6 +657,53 @@
         flex-shrink: 0;
       }
     }
+
+    .main-content-card {
+      flex: 1;
+      overflow: hidden;
+
+      :deep(.el-card__body) {
+        height: 100%;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .loading-state {
+        padding: 40px;
+      }
+
+      .empty-state {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .config-tabs {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+
+        :deep(.el-tabs__header) {
+          padding: 0 20px;
+          margin: 0;
+          background: #fafafa;
+          border-bottom: 1px solid #e4e7ed;
+          flex-shrink: 0;
+        }
+
+        :deep(.el-tabs__content) {
+          flex: 1;
+          overflow-y: auto;
+          padding: 16px;
+        }
+
+        .tab-content-wrapper {
+          min-height: 400px;
+        }
+      }
+    }
   }
 
   @media (max-width: 1200px) {
@@ -679,7 +721,7 @@
 </style>
 
 <style lang="scss">
-  /* Core Config - 集群下拉菜单样式 */
+  /* Core Config 集群下拉菜单样式 */
   .core-config-cluster-dropdown {
     min-width: 400px !important;
 
@@ -757,7 +799,7 @@
     }
   }
 
-  /* Core Config - 工作空间下拉菜单样式 */
+  /* Core Config 工作空间下拉菜单样式 */
   .core-config-workspace-dropdown {
     min-width: 400px !important;
 

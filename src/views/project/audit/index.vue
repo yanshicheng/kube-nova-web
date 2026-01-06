@@ -1,16 +1,14 @@
 <template>
   <div class="audit-log-page art-full-height">
-    <!-- 未选择项目提示 -->
+    <!-- 未选择项目时显示引导提示 -->
     <template v-if="!selectedProject">
       <ElCard shadow="never" class="empty-project-card">
-        <ElEmpty description="请先选择项目" :image-size="140">
-          <template #description>
-            <div class="empty-description">
-              <p>您需要先选择一个项目才能查看审计日志</p>
-              <p class="empty-hint">请从顶部导航栏选择项目</p>
-            </div>
-          </template>
-        </ElEmpty>
+        <SelectionGuideState
+          level="project"
+          :project="selectedProject"
+          resource-name="审计日志"
+          :show-progress="false"
+        />
       </ElCard>
     </template>
 
@@ -153,6 +151,7 @@
   import { formatTimestamp } from '@/utils/format'
   import AuditSearch from './modules/audit-search.vue'
   import { useAuditLogTableConfig } from './modules/table-config'
+  import SelectionGuideState from '@/components/SelectionGuideState/index.vue'
 
   defineOptions({ name: 'ProjectAuditLog' })
 
@@ -170,7 +169,7 @@
   // 已选择的行
   const selectedIds = ref<number[]>([])
 
-  // 搜索表单 - workspaceId 和 status 默认 -1
+  // 搜索表单
   const searchForm = ref({
     clusterUuid: undefined,
     workspaceId: -1,
@@ -266,7 +265,6 @@
   // 获取数据
   const getData = async () => {
     if (!selectedProject.value) {
-      console.warn('⚠️ 未选择项目，无法查询审计日志')
       data.value = []
       pagination.value.total = 0
       return
@@ -279,13 +277,12 @@
         pageSize: pagination.value.size,
         orderField: 'id',
         isAsc: false,
-        ...searchParams.value // searchParams 里已经包含 projectId 了
+        ...searchParams.value
       }
 
       const response = await searchProjectAuditLogApi(params)
       data.value = response.items || []
       pagination.value.total = response.total || 0
-    } catch (error) {
     } finally {
       loading.value = false
     }
@@ -298,9 +295,6 @@
 
   // 搜索处理
   const handleSearch = (params: Record<string, any>) => {
-    console.log('🔍 收到搜索参数:', params)
-
-    // ⭐ 确保 projectId 存在
     if (!params.projectId) {
       ElMessage.warning('请先选择项目')
       return
@@ -316,7 +310,6 @@
     if (!selectedProject.value) {
       searchParams.value = {}
     } else {
-      // ⭐ 重置但保留 projectId
       searchParams.value = {
         projectId: selectedProject.value.id,
         workspaceId: -1,
@@ -345,9 +338,7 @@
   watch(
     selectedProject,
     (newProject, oldProject) => {
-      // 项目切换时重置搜索和分页
       if (newProject?.id !== oldProject?.id) {
-        // ⭐ 重新初始化 searchParams，包含新项目的 ID
         if (newProject) {
           searchParams.value = {
             projectId: newProject.id,
@@ -362,7 +353,6 @@
         pagination.value.current = 1
         selectedIds.value = []
 
-        // 重新加载数据
         if (newProject) {
           getData()
         } else {
@@ -377,7 +367,6 @@
   // 初始化
   onMounted(() => {
     if (selectedProject.value) {
-      // ⭐ 初始化 searchParams，包含 projectId 和默认值
       searchParams.value = {
         projectId: selectedProject.value.id,
         workspaceId: -1,
@@ -400,22 +389,11 @@
     align-items: center;
     justify-content: center;
 
-    .empty-description {
+    :deep(.el-card__body) {
+      width: 100%;
       display: flex;
-      flex-direction: column;
       align-items: center;
-      gap: 8px;
-
-      p {
-        margin: 0;
-        font-size: 15px;
-        color: #606266;
-
-        &.empty-hint {
-          font-size: 13px;
-          color: #909399;
-        }
-      }
+      justify-content: center;
     }
   }
 

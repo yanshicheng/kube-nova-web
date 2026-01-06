@@ -348,9 +348,11 @@ export async function updateClusterAuthInfoApi(data: UpdateClusterAuthInfoReques
  */
 export async function deleteClusterApi(id: number) {
   return request.del<string>({
-    url: `${CLUSTER_BASE_PATH}/${id}`
+    url: `${CLUSTER_BASE_PATH}/${id}`,
+    timeout: 600000
   })
 }
+
 
 /**
  * 获取集群详情

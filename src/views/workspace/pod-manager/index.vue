@@ -1,4 +1,3 @@
-<!-- /Users/devops/data/project/vue/art-design-pro/src/views/workspace/pod-manager/index.vue -->
 <template>
   <div class="pod-manager-page art-full-height">
     <!-- 面包屑式选择器 -->
@@ -172,16 +171,15 @@
       </ElCard>
     </template>
 
-    <!-- 空状态 -->
+    <!-- 空状态 - 使用 SelectionGuideState -->
     <div v-else class="empty-container">
-      <ElEmpty description="请选择工作空间" :image-size="140">
-        <template #description>
-          <div class="empty-description">
-            <Box :size="32" style="color: #c0c4cc; margin-bottom: 12px" />
-            <p>请从上方下拉框中选择集群和工作空间</p>
-          </div>
-        </template>
-      </ElEmpty>
+      <SelectionGuideState
+        level="project-cluster-workspace"
+        :project="selectedProject"
+        :cluster="selectedCluster"
+        :workspace="selectedWorkspace"
+        resource-name="Pod"
+      />
     </div>
 
     <!-- 容器列表查看对话框 -->
@@ -193,7 +191,6 @@
       @retry="handleViewContainers(selectedPod!)"
     />
 
-    <!-- 统一的 YAML 查看对话框 -->
     <ElDialog
       v-model="yamlDialog.visible"
       :title="yamlDialog.title"
@@ -233,9 +230,6 @@
 </template>
 
 <script setup lang="ts">
-  // 文件: /views/workspace/pod-manager/index.vue
-  // 🔥 已更新：所有 Pod 操作改为使用 clusterUuid
-
   import { ref, reactive, computed, watch, onMounted, onActivated, onUnmounted, h } from 'vue'
   import type { VNode } from 'vue'
   import { useRouter } from 'vue-router'
@@ -278,6 +272,7 @@
   import ContainerViewer from '@/views/workspace/application/components/version/tabs/common/components/container-viewer.vue'
   import InjectEphemeral from '@/views/workspace/application/components/version/tabs/common/components/inject-ephemeral.vue'
   import PodLogViewer from '@/views/workspace/application/components/version/tabs/common/components/pod-log-viewer.vue'
+  import SelectionGuideState from '@/components/SelectionGuideState/index.vue'
   import {
     searchProjectClusterApi,
     searchProjectWorkspaceApi,
@@ -305,11 +300,9 @@
   const projectStore = useProjectStore()
   const selectedProject = computed(() => projectStore.selectedProject)
 
-  // 🔥 本地存储的 key
   const STORAGE_KEY_CLUSTER = 'pod-manager-selected-cluster'
   const STORAGE_KEY_WORKSPACE = 'pod-manager-selected-workspace'
 
-  // 🔥 工具函数:从 localStorage 加载
   function loadFromStorage(key: string): number | null {
     try {
       const value = localStorage.getItem(key)
@@ -319,7 +312,6 @@
     }
   }
 
-  // 🔥 工具函数:保存到 localStorage
   function saveToStorage(key: string, value: number | null) {
     try {
       if (value !== null) {
@@ -327,8 +319,7 @@
       } else {
         localStorage.removeItem(key)
       }
-    } catch (error) {
-    }
+    } catch (error) {}
   }
 
   // 数据状态
@@ -531,8 +522,7 @@
           clusterId: String(selectedCluster.value.id)
         }
       })
-    } catch (error) {
-    }
+    } catch (error) {}
   }
 
   // 表格列配置
@@ -907,8 +897,7 @@
 
       window.open(routeData.href, '_blank', 'noopener,noreferrer')
       ElMessage.success({ message: '终端已在新标签页打开', duration: 2000 })
-    } catch (error) {
-    }
+    } catch (error) {}
   }
 
   // 文件管理
@@ -937,8 +926,7 @@
 
       window.open(routeData.href, '_blank', 'noopener,noreferrer')
       ElMessage.success({ message: '文件管理器已在新标签页打开', duration: 2000 })
-    } catch (error) {
-    }
+    } catch (error) {}
   }
 
   // 注入临时容器
