@@ -283,14 +283,15 @@
         </div>
       </ElCard>
 
-      <!-- 未选择仓库的空状态 -->
+      <!-- 未选择仓库的空状态 - 使用 SelectionGuideState -->
       <div v-else class="empty-container">
-        <ElEmpty description="请先选择集群和镜像仓库">
-          <template #image>
-            <Database :size="100" :stroke-width="1" style="color: #c0c4cc" />
-          </template>
-          <p class="empty-hint">选择集群后，系统会自动加载该集群绑定的镜像仓库</p>
-        </ElEmpty>
+        <SelectionGuideState
+          level="project-cluster-registry"
+          :project="selectedProject"
+          :cluster="selectedClusterObject"
+          :registry="selectedRegistryUuid"
+          resource-name="镜像项目"
+        />
       </div>
     </div>
   </div>
@@ -329,6 +330,7 @@
   } from '@/api'
   import { searchProjectClusterApi } from '@/api'
   import { useProjectStore } from '@/store/modules/project'
+  import SelectionGuideState from '@/components/SelectionGuideState/index.vue'
   import dayjs from 'dayjs'
 
   const router = useRouter()
@@ -376,6 +378,12 @@
   // 获取当前选中的镜像仓库
   const currentRegistry = computed(() => {
     return registries.value.find((r) => r.uuid === selectedRegistryUuid.value)
+  })
+
+  // 获取当前选中的集群对象（用于 SelectionGuideState）
+  const selectedClusterObject = computed(() => {
+    if (!selectedClusterUuid.value) return null
+    return clusters.value.find((c) => c.clusterUuid === selectedClusterUuid.value) || null
   })
 
   // ========== 监听项目变化 ==========
@@ -447,7 +455,6 @@
       registries.value = registryClusters
         .map((item) => item.registry)
         .filter((registry): registry is ContainerRegistry => !!registry)
-
 
       // 如果只有一个仓库，自动选中
       if (registries.value.length === 1) {

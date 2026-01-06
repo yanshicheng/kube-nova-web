@@ -37,11 +37,21 @@
  * - openSearchDialog: 打开搜索对话框
  * - openChat: 打开聊天窗口
  * - openLockScreen: 打开锁屏
+ * - openProjectSelector: 打开项目选择器下拉框
+ * - projectChanged: 项目切换事件
  *
  * @module utils/sys/mittBus
  * @author Kube Nova Team
  */
 import mitt, { type Emitter } from 'mitt'
+
+// 项目类型定义
+interface Project {
+  id: number
+  name: string
+  isSystem?: number
+  [key: string]: any
+}
 
 // 定义事件类型映射
 type Events = {
@@ -55,6 +65,10 @@ type Events = {
   openChat: void
   // 打开锁屏事件 - 无参数
   openLockScreen: void
+  // 打开项目选择器下拉框事件 - 无参数
+  openProjectSelector: void
+  // 项目切换事件 - 传递项目对象或 null
+  projectChanged: Project | null
 }
 
 // 创建类型安全的事件总线实例

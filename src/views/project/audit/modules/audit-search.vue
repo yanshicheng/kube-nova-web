@@ -59,7 +59,7 @@
   const statusOptions = [
     { label: '全部', value: -1 },
     { label: '成功', value: 1 },
-    { label: '失败', value: 0 }
+    { label: '失败', value: 2 }
   ]
 
   // 时间快捷选项

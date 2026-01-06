@@ -200,7 +200,7 @@
         <el-option :value="1" label="成功"
           ><span class="status-option success">成功</span></el-option
         >
-        <el-option :value="0" label="失败"
+        <el-option :value="2" label="失败"
           ><span class="status-option fail"> 失败</span></el-option
         >
       </el-select>

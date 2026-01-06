@@ -1,27 +1,25 @@
-<!-- /views/workspace/management/index.vue -->
 <template>
   <div class="workspace-container">
-    <!-- 页面头部 -->
-    <div class="page-header">
-      <div class="header-content">
-        <h1 class="page-title">
-          <ElIcon>
-            <FolderOpened />
-          </ElIcon>
-          工作空间管理
-        </h1>
-        <div class="header-actions">
-          <!-- 集群选择器 - 只在有项目时显示 -->
+    <!-- 面包屑式选择器 -->
+    <div class="breadcrumb-selector">
+      <div class="breadcrumb-content">
+        <!-- 集群选择 -->
+        <div class="breadcrumb-item">
+          <span class="breadcrumb-label">
+            <Server :size="14" />
+            集群
+          </span>
           <ElSelect
-            v-if="selectedProject && clusters.length > 0"
             v-model="selectedClusterId"
-            placeholder="请选择集群"
+            placeholder="选择集群"
             clearable
-            style="width: 200px"
+            size="default"
+            :disabled="!selectedProject"
+            :loading="loadingClusters"
             @change="handleClusterChange"
             @clear="handleClusterClear"
-            :loading="loadingClusters"
             popper-class="workspace-mgmt-cluster-dropdown"
+            class="breadcrumb-select"
           >
             <ElOption
               v-for="cluster in clusters"
@@ -29,71 +27,49 @@
               :label="cluster.clusterName"
               :value="cluster.id"
             >
-              <div class="cluster-option-mini">
-                <span class="cluster-name">{{ cluster.clusterName }}</span>
-                <ElTag size="small" type="info">{{ cluster.clusterUuid.slice(0, 8) }}</ElTag>
+              <div class="cluster-option">
+                <span class="option-name">{{ cluster.clusterName }}</span>
+                <span class="option-meta">
+                  CPU {{ cluster.cpuCapacity }}核 · 内存 {{ cluster.memCapacity }}GB
+                </span>
               </div>
             </ElOption>
           </ElSelect>
-
-          <!-- 没有集群时的提示 -->
-          <ElButton
-            v-if="selectedProject && clusters.length === 0 && !loadingClusters"
-            type="warning"
-            :icon="Setting"
-            disabled
-          >
-            没有集群资源,请先添加
-          </ElButton>
-
-          <ElButton
-            v-if="selectedProject && selectedCluster"
-            type="primary"
-            :icon="Plus"
-            @click="handleCreate"
-          >
-            创建工作空间
-          </ElButton>
-          <ElButton :icon="Refresh" @click="refreshData">刷新</ElButton>
         </div>
       </div>
-      <p class="page-description">管理 Kubernetes 命名空间，为您的应用提供独立的运行环境</p>
-    </div>
 
-    <!-- 项目选择提示 -->
-    <div v-if="!selectedProject" class="empty-state">
-      <ElCard shadow="never">
-        <ElEmpty description="">
-          <template #image>
-            <ElIcon :size="100" color="#c0c4cc"><Select /></ElIcon>
-          </template>
-          <template #default>
-            <div class="empty-content">
-              <h3>请先选择一个项目</h3>
-              <p>从顶部导航栏选择项目后，即可管理该项目下的所有工作空间</p>
-            </div>
-          </template>
-        </ElEmpty>
-      </ElCard>
-    </div>
-
-    <!-- 集群选择提示 -->
-    <div v-else-if="clusters.length === 0 && !loadingClusters" class="cluster-selection">
-      <ElCard shadow="never">
-        <ElEmpty description="该项目暂无可用集群资源">
-          <ElButton type="primary" :icon="Setting">配置集群资源</ElButton>
-        </ElEmpty>
-      </ElCard>
+      <!-- 操作按钮 -->
+      <div class="breadcrumb-actions">
+        <ElTooltip content="创建工作空间" placement="bottom">
+          <ElButton
+            type="primary"
+            :icon="Plus"
+            circle
+            size="default"
+            :disabled="!selectedCluster"
+            @click="handleCreate"
+          />
+        </ElTooltip>
+        <ElTooltip content="刷新数据" placement="bottom">
+          <ElButton
+            :icon="RefreshCw"
+            circle
+            size="default"
+            :loading="loading"
+            @click="refreshData"
+          />
+        </ElTooltip>
+      </div>
     </div>
 
     <!-- 工作空间内容 -->
-    <div v-else-if="selectedCluster" class="workspace-content">
+    <template v-if="selectedCluster">
       <!-- 顶部信息栏 -->
       <ElCard class="info-bar" shadow="never">
         <div class="info-items">
           <div class="info-item">
             <span class="label">当前项目：</span>
-            <span class="value">{{ selectedProject.name }}</span>
+            <span class="value">{{ selectedProject?.name }}</span>
           </div>
           <ElDivider direction="vertical" />
           <div class="info-item">
@@ -121,15 +97,11 @@
         <div class="view-switcher">
           <ElRadioGroup v-model="viewMode" @change="handleViewModeChange">
             <ElRadioButton value="card">
-              <ElIcon>
-                <Grid />
-              </ElIcon>
+              <Grid :size="14" style="margin-right: 4px" />
               卡片视图
             </ElRadioButton>
             <ElRadioButton value="list">
-              <ElIcon>
-                <List />
-              </ElIcon>
+              <List :size="14" style="margin-right: 4px" />
               列表视图
             </ElRadioButton>
           </ElRadioGroup>
@@ -146,6 +118,16 @@
         @manage="handleManage"
         @create="handleCreate"
         @refresh="handleRefresh"
+      />
+    </template>
+
+    <!-- 空状态 - 使用 SelectionGuideState -->
+    <div v-else class="empty-container">
+      <SelectionGuideState
+        level="project-cluster"
+        :project="selectedProject"
+        :cluster="selectedCluster"
+        resource-name="工作空间"
       />
     </div>
 
@@ -166,7 +148,13 @@
   import { ref, computed, watch, onMounted, onActivated } from 'vue'
   import { useRouter } from 'vue-router'
   import { ElMessage, ElMessageBox } from 'element-plus'
-  import { Plus, Refresh, FolderOpened, Select, Grid, List, Setting } from '@element-plus/icons-vue'
+  import {
+    Server,
+    RefreshCw,
+    Plus,
+    Grid,
+    List
+  } from 'lucide-vue-next'
   import { useProjectStore } from '@/store/modules/project'
   import {
     searchProjectClusterApi,
@@ -178,6 +166,7 @@
   import CardView from './subpage/card.vue'
   import ListView from './subpage/list.vue'
   import WorkspaceDialog from './subpage/dialog/index.vue'
+  import SelectionGuideState from '@/components/SelectionGuideState/index.vue'
   import { parseCpu, parseMemory } from '@/utils/resource'
 
   defineOptions({ name: 'WorkspaceIndex' })
@@ -197,7 +186,6 @@
     }
   }
 
-  // 🔥 工具函数：保存到 localStorage
   function saveToStorage(key: string, value: number | null) {
     try {
       if (value !== null) {
@@ -213,7 +201,6 @@
   // 项目相关
   const selectedProject = computed(() => projectStore.selectedProject)
 
-  // 🔥 本地状态
   const clusters = ref<ProjectCluster[]>([])
   const selectedClusterId = ref<number | null>(null)
   const selectedCluster = ref<ProjectCluster | null>(null)
@@ -225,7 +212,7 @@
   const isInitializing = ref(false)
   const hasCompletedInitialLoad = ref(false)
 
-  // 视图模式（可以本地管理或者存储到localStorage）
+  // 视图模式
   const viewMode = ref<'card' | 'list'>('card')
 
   // 对话框状态
@@ -270,7 +257,6 @@
   const memUsageType = computed(() => getUsageType(memUsagePercent.value))
   const storageUsageType = computed(() => getUsageType(storageUsagePercent.value))
 
-  // 🔥 修复：监听项目变化
   watch(selectedProject, async (newProject, oldProject) => {
     // 如果正在初始化，跳过
     if (isInitializing.value) {
@@ -279,7 +265,6 @@
 
     // 如果项目真的发生了变化
     if (newProject?.id !== oldProject?.id) {
-
       // 清除存储
       saveToStorage(STORAGE_KEY_CLUSTER, null)
 
@@ -287,6 +272,7 @@
       selectedClusterId.value = null
       selectedCluster.value = null
       workspaces.value = []
+      clusters.value = []
 
       // 只有在项目存在时才加载集群
       if (newProject) {
@@ -299,8 +285,6 @@
           saveToStorage(STORAGE_KEY_CLUSTER, clusters.value[0].id)
           await loadWorkspaces()
         }
-      } else {
-        clusters.value = []
       }
     }
   })
@@ -324,7 +308,6 @@
       })
       clusters.value = response || []
 
-      // 🔥 关键修复：只在初始化时恢复缓存的集群
       if (isInitializing.value) {
         const savedClusterId = loadFromStorage(STORAGE_KEY_CLUSTER)
         if (savedClusterId && typeof savedClusterId === 'number') {
@@ -360,7 +343,6 @@
 
   // 处理集群选择
   const handleClusterChange = async (clusterId: number | null) => {
-
     saveToStorage(STORAGE_KEY_CLUSTER, clusterId)
 
     if (clusterId) {
@@ -382,7 +364,6 @@
 
   // 清除集群选择
   const handleClusterClear = () => {
-
     selectedCluster.value = null
     workspaces.value = []
 
@@ -517,7 +498,6 @@
       if (selectedClusterId.value) {
         await loadWorkspaces()
       }
-
     } catch (error) {
       console.error('❌ 页面初始化失败:', error)
     } finally {
@@ -529,7 +509,6 @@
     }
   }
 
-  // 🔥 新增：清理存储的函数
   const clearAllStorage = () => {
     saveToStorage(STORAGE_KEY_CLUSTER, null)
 
@@ -539,12 +518,10 @@
     workspaces.value = []
   }
 
-  // 🔥 暴露清理函数供外部调用
   defineExpose({
     clearAllStorage
   })
 
-  // 🔥 修复：只初始化一次
   let initPromise: Promise<void> | null = null
 
   onMounted(async () => {
@@ -555,7 +532,6 @@
   })
 
   onActivated(async () => {
-
     if (!hasCompletedInitialLoad.value) {
       if (!initPromise) {
         initPromise = initPage()
@@ -563,7 +539,6 @@
       await initPromise
       return
     }
-
 
     if (selectedCluster.value) {
       await loadWorkspaces()
@@ -574,127 +549,118 @@
 <style lang="scss" scoped>
   .workspace-container {
     height: 100%;
-    padding: 20px;
+    padding: 0;
     background: #f5f7fa;
 
-    .page-header {
-      margin-bottom: 20px;
-      padding: 20px;
+    .breadcrumb-selector {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
       background: white;
       border-radius: 8px;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+      border: 1px solid #e4e7ed;
+      box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
 
-      .header-content {
+      .breadcrumb-content {
+        flex: 1;
         display: flex;
-        justify-content: space-between;
         align-items: center;
-        margin-bottom: 8px;
+        gap: 8px;
+        min-width: 0;
+        flex-wrap: wrap;
 
-        .page-title {
+        .breadcrumb-item {
           display: flex;
           align-items: center;
           gap: 8px;
-          margin: 0;
-          font-size: 24px;
-          font-weight: 600;
-          color: var(--el-text-color-primary);
-        }
 
-        .header-actions {
-          display: flex;
-          gap: 12px;
-          align-items: center;
-
-          .cluster-option-mini {
+          .breadcrumb-label {
             display: flex;
-            justify-content: space-between;
             align-items: center;
-            width: 100%;
+            gap: 4px;
+            font-size: 13px;
+            color: #606266;
+            font-weight: 500;
+            white-space: nowrap;
+          }
 
-            .cluster-name {
-              flex: 1;
-              overflow: hidden;
-              text-overflow: ellipsis;
-              white-space: nowrap;
-            }
+          .breadcrumb-select {
+            min-width: 200px;
+            max-width: 350px;
           }
         }
-      }
 
-      .page-description {
-        margin: 0;
-        color: var(--el-text-color-regular);
-        font-size: 14px;
-      }
-    }
-
-    .empty-state {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      min-height: 400px;
-
-      .empty-content {
-        text-align: center;
-
-        h3 {
-          margin: 16px 0 8px;
-          font-size: 20px;
-          font-weight: 500;
-          color: var(--el-text-color-primary);
-        }
-
-        p {
-          margin: 0;
-          font-size: 14px;
-          color: var(--el-text-color-regular);
-        }
-      }
-    }
-
-    .cluster-selection {
-      margin-top: 20px;
-    }
-
-    .workspace-content {
-      .info-bar {
-        margin-bottom: 20px;
-
-        :deep(.el-card__body) {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding: 16px 20px;
-        }
-
-        .info-items {
+        .breadcrumb-separator {
+          color: #c0c4cc;
           display: flex;
           align-items: center;
-          gap: 12px;
+        }
+      }
 
-          .info-item {
+      .breadcrumb-actions {
+        display: flex;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+    }
+
+    .info-bar {
+      margin-bottom: 16px;
+
+      :deep(.el-card__body) {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 16px 20px;
+      }
+
+      .info-items {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+
+        .info-item {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+
+          .label {
+            color: var(--el-text-color-secondary);
+            font-size: 14px;
+          }
+
+          .value {
+            color: var(--el-text-color-primary);
+            font-weight: 500;
+            font-size: 14px;
+          }
+
+          .resource-quick-view {
             display: flex;
-            align-items: center;
             gap: 8px;
-
-            .label {
-              color: var(--el-text-color-secondary);
-              font-size: 14px;
-            }
-
-            .value {
-              color: var(--el-text-color-primary);
-              font-weight: 500;
-              font-size: 14px;
-            }
-
-            .resource-quick-view {
-              display: flex;
-              gap: 8px;
-            }
           }
         }
       }
+
+      .view-switcher {
+        :deep(.el-radio-button__inner) {
+          display: flex;
+          align-items: center;
+        }
+      }
+    }
+
+    .empty-container {
+      min-height: 400px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
     }
   }
 </style>
@@ -702,7 +668,7 @@
 <style lang="scss">
   /* Workspace Management - 集群下拉菜单样式 */
   .workspace-mgmt-cluster-dropdown {
-    min-width: 350px !important;
+    min-width: 400px !important;
 
     .el-select-dropdown__wrap {
       min-height: 300px !important;
@@ -718,7 +684,7 @@
       &.hover {
         background-color: transparent !important;
 
-        .cluster-option-mini {
+        .cluster-option {
           background-color: #f5f7fa;
         }
       }
@@ -727,10 +693,10 @@
         background-color: transparent !important;
         font-weight: normal !important;
 
-        .cluster-option-mini {
+        .cluster-option {
           background-color: #ecf5ff;
 
-          .cluster-name {
+          .option-name {
             color: #409eff;
             font-weight: 500;
           }
@@ -738,7 +704,7 @@
       }
     }
 
-    .cluster-option-mini {
+    .cluster-option {
       display: flex !important;
       align-items: center !important;
       justify-content: space-between !important;
@@ -750,13 +716,14 @@
       height: auto !important;
       box-sizing: border-box;
 
-      .cluster-name {
+      .option-name {
+        font-weight: 500;
+        color: #303133;
         flex: 1;
+        min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        font-weight: 500;
-        color: #303133;
         font-size: 14px;
         line-height: 1;
         margin: 0 !important;
@@ -764,10 +731,15 @@
         vertical-align: middle;
       }
 
-      :deep(.el-tag) {
-        margin: 0 !important;
-        vertical-align: middle !important;
+      .option-meta {
+        font-size: 12px;
+        color: #909399;
         flex-shrink: 0;
+        white-space: nowrap;
+        line-height: 1;
+        margin: 0 !important;
+        padding: 0 !important;
+        vertical-align: middle;
       }
     }
   }

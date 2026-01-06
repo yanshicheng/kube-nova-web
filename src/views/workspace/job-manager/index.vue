@@ -1,4 +1,3 @@
-<!-- /Users/devops/data/project/vue/art-design-pro/src/views/workspace/job-manager/index.vue -->
 <template>
   <div class="job-manager-page art-full-height">
     <!-- 面包屑式选择器 -->
@@ -204,7 +203,7 @@
                   </ElTag>
                   <span class="job-namespace">{{ selectedJob.namespace }}</span>
                   <span class="job-time"
-                    >创建于 {{ formatTime(selectedJob.creationTimestamp) }}</span
+                  >创建于 {{ formatTime(selectedJob.creationTimestamp) }}</span
                   >
                 </div>
               </div>
@@ -273,16 +272,15 @@
       </template>
     </template>
 
-    <!-- 空状态 -->
+    <!-- 空状态：根据当前选择状态显示对应提示 -->
     <div v-else class="empty-container">
-      <ElEmpty description="请选择工作空间" :image-size="140">
-        <template #description>
-          <div class="empty-description">
-            <Box :size="32" style="color: #c0c4cc; margin-bottom: 12px" />
-            <p>请从上方下拉框中选择集群和工作空间</p>
-          </div>
-        </template>
-      </ElEmpty>
+      <SelectionGuideState
+        level="project-cluster-workspace"
+        :project="selectedProject"
+        :cluster="selectedCluster"
+        :workspace="selectedWorkspace"
+        resource-name="Job"
+      />
     </div>
 
     <!-- 统一的 YAML 查看对话框 -->
@@ -334,9 +332,7 @@
 </template>
 
 <script setup lang="ts">
-  // 文件: /views/workspace/job-manager/index.vue
-  // 只需要替换 <script setup lang="ts"> 部分
-
+  import SelectionGuideState from '@/components/SelectionGuideState/index.vue'
   import { ref, reactive, computed, watch, onMounted, onActivated, onUnmounted, h } from 'vue'
   import type { VNode } from 'vue'
   import { useRouter } from 'vue-router'
@@ -410,11 +406,11 @@
   const projectStore = useProjectStore()
   const selectedProject = computed(() => projectStore.selectedProject)
 
-  // 🔥 本地存储的 key
+  // 本地存储的 key
   const STORAGE_KEY_CLUSTER = 'job-manager-selected-cluster'
   const STORAGE_KEY_WORKSPACE = 'job-manager-selected-workspace'
 
-  // 🔥 工具函数：从 localStorage 加载
+  // 工具函数：从 localStorage 加载
   function loadFromStorage(key: string): number | null {
     try {
       const value = localStorage.getItem(key)
@@ -425,7 +421,7 @@
     }
   }
 
-  // 🔥 工具函数：保存到 localStorage
+  // 工具函数：保存到 localStorage
   function saveToStorage(key: string, value: number | null) {
     try {
       if (value !== null) {
@@ -438,7 +434,7 @@
     }
   }
 
-  // 🔥 视图模式：'list' 或 'job-pods'
+  // 视图模式：'list' 或 'job-pods'
   const viewMode = ref<'list' | 'job-pods'>('list')
 
   // 数据状态
@@ -447,7 +443,7 @@
   const tableData = ref<JobInfo[]>([])
   const jobPods = ref<PodResourceList[]>([])
 
-  // 🔥 选择状态
+  // 选择状态
   const selectedClusterId = ref<number | null>(null)
   const selectedWorkspaceId = ref<number | null>(null)
   const selectedCluster = ref<ProjectCluster | null>(null)
@@ -455,7 +451,7 @@
   const selectedJob = ref<JobInfo | null>(null)
   const selectedPod = ref<PodResourceList | null>(null)
 
-  // 🔥 初始化标志
+  // 初始化标志
   const isInitializing = ref(false)
   const hasCompletedInitialLoad = ref(false)
 
@@ -718,7 +714,6 @@
         label: '状态',
         width: 120,
         visible: true,
-        // ✅ 方案 1: 使用 div + flex（最推荐）
         formatter: (row: PodDetailInfo): VNode => {
           const Icon = getStatusIcon(row.status)
           return h(
@@ -1104,7 +1099,7 @@
 
   const { podColumns } = createPodTableColumns()
 
-  // 🔥 返回 Job 列表
+  // 返回 Job 列表
   const handleBackToJobList = () => {
     viewMode.value = 'list'
     selectedJob.value = null
@@ -1112,7 +1107,7 @@
     stopAutoRefresh()
   }
 
-  // 🔥 查看 Job 的 Pods（进入 Pod 视图）
+  // 查看 Job 的 Pods（进入 Pod 视图）
   const handleViewJobPods = (job: JobInfo) => {
     selectedJob.value = job
     viewMode.value = 'job-pods'
@@ -1449,7 +1444,7 @@
     }
   }
 
-  // 🔥 修复：加载集群列表
+  // 加载集群列表
   const loadClusters = async () => {
     if (!selectedProject.value) {
       clusters.value = []
@@ -1468,7 +1463,6 @@
       })
       clusters.value = response || []
 
-      // 🔥 关键修复：只在初始化时恢复缓存的集群
       if (isInitializing.value) {
         const savedClusterId = loadFromStorage(STORAGE_KEY_CLUSTER)
         if (savedClusterId && typeof savedClusterId === 'number') {
@@ -1477,21 +1471,20 @@
             selectedClusterId.value = savedClusterId
             selectedCluster.value = cluster
           } else {
-            console.warn('⚠️ 缓存的集群不存在，清空选择')
             saveToStorage(STORAGE_KEY_CLUSTER, null)
             saveToStorage(STORAGE_KEY_WORKSPACE, null)
           }
         }
       }
     } catch (error) {
-      console.error('❌ 加载集群失败:', error)
+      console.error('加载集群失败:', error)
       clusters.value = []
     } finally {
       loadingClusters.value = false
     }
   }
 
-  // 🔥 修复：加载工作空间列表
+  // 加载工作空间列表
   const loadWorkspaces = async () => {
     if (!selectedClusterId.value) {
       workspaces.value = []
@@ -1510,7 +1503,6 @@
       })
       workspaces.value = response || []
 
-      // 🔥 关键修复：只在初始化时恢复缓存的工作空间
       if (isInitializing.value) {
         const savedWorkspaceId = loadFromStorage(STORAGE_KEY_WORKSPACE)
         if (savedWorkspaceId && typeof savedWorkspaceId === 'number') {
@@ -1519,13 +1511,12 @@
             selectedWorkspaceId.value = savedWorkspaceId
             selectedWorkspace.value = workspace
           } else {
-            console.warn('⚠️ 缓存的工作空间不存在，清空选择')
             saveToStorage(STORAGE_KEY_WORKSPACE, null)
           }
         }
       }
     } catch (error) {
-      console.error('❌ 加载工作空间失败:', error)
+      console.error('加载工作空间失败:', error)
       workspaces.value = []
     } finally {
       loadingWorkspaces.value = false
@@ -1557,8 +1548,6 @@
       pagination.total = response.total || 0
     } catch (error) {
       console.error('加载Job列表失败:', error)
-      if (!silent) {
-      }
       tableData.value = []
       pagination.total = 0
     } finally {
@@ -1568,7 +1557,7 @@
     }
   }
 
-  // 🔥 加载 Job 的 Pods
+  // 加载 Job 的 Pods
   const loadJobPods = async () => {
     if (!selectedWorkspace.value || !selectedJob.value) {
       jobPods.value = []
@@ -1696,7 +1685,6 @@
         handleBackToJobList()
         await loadJobs()
       } else {
-        console.warn('选择的工作空间不存在，清空选择')
         selectedWorkspaceId.value = null
         selectedWorkspace.value = null
         saveToStorage(STORAGE_KEY_WORKSPACE, null)
@@ -1768,20 +1756,16 @@
     loadJobs()
   }
 
-  // 🔥 修复：监听项目切换
+  // 监听项目切换
   watch(selectedProject, async (newProject, oldProject) => {
-    // 如果正在初始化，跳过
     if (isInitializing.value) {
       return
     }
 
-    // 如果项目真的发生了变化
     if (newProject?.id !== oldProject?.id) {
-      // 清除所有存储
       saveToStorage(STORAGE_KEY_CLUSTER, null)
       saveToStorage(STORAGE_KEY_WORKSPACE, null)
 
-      // 清空所有选择状态
       selectedClusterId.value = null
       selectedWorkspaceId.value = null
       selectedCluster.value = null
@@ -1792,14 +1776,13 @@
       pagination.total = 0
       handleBackToJobList()
 
-      // 只有在项目存在时才加载集群
       if (newProject) {
         await loadClusters()
       }
     }
   })
 
-  // 🔥 修复：完全重写初始化逻辑
+  // 初始化逻辑
   const initPage = async () => {
     if (isInitializing.value) {
       return
@@ -1808,33 +1791,26 @@
     isInitializing.value = true
 
     try {
-      // 1. 确保 store 初始化
       await projectStore.ensureInitialized()
 
-      // 2. 检查项目是否存在
       if (!selectedProject.value) {
-        console.warn('⚠️ 未选择项目，清空所有状态')
         saveToStorage(STORAGE_KEY_CLUSTER, null)
         saveToStorage(STORAGE_KEY_WORKSPACE, null)
         return
       }
 
-      // 加载集群
       await loadClusters()
 
-      // 如果有选中的集群，加载工作空间
       if (selectedClusterId.value) {
         await loadWorkspaces()
 
-        // 如果有选中的工作空间，加载Job
         if (selectedWorkspaceId.value) {
           await loadJobs()
         }
       }
     } catch (error) {
-      console.error('❌ 页面初始化失败:', error)
+      console.error('页面初始化失败:', error)
     } finally {
-      // 🔥 关键：确保在所有异步操作完成后才解除初始化标志
       setTimeout(() => {
         isInitializing.value = false
         hasCompletedInitialLoad.value = true
@@ -1842,7 +1818,6 @@
     }
   }
 
-  // 🔥 修复：只初始化一次
   let initPromise: Promise<void> | null = null
 
   onMounted(async () => {
@@ -1853,7 +1828,6 @@
   })
 
   onActivated(async () => {
-    // 如果还没有完成初始加载，等待初始化
     if (!hasCompletedInitialLoad.value) {
       if (!initPromise) {
         initPromise = initPage()
@@ -1862,7 +1836,6 @@
       return
     }
 
-    // 如果有选中的工作空间，刷新Job列表
     if (selectedWorkspace.value && viewMode.value === 'list') {
       await loadJobs(true)
     } else if (selectedWorkspace.value && viewMode.value === 'job-pods') {
@@ -1959,7 +1932,6 @@
       }
     }
 
-    // 🔥 Job 信息卡片样式
     .job-info-card {
       margin-bottom: 16px;
       border: 1px solid #e4e7ed;
@@ -2062,18 +2034,6 @@
       background: white;
       border-radius: 8px;
       box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-
-      .empty-description {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-
-        p {
-          margin: 0;
-          font-size: 15px;
-          color: #606266;
-        }
-      }
     }
 
     .yaml-dialog {
@@ -2084,9 +2044,7 @@
   }
 </style>
 
-
 <style lang="scss">
-  /* Job Manager - 集群下拉菜单样式 */
   .job-cluster-dropdown {
     min-width: 400px !important;
 
@@ -2164,7 +2122,6 @@
     }
   }
 
-  /* Job Manager - 工作空间下拉菜单样式 */
   .job-workspace-dropdown {
     min-width: 400px !important;
 

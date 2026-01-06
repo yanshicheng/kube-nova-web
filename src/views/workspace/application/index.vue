@@ -71,8 +71,8 @@
                   <span class="option-name">{{ workspace.name }}</span>
                 </div>
                 <ElTag size="small" type="info" class="workspace-tag">{{
-                    workspace.namespace
-                  }}</ElTag>
+                  workspace.namespace
+                }}</ElTag>
               </div>
             </ElOption>
           </ElSelect>
@@ -281,36 +281,17 @@
             </ElCard>
           </template>
 
-          <!-- 空状态 -->
+          <!-- 空状态：根据当前选择状态显示对应提示 -->
           <template v-else>
             <div class="empty-container">
-              <ElEmpty description="请选择一个服务" :image-size="140">
-                <template #description>
-                  <div class="empty-description">
-                    <Server :size="32" style="color: #c0c4cc; margin-bottom: 12px" />
-                    <p>请从上方服务列表中选择一个服务</p>
-                    <p class="empty-hint">或者点击"显示服务树"浏览完整服务列表</p>
-                  </div>
-                </template>
-                <div class="empty-actions">
-                  <ElButton
-                    type="primary"
-                    :loading="creatingService"
-                    @click="handleCreate"
-                    :disabled="!canCreate"
-                  >
-                    <Plus :size="16" />
-                    创建服务
-                  </ElButton>
-                  <ElButton
-                    v-if="managementStore.selectedWorkspace && !managementStore.showServiceTree"
-                    @click="toggleServiceTree"
-                  >
-                    <Eye :size="16" />
-                    显示服务树
-                  </ElButton>
-                </div>
-              </ElEmpty>
+              <SelectionGuideState
+                level="project-cluster-workspace-app"
+                :project="selectedProject"
+                :cluster="managementStore.selectedCluster"
+                :workspace="managementStore.selectedWorkspace"
+                :application="managementStore.selectedApplication"
+                resource-name="服务"
+              />
             </div>
           </template>
         </ElMain>
@@ -356,6 +337,7 @@
   import IngressManagement from './components/tabs/IngressManagement.vue'
   import FlaggerManagement from './components/tabs/FlaggerManagement.vue'
   import OperationAudit from './components/tabs/OperationAudit.vue'
+  import SelectionGuideState from '@/components/SelectionGuideState/index.vue'
   import { parseCpu, parseMemory } from '@/utils/resource'
   import { getProjectWorkspaceApi } from '@/api'
   import { ElMessageBox } from 'element-plus'
@@ -367,7 +349,7 @@
 
   const selectedProject = computed(() => projectStore.selectedProject)
 
-  // 🔥 本地存储的 key
+  // 本地存储的 key
   const STORAGE_KEY_CLUSTER = 'app-mgmt-selected-cluster'
   const STORAGE_KEY_WORKSPACE = 'app-mgmt-selected-workspace'
   const STORAGE_KEY_APPLICATION = 'app-mgmt-selected-application'
@@ -375,7 +357,7 @@
   const STORAGE_KEY_TAB = 'app-mgmt-active-tab'
   const STORAGE_KEY_SHOW_TREE = 'app-mgmt-show-tree'
 
-  // 🔥 工具函数:从 localStorage 加载
+  // 工具函数：从 localStorage 加载
   function loadFromStorage(key: string): number | string | boolean | null {
     try {
       const value = localStorage.getItem(key)
@@ -399,7 +381,7 @@
     }
   }
 
-  // 🔥 工具函数:保存到 localStorage
+  // 工具函数：保存到 localStorage
   function saveToStorage(key: string, value: number | string | boolean | null) {
     try {
       if (value !== null && value !== undefined) {
@@ -422,7 +404,7 @@
   const creatingService = ref(false)
   const editingApp = ref(false)
 
-  // 🔥 修复：简化初始化标志
+  // 简化初始化标志
   const isInitializing = ref(false)
   const hasCompletedInitialLoad = ref(false)
 
@@ -433,12 +415,12 @@
     return !!managementStore.selectedCluster && !!managementStore.selectedWorkspace
   })
 
-  // 🔥 统一 resourceType 为小写
+  // 统一 resourceType 为小写
   const normalizeResourceType = (type: string): string => {
     return type?.toLowerCase() || ''
   }
 
-  // 懒加载标记 - 每个 tab 只有点击过才会加载
+  // 懒加载标记，每个 tab 只有点击过才会加载
   const loadedTabs = ref({
     basic: false,
     version: false,
@@ -450,7 +432,7 @@
     audit: false
   })
 
-  // 刷新触发器 - 每次切换 tab 都会增加，触发子组件重新加载数据
+  // 刷新触发器，每次切换 tab 都会增加，触发子组件重新加载数据
   const refreshTriggers = ref({
     basic: 0,
     version: 0,
@@ -462,7 +444,7 @@
     audit: 0
   })
 
-  // 🔥 过滤应用列表（统一小写比较）
+  // 过滤应用列表（统一小写比较）
   const filteredApplications = computed(() => {
     if (managementStore.selectedResourceType === 'all') {
       return applications.value
@@ -472,7 +454,7 @@
     })
   })
 
-  // 🔥 获取资源图标（统一小写处理）
+  // 获取资源图标（统一小写处理）
   const getResourceIcon = (type: string) => {
     const resourceType = normalizeResourceType(type)
     const iconMap: Record<string, any> = {
@@ -486,7 +468,7 @@
     return iconMap[resourceType] || Package
   }
 
-  // 🔥 获取资源类型标签（统一小写处理）
+  // 获取资源类型标签（统一小写处理）
   const getResourceTypeTag = (type: string) => {
     const resourceType = normalizeResourceType(type)
     const tagMap: Record<string, string> = {
@@ -500,14 +482,12 @@
     return tagMap[resourceType] || 'info'
   }
 
-  // 🔥 切换服务树显示/隐藏 - 添加保存逻辑
   const toggleServiceTree = () => {
     const newValue = !managementStore.showServiceTree
     managementStore.setShowServiceTree(newValue)
     saveToStorage(STORAGE_KEY_SHOW_TREE, newValue)
   }
 
-  // 🔥 修复：监听项目切换
   watch(selectedProject, async (newProject, oldProject) => {
     // 如果正在初始化，跳过
     if (isInitializing.value) {
@@ -539,7 +519,7 @@
     }
   })
 
-  // 🔥 修复：监听集群变化，但在初始化时跳过
+  // 监听集群变化，但在初始化时跳过
   watch(
     () => managementStore.selectedClusterId,
     async (newId, oldId) => {
@@ -563,7 +543,7 @@
     }
   )
 
-  // 🔥 修复：监听工作空间变化
+  // 监听工作空间变化
   watch(
     () => managementStore.selectedWorkspaceId,
     async (newId, oldId) => {
@@ -599,7 +579,7 @@
     }
   }
 
-  // 🔥 修复：加载集群列表
+  // 加载集群列表
   const loadClusters = async () => {
     if (!selectedProject.value) {
       clusters.value = []
@@ -618,7 +598,7 @@
       })
       clusters.value = response || []
 
-      // 🔥 关键修复：只在初始化时恢复缓存的集群
+      // 只在初始化时恢复缓存的集群
       if (isInitializing.value) {
         const savedClusterId = loadFromStorage(STORAGE_KEY_CLUSTER)
         if (savedClusterId && typeof savedClusterId === 'number') {
@@ -627,7 +607,7 @@
             // 静默设置，不触发watch
             managementStore.setCluster(cluster, true)
           } else {
-            console.warn('⚠️ 缓存的集群不存在，清空选择')
+            console.warn('缓存的集群不存在，清空选择')
             saveToStorage(STORAGE_KEY_CLUSTER, null)
             saveToStorage(STORAGE_KEY_WORKSPACE, null)
             saveToStorage(STORAGE_KEY_APPLICATION, null)
@@ -636,14 +616,14 @@
         }
       }
     } catch (error) {
-      console.error('❌ 加载集群失败:', error)
+      console.error('加载集群失败:', error)
       clusters.value = []
     } finally {
       loadingClusters.value = false
     }
   }
 
-  // 🔥 集群切换
+  // 集群切换
   const handleClusterChange = async (clusterId: number | null) => {
     saveToStorage(STORAGE_KEY_CLUSTER, clusterId)
 
@@ -661,7 +641,7 @@
     }
   }
 
-  // 🔥 清空集群
+  // 清空集群
   const handleClusterClear = () => {
     managementStore.setCluster(null)
     workspaces.value = []
@@ -674,7 +654,7 @@
     saveToStorage(STORAGE_KEY_TAB, null)
   }
 
-  // 🔥 修复：加载工作空间列表
+  // 加载工作空间列表
   const loadWorkspaces = async () => {
     if (!managementStore.selectedClusterId) {
       workspaces.value = []
@@ -693,7 +673,7 @@
       })
       workspaces.value = response || []
 
-      // 🔥 关键修复：只在初始化时恢复缓存的工作空间
+      // 只在初始化时恢复缓存的工作空间
       if (isInitializing.value) {
         const savedWorkspaceId = loadFromStorage(STORAGE_KEY_WORKSPACE)
         if (savedWorkspaceId && typeof savedWorkspaceId === 'number') {
@@ -702,7 +682,7 @@
             // 静默设置，不触发watch
             managementStore.setWorkspace(workspace, true)
           } else {
-            console.warn('⚠️ 缓存的工作空间不存在，清空选择')
+            console.warn('缓存的工作空间不存在，清空选择')
             saveToStorage(STORAGE_KEY_WORKSPACE, null)
             saveToStorage(STORAGE_KEY_APPLICATION, null)
             saveToStorage(STORAGE_KEY_TAB, null)
@@ -710,14 +690,14 @@
         }
       }
     } catch (error) {
-      console.error('❌ 加载工作空间失败:', error)
+      console.error('加载工作空间失败:', error)
       workspaces.value = []
     } finally {
       loadingWorkspaces.value = false
     }
   }
 
-  // 🔥 工作空间切换
+  // 工作空间切换
   const handleWorkspaceChange = (workspaceId: number | null) => {
     saveToStorage(STORAGE_KEY_WORKSPACE, workspaceId)
 
@@ -734,7 +714,7 @@
     }
   }
 
-  // 🔥 清空工作空间
+  // 清空工作空间
   const handleWorkspaceClear = () => {
     managementStore.setWorkspace(null)
     applications.value = []
@@ -745,7 +725,7 @@
     saveToStorage(STORAGE_KEY_TAB, null)
   }
 
-  // 🔥 资源类型切换
+  // 资源类型切换
   const handleResourceTypeChange = () => {
     saveToStorage(STORAGE_KEY_RESOURCE_TYPE, managementStore.selectedResourceType)
     managementStore.setResourceType(managementStore.selectedResourceType)
@@ -763,7 +743,7 @@
     }
   }
 
-  // 🔥 修复：加载应用列表
+  // 加载应用列表
   const loadApplications = async () => {
     if (!managementStore.selectedWorkspace) {
       applications.value = []
@@ -782,7 +762,7 @@
       })
       applications.value = response || []
 
-      // 🔥 关键修复：只在初始化时恢复缓存的应用
+      // 只在初始化时恢复缓存的应用
       if (isInitializing.value) {
         const savedAppId = loadFromStorage(STORAGE_KEY_APPLICATION)
         if (savedAppId && typeof savedAppId === 'number') {
@@ -820,14 +800,14 @@
         }
       }
     } catch (error) {
-      console.error('❌ 加载应用列表失败:', error)
+      console.error('加载应用列表失败:', error)
       applications.value = []
     } finally {
       loadingApplications.value = false
     }
   }
 
-  // 🔥 应用切换
+  // 应用切换
   const handleApplicationChange = (appId: number | null) => {
     saveToStorage(STORAGE_KEY_APPLICATION, appId)
 
@@ -850,7 +830,7 @@
     }
   }
 
-  // 🔥 清空应用
+  // 清空应用
   const handleApplicationClear = () => {
     managementStore.setApplication(null)
     resetLoadedTabs()
@@ -872,7 +852,7 @@
     })
   }
 
-  // 在 handleCreate 函数中添加配额检查
+  // 创建服务（含配额检查）
   const handleCreate = async () => {
     if (!selectedProject.value) {
       ElMessage.warning('请先选择项目')
@@ -892,7 +872,7 @@
     creatingService.value = true
 
     try {
-      // 🔥 新增：获取工作空间详情检查配额
+      // 获取工作空间详情检查配额
       const workspaceDetail = await getProjectWorkspaceApi(managementStore.selectedWorkspace.id)
 
       // 解析资源配额（字符串转数字）
@@ -951,7 +931,7 @@
       if (error === 'cancel') {
         return
       }
-      console.error('❌ 创建服务失败:', error)
+      console.error('创建服务失败:', error)
     } finally {
       creatingService.value = false
     }
@@ -975,7 +955,7 @@
     }, 500)
   }
 
-  // 🔥 Tab 切换
+  // Tab 切换
   const handleTabChange = (tabName: string) => {
     saveToStorage(STORAGE_KEY_TAB, tabName)
 
@@ -1015,7 +995,7 @@
     document.addEventListener('mouseup', handleMouseUp)
   }
 
-  // 🔥 修复：完全重写初始化逻辑
+  // 页面初始化逻辑
   const initPage = async () => {
     if (isInitializing.value) {
       return
@@ -1024,19 +1004,19 @@
     isInitializing.value = true
 
     try {
-      // 1. 确保 store 初始化
+      // 确保 store 初始化
       await projectStore.ensureInitialized()
       await managementStore.ensureInitialized()
 
-      // 2. 恢复显示树状态
+      // 恢复显示树状态
       const savedShowTree = loadFromStorage(STORAGE_KEY_SHOW_TREE)
       if (savedShowTree !== null && typeof savedShowTree === 'boolean') {
         managementStore.setShowServiceTree(savedShowTree)
       }
 
-      // 3. 检查项目是否存在
+      // 检查项目是否存在
       if (!selectedProject.value) {
-        console.warn('⚠️ 未选择项目，清空所有状态')
+        console.warn('未选择项目，清空所有状态')
         saveToStorage(STORAGE_KEY_CLUSTER, null)
         saveToStorage(STORAGE_KEY_WORKSPACE, null)
         saveToStorage(STORAGE_KEY_APPLICATION, null)
@@ -1058,9 +1038,9 @@
         }
       }
     } catch (error) {
-      console.error('❌ 页面初始化失败:', error)
+      console.error('页面初始化失败:', error)
     } finally {
-      // 🔥 关键：确保在所有异步操作完成后才解除初始化标志
+      // 确保在所有异步操作完成后才解除初始化标志
       setTimeout(() => {
         isInitializing.value = false
         hasCompletedInitialLoad.value = true
@@ -1068,7 +1048,7 @@
     }
   }
 
-  // 🔥 修复：只初始化一次
+  // 只初始化一次
   let initPromise: Promise<void> | null = null
 
   onMounted(async () => {
