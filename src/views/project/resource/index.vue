@@ -84,40 +84,37 @@
                     </div>
                   </div>
                 </div>
-                <!-- 操作按钮移到右上角 -->
+                <!-- 操作下拉菜单 -->
                 <div class="header-actions">
-                  <ElTooltip content="编辑配额" placement="top">
-                    <button
-                      class="action-btn edit"
-                      @click="handleEditResource(resource)"
-                      :disabled="submitLoading"
-                    >
-                      <Edit2 :size="16" />
+                  <ElDropdown trigger="click" @command="(cmd) => handleCommand(cmd, resource)">
+                    <button class="action-dropdown-btn">
+                      <MoreVertical :size="18" />
                     </button>
-                  </ElTooltip>
-
-                  <ElTooltip content="同步状态" placement="top">
-                    <button
-                      class="action-btn sync"
-                      @click="handleSyncResource(resource)"
-                      :disabled="syncLoadingMap[resource.id] || submitLoading"
-                    >
-                      <RefreshCw
-                        :size="16"
-                        :class="{ 'spin-animation': syncLoadingMap[resource.id] }"
-                      />
-                    </button>
-                  </ElTooltip>
-
-                  <ElTooltip content="删除资源池" placement="top">
-                    <button
-                      class="action-btn delete"
-                      @click="handleDeleteResource(resource)"
-                      :disabled="submitLoading || syncLoadingMap[resource.id]"
-                    >
-                      <Trash2 :size="16" />
-                    </button>
-                  </ElTooltip>
+                    <template #dropdown>
+                      <ElDropdownMenu>
+                        <ElDropdownItem command="edit">
+                          <Edit2 :size="14" class="dropdown-icon" />
+                          <span>编辑配额</span>
+                        </ElDropdownItem>
+                        <ElDropdownItem command="sync">
+                          <RefreshCw :size="14" class="dropdown-icon" />
+                          <span>同步状态</span>
+                        </ElDropdownItem>
+                        <ElDropdownItem divided command="billing-config">
+                          <Settings :size="14" class="dropdown-icon" />
+                          <span>费用配置</span>
+                        </ElDropdownItem>
+                        <ElDropdownItem command="generate-billing">
+                          <Receipt :size="14" class="dropdown-icon" />
+                          <span>生成账单</span>
+                        </ElDropdownItem>
+                        <ElDropdownItem divided command="delete" class="danger-item">
+                          <Trash2 :size="14" class="dropdown-icon" />
+                          <span>删除资源池</span>
+                        </ElDropdownItem>
+                      </ElDropdownMenu>
+                    </template>
+                  </ElDropdown>
                 </div>
               </div>
 
@@ -382,11 +379,18 @@
       :submitLoading="submitLoading"
       @submit="handleResourceSubmit"
     />
+
+    <!-- 费用配置弹窗 -->
+    <BillingConfigDialog
+      v-model:visible="billingConfigDialogVisible"
+      :resource="currentBillingResource"
+      @success="handleBillingConfigSuccess"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-  import { ref, onMounted, computed, watch } from 'vue'
+  import { ref, onMounted, computed, watch, h } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import {
     Plus,
@@ -402,9 +406,13 @@
     Database,
     Package,
     Zap,
-    Layers
+    Layers,
+    MoreVertical,
+    Settings,
+    Receipt
   } from 'lucide-vue-next'
   import ResourceDialog from './modules/resource-dialog.vue'
+  import BillingConfigDialog from './modules/billing-config-dialog.vue'
   import { useResourceTableConfig } from './modules/table-config'
   import {
     searchProjectApi,
@@ -415,6 +423,7 @@
     syncProjectClusterResourceApi,
     type ProjectCluster
   } from '@/api'
+  import { generateBillingStatementApi } from '@/api/manager/billing'
 
   defineOptions({ name: 'ProjectResourcePool' })
 
@@ -435,6 +444,10 @@
   const selectedProject = ref<any>(null)
   const resourceDialogVisible = ref(false)
   const editResourceData = ref<ProjectCluster | null>(null)
+
+  // 费用配置弹窗相关
+  const billingConfigDialogVisible = ref(false)
+  const currentBillingResource = ref<ProjectCluster | null>(null)
 
   // 数据
   const projectList = ref<any[]>([])
@@ -551,6 +564,27 @@
     saveToStorage()
   })
 
+  // 处理下拉菜单命令
+  const handleCommand = (command: string, resource: ProjectCluster) => {
+    switch (command) {
+      case 'edit':
+        handleEditResource(resource)
+        break
+      case 'sync':
+        handleSyncResource(resource)
+        break
+      case 'billing-config':
+        handleBillingConfig(resource)
+        break
+      case 'generate-billing':
+        handleGenerateBilling(resource)
+        break
+      case 'delete':
+        handleDeleteResource(resource)
+        break
+    }
+  }
+
   // 编辑资源
   const handleEditResource = (resource: ProjectCluster) => {
     editResourceData.value = resource
@@ -570,6 +604,45 @@
       setTimeout(() => {
         delete syncLoadingMap.value[resource.id]
       }, 2000)
+    }
+  }
+
+  // 费用配置
+  const handleBillingConfig = (resource: ProjectCluster) => {
+    currentBillingResource.value = resource
+    billingConfigDialogVisible.value = true
+  }
+
+  // 费用配置成功回调
+  const handleBillingConfigSuccess = () => {
+    ElMessage.success('费用配置保存成功')
+  }
+
+  // 生成账单
+  const handleGenerateBilling = async (resource: ProjectCluster) => {
+    try {
+      await ElMessageBox.confirm(
+        `确定要为项目集群 "${resource.clusterName}" 立即生成账单吗？`,
+        '生成账单',
+        {
+          confirmButtonText: '确定',
+          cancelButtonText: '取消',
+          type: 'info'
+        }
+      )
+
+      loading.value = true
+      await generateBillingStatementApi({
+        clusterUuid: resource.clusterUuid,
+        projectId: selectedProjectId.value || undefined
+      })
+      ElMessage.success('账单生成成功')
+    } catch (error) {
+      if (error !== 'cancel') {
+        console.error('生成账单失败:', error)
+      }
+    } finally {
+      loading.value = false
     }
   }
 
@@ -599,11 +672,14 @@
     }
   }
 
-  // 创建表格列配置
+  // 创建表格列配置（包含下拉菜单操作）
   const { columns } = createTableColumns({
     handleEditResource,
     handleSyncResource,
-    handleDeleteResource
+    handleDeleteResource,
+    handleBillingConfig,
+    handleGenerateBilling,
+    handleCommand
   })
 
   // 计算分页后的数据
@@ -961,12 +1037,9 @@
             }
 
             .header-actions {
-              display: flex;
-              gap: 6px;
-
-              .action-btn {
-                width: 28px;
-                height: 28px;
+              .action-dropdown-btn {
+                width: 32px;
+                height: 32px;
                 border-radius: 6px;
                 border: none;
                 background: #ffffff;
@@ -976,43 +1049,13 @@
                 cursor: pointer;
                 transition: all 0.3s ease;
                 box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+                color: #6b7280;
 
-                &:hover:not(:disabled) {
+                &:hover {
+                  background: #f3f4f6;
+                  color: #374151;
                   transform: translateY(-1px);
                   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-                }
-
-                &:disabled {
-                  cursor: not-allowed;
-                  opacity: 0.4;
-                }
-
-                &.edit {
-                  color: #f59e0b;
-
-                  &:hover:not(:disabled) {
-                    background: linear-gradient(135deg, #fef3c7, #fed7aa);
-                  }
-                }
-
-                &.sync {
-                  color: #10b981;
-
-                  &:hover:not(:disabled) {
-                    background: linear-gradient(135deg, #d1fae5, #a7f3d0);
-                  }
-
-                  .spin-animation {
-                    animation: spin 1s linear infinite;
-                  }
-                }
-
-                &.delete {
-                  color: #ef4444;
-
-                  &:hover:not(:disabled) {
-                    background: linear-gradient(135deg, #fee2e2, #fecaca);
-                  }
                 }
               }
             }
@@ -1234,6 +1277,32 @@
             color: var(--el-text-color-regular);
           }
         }
+      }
+    }
+  }
+
+  // 下拉菜单样式
+  :deep(.el-dropdown-menu__item) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    padding: 8px 16px;
+
+    .dropdown-icon {
+      color: #6b7280;
+    }
+
+    &.danger-item {
+      color: #ef4444;
+
+      .dropdown-icon {
+        color: #ef4444;
+      }
+
+      &:hover {
+        background: #fef2f2;
+        color: #dc2626;
       }
     }
   }

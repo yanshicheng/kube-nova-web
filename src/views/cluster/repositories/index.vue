@@ -499,10 +499,7 @@
         type: formData.type
       })
 
-      if (response.data.success) {
-        ElMessage.success('连接测试成功')
-      } else {
-      }
+      ElMessage.success('连接测试成功')
     } catch (error: any) {
       console.error('测试连接失败:', error)
     } finally {

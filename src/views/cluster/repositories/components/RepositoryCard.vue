@@ -10,9 +10,19 @@
         <h3 class="repo-name" @click="$emit('manage', registry)">
           {{ registry.name }}
         </h3>
-        <div class="repo-url">
-          <Globe :size="12" />
-          <span>{{ registry.url }}</span>
+        <div class="repo-url-wrapper">
+          <ElTooltip :content="registry.url" placement="top" :show-after="300">
+            <div class="repo-url">
+              <Globe :size="12" />
+              <span>{{ registry.url }}</span>
+            </div>
+          </ElTooltip>
+          <ElTooltip :content="copyTooltip" placement="top" :hide-after="1500">
+            <button class="copy-btn" @click="copyUrl">
+              <Check v-if="copied" :size="12" />
+              <Copy v-else :size="12" />
+            </button>
+          </ElTooltip>
         </div>
       </div>
       <div class="repo-status">
@@ -64,7 +74,9 @@
             <HardDrive :size="16" />
           </div>
           <div class="stat-content">
-            <div class="stat-value">{{ formatSize(registry.storageTotal || 0) }}</div>
+            <div class="stat-value" :title="formatSizeFull(registry.storageTotal || 0)">
+              {{ formatSizeCompact(registry.storageTotal || 0) }}
+            </div>
             <div class="stat-label">存储</div>
           </div>
         </div>
@@ -110,6 +122,7 @@
 </template>
 
 <script setup lang="ts">
+  import { ref, computed } from 'vue'
   import {
     Server,
     Package,
@@ -125,7 +138,9 @@
     Trash2,
     Globe,
     ShieldAlert,
-    FileText
+    FileText,
+    Copy,
+    Check
   } from 'lucide-vue-next'
   import type { ContainerRegistry } from '@/api'
 
@@ -143,6 +158,23 @@
   const props = defineProps<Props>()
   const emit = defineEmits<Emits>()
 
+  // 复制状态
+  const copied = ref(false)
+  const copyTooltip = computed(() => (copied.value ? '已复制' : '复制地址'))
+
+  // 复制 URL
+  const copyUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(props.registry.url)
+      copied.value = true
+      setTimeout(() => {
+        copied.value = false
+      }, 2000)
+    } catch (err) {
+      console.error('复制失败:', err)
+    }
+  }
+
   const getTypeText = (type: string) => {
     const texts: Record<string, string> = {
       harbor: 'Harbor',
@@ -150,16 +182,6 @@
       nexus: 'Nexus'
     }
     return texts[type] || type
-  }
-
-  const getEnvType = (env: string) => {
-    const types: Record<string, any> = {
-      dev: 'info',
-      test: 'warning',
-      staging: 'success',
-      prod: 'danger'
-    }
-    return types[env] || 'info'
   }
 
   const getEnvText = (env: string) => {
@@ -172,12 +194,35 @@
     return texts[env] || env
   }
 
-  const formatSize = (bytes: number) => {
+  // 紧凑格式：用于卡片显示，保证不会太长
+  const formatSizeCompact = (bytes: number) => {
     if (bytes === 0) return '0 B'
     const k = 1024
-    const sizes = ['B', 'KB', 'MB', 'GB', 'TB']
+    const sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
     const i = Math.floor(Math.log(bytes) / Math.log(k))
-    return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i]
+    const value = bytes / Math.pow(k, i)
+    // 如果数值大于100，不显示小数；10-100显示1位小数；小于10显示2位小数
+    let formatted: string
+    if (value >= 100) {
+      formatted = Math.round(value).toString()
+    } else if (value >= 10) {
+      formatted = value.toFixed(1)
+    } else {
+      formatted = value.toFixed(2)
+    }
+    // 移除末尾的 .0 或 .00
+    formatted = formatted.replace(/\.0+$/, '')
+    return `${formatted} ${sizes[i]}`
+  }
+
+  // 完整格式：用于 tooltip 显示精确值
+  const formatSizeFull = (bytes: number) => {
+    if (bytes === 0) return '0 Bytes'
+    const k = 1024
+    const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB', 'PB']
+    const i = Math.floor(Math.log(bytes) / Math.log(k))
+    const value = bytes / Math.pow(k, i)
+    return `${value.toFixed(2)} ${sizes[i]} (${bytes.toLocaleString()} bytes)`
   }
 
   const formatDate = (timestamp: number) => {
@@ -292,6 +337,13 @@
           letter-spacing: -0.01em;
         }
 
+        .repo-url-wrapper {
+          display: inline-flex;
+          align-items: center;
+          gap: 0;
+          max-width: 100%;
+        }
+
         .repo-url {
           display: inline-flex;
           align-items: center;
@@ -301,9 +353,10 @@
           font-family: 'SF Mono', 'Monaco', 'Consolas', monospace;
           background: var(--el-fill-color-light);
           padding: 5px 10px;
-          border-radius: 6px;
-          max-width: 100%;
+          border-radius: 6px 0 0 6px;
           border: 1px solid var(--el-border-color-extra-light);
+          border-right: none;
+          cursor: default;
 
           svg {
             flex-shrink: 0;
@@ -314,6 +367,37 @@
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
+            max-width: 180px;
+          }
+        }
+
+        .copy-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 28px;
+          height: 26px;
+          border: 1px solid var(--el-border-color-extra-light);
+          border-left: 1px solid var(--el-border-color-lighter);
+          border-radius: 0 6px 6px 0;
+          background: var(--el-fill-color-light);
+          color: var(--el-text-color-secondary);
+          cursor: pointer;
+          transition: all 0.2s;
+          flex-shrink: 0;
+
+          &:hover {
+            background: var(--el-color-primary-light-9);
+            color: var(--el-color-primary);
+            border-color: var(--el-color-primary-light-5);
+          }
+
+          &:active {
+            background: var(--el-color-primary-light-8);
+          }
+
+          svg {
+            flex-shrink: 0;
           }
         }
       }
@@ -435,9 +519,11 @@
 
         .stat-item {
           display: flex;
+          flex-direction: column;
           align-items: center;
-          gap: 12px;
-          padding: 14px;
+          justify-content: center;
+          gap: 8px;
+          padding: 16px 8px;
           background: linear-gradient(
             135deg,
             var(--el-fill-color-lighter) 0%,
@@ -446,6 +532,8 @@
           border-radius: 12px;
           border: 1px solid var(--el-border-color-extra-light);
           transition: all 0.25s;
+          text-align: center;
+          min-width: 0;
 
           &:hover {
             background: var(--el-fill-color-light);
@@ -454,8 +542,8 @@
           }
 
           .stat-icon {
-            width: 38px;
-            height: 38px;
+            width: 36px;
+            height: 36px;
             border-radius: 10px;
             background: linear-gradient(
               135deg,
@@ -471,16 +559,24 @@
           }
 
           .stat-content {
-            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            width: 100%;
             min-width: 0;
 
             .stat-value {
-              font-size: 18px;
+              font-size: 16px;
               font-weight: 700;
               color: var(--el-text-color-primary);
               line-height: 1.2;
-              margin-bottom: 2px;
               letter-spacing: -0.02em;
+              white-space: nowrap;
+              overflow: hidden;
+              text-overflow: ellipsis;
+              max-width: 100%;
+              cursor: default;
             }
 
             .stat-label {

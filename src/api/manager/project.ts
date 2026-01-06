@@ -177,6 +177,8 @@ export interface GetProjectAdminsRequest {
 export interface AddProjectClusterRequest {
   clusterUuid: string // 关联的集群UUID
   projectId: number // 关联的项目ID
+  priceConfigId?: number // 费用配置ID
+  billingStartTime?: number // 计费开始时间（秒级时间戳，可选）
   cpuLimit: number // 上级分配的CPU配额（核心数）
   cpuOvercommitRatio?: number // CPU超分比例
   cpuCapacity?: number // CPU超分后总容量

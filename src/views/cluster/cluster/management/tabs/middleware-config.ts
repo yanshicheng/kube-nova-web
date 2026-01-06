@@ -1,13 +1,8 @@
-// middleware-config.ts
 import {
   BarChart3,
-  Activity,
   Monitor,
-  Search,
-  Eye,
   Database,
   GitBranch,
-  Zap,
   Bell,
   Shield,
   Key,
@@ -17,7 +12,6 @@ import {
   Lock
 } from 'lucide-vue-next'
 
-// ✅ 直接导入所有图片
 import prometheusImg from '@/assets/img/cluster/prometheus.png'
 import thanosImg from '@/assets/img/cluster/thanos.png'
 import grafanaImg from '@/assets/img/cluster/grafana.png'

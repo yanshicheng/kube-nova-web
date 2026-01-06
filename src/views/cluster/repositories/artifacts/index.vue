@@ -51,11 +51,9 @@
           <ElRadioGroup v-model="viewMode" @change="handleViewChange">
             <ElRadioButton value="card">
               <LayoutGrid :size="16" />
-              卡片
             </ElRadioButton>
             <ElRadioButton value="list">
               <List :size="16" />
-              列表
             </ElRadioButton>
           </ElRadioGroup>
         </div>

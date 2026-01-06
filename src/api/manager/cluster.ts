@@ -7,268 +7,281 @@ const CLUSTER_BASE_PATH = '/manager/v1/cluster'
 
 /** 集群基本信息 */
 export interface Cluster {
-  id: number // 自增主键
-  name: string // 集群名称
-  uuid: string // 集群唯一标识UUID
-  avatar: string // 头像URL
-  environment: string // 环境类型
-  clusterType: string // 集群类型
-  version: string // Kubernetes版本
-  status: number // 集群状态: 1-同步中 2-同步异常 3-同步正常
-  healthStatus: number // 健康状态: 1-健康 2-不健康 3-降级 4-未知
-  cpuUsage: number // CPU使用率
-  memoryUsage: number // 内存使用率
-  podUsage: number // Pod使用率
-  storageUsage: number // 存储使用率
+  id: number
+  name: string
+  uuid: string
+  avatar: string
+  environment: string
+  clusterType: string
+  version: string
+  status: number
+  healthStatus: number
+  cpuUsage: number
+  memoryUsage: number
+  podUsage: number
+  storageUsage: number
   createdAt: number
 }
 
 /** 集群详细信息 */
 export interface ClusterDetail {
-  id: number // 自增主键
-  name: string // 集群名称
-  avatar: string // 头像URL
-  uuid: string // 集群唯一标识UUID
-  description: string // 集群描述信息
-  clusterType: string // 集群类型: standard/edge/serverless
-  environment: string // 环境类型: development/testing/staging/production
-  region: string // 地域信息
-  zone: string // 可用区信息
-  datacenter: string // 数据中心名称
-  provider: string // 云提供商
-  isManaged: number // 是否为云厂商托管集群
-  nodeLb: string // Node负载均衡IP地址 支持 ipv4 ipv6 多个逗号分隔
-  masterLb: string // Master负载均衡IP地址 支持 ipv4 ipv6 多个逗号分隔
-  ingressDomain: string // 配置可用的域名前缀，例如 ikubeops.com 多个逗号分隔
-  status: number // 集群状态
-  healthStatus: number // 健康状态
-  lastSyncAt: number // 最后同步时间
-  version: string // Kubernetes版本
-  gitCommit: string // Kubernetes Git提交版本
-  platform: string // 集群平台
-  versionBuildAt: number // Kubernetes版本构建时间
-  clusterCreatedAt: number // 集群创建时间
-  costCenter: string // 成本中心编码
-  businessUnit: string // 业务单元名称
-  ownerTeam: string // 负责团队名称
-  ownerEmail: string // 负责人邮箱
-  priority: number // 集群优先级
-  createdBy: string // 记录创建人
-  updatedBy: string // 记录最后更新人
-  createdAt: number // 记录创建时间
-  updatedAt: number // 记录更新时间
+  id: number
+  name: string
+  avatar: string
+  uuid: string
+  description: string
+  clusterType: string
+  environment: string
+  region: string
+  zone: string
+  datacenter: string
+  provider: string
+  isManaged: number
+  nodeLb: string
+  masterLb: string
+  ingressDomain: string
+  status: number
+  healthStatus: number
+  lastSyncAt: number
+  version: string
+  gitCommit: string
+  platform: string
+  versionBuildAt: number
+  clusterCreatedAt: number
+  costCenter: string
+  businessUnit: string
+  ownerTeam: string
+  ownerEmail: string
+  priority: number
+  createdBy: string
+  updatedBy: string
+  createdAt: number
+  updatedAt: number
 }
 
 /** 添加集群请求 - multipart/form-data 格式 */
 export interface AddClusterRequest {
-  name: string // 集群名称，全局唯一
-  description?: string // 集群描述信息
-  clusterType: 'standard' | 'edge' | 'serverless' // 集群类型
-  environment: string // 环境类型
-  region?: string // 地域信息
-  zone?: string // 可用区信息
-  datacenter?: string // 数据中心名称
-  provider: 'aws' | 'azure' | 'gcp' | 'alibaba' | 'tencent' | 'huawei' | 'self-hosted' // 云提供商
-  isManaged?: number // 是否为云厂商托管集群: 0-否, 1-是
-  nodeLb?: string // Node负载均衡IP地址
-  masterLb?: string // Master负载均衡IP地址
-  ingressDomain?: string // 配置可用的域名前缀，例如 ikubeops.com 多个逗号分隔
-  authType: 'kubeconfig' | 'token' | 'certificate' | 'incluster' // 认证类型
-  apiServerHost?: string // API Server地址
-  kubeFile?: string // KubeConfig文件内容
-  token?: string // Bearer Token
-  caCert?: string // CA证书内容
-  caFile?: string // CA证书文件路径
-  clientCert?: string // 客户端证书内容
-  certFile?: string // 客户端证书文件路径
-  clientKey?: string // 客户端密钥内容
-  keyFile?: string // 客户端密钥文件路径
-  insecureSkipVerify?: number // 是否跳过TLS证书验证: 0-否, 1-是
+  name: string
+  avatar?: string
+  allowCreate: boolean
+  description?: string
+  clusterType: 'standard' | 'edge' | 'serverless'
+  environment: string
+  region?: string
+  zone?: string
+  datacenter?: string
+  provider: 'aws' | 'azure' | 'gcp' | 'alibaba' | 'tencent' | 'huawei' | 'self-hosted'
+  isManaged?: number
+  nodeLb?: string
+  masterLb?: string
+  ingressDomain?: string
+  authType: 'kubeconfig' | 'token' | 'certificate' | 'incluster'
+  apiServerHost?: string
+  kubeFile?: string
+  token?: string
+  caCert?: string
+  caFile?: string
+  clientCert?: string
+  certFile?: string
+  clientKey?: string
+  keyFile?: string
+  insecureSkipVerify?: number
+  // ========== 费用配置字段 ==========
+  priceConfigId: number // 价格配置ID（必填）
+  billingStartTime?: number // 计费开始时间（秒级时间戳，可选）
+  // ========== Prometheus 配置字段（可选） ==========
+  enablePrometheus?: number // 是否配置 Prometheus：0-否，1-是
+  prometheusUrl?: string // Prometheus 地址
+  prometheusPort?: number // Prometheus 端口
+  prometheusProtocol?: string // 协议：http/https
+  prometheusAuthEnabled?: number // 是否启用认证：0-否，1-是
+  prometheusAuthType?: string // 认证类型：none/basic/token/apikey
+  prometheusUsername?: string // Basic 认证用户名
+  prometheusPassword?: string // Basic 认证密码
+  prometheusToken?: string // Token 认证
+  prometheusAccessKey?: string // API Key
+  prometheusAccessSecret?: string // API Secret
+  prometheusTlsEnabled?: number // 是否启用 TLS：0-否，1-是
+  prometheusInsecureSkipVerify?: number // 是否跳过证书验证：0-否，1-是
+  prometheusCaCert?: string // CA 证书
+  prometheusClientCert?: string // 客户端证书
+  prometheusClientKey?: string // 客户端密钥
 }
 
 /** 更新集群请求 - JSON 格式 */
 export interface UpdateClusterRequest {
-  id: number // 集群ID
-  name?: string // 集群名称
-  description?: string // 集群描述信息
-  clusterType?: 'standard' | 'edge' | 'serverless' // 集群类型
-  environment?: string // 环境类型
-  region?: string // 地域信息
-  zone?: string // 可用区信息
-  datacenter?: string // 数据中心名称
-  provider?: 'aws' | 'azure' | 'gcp' | 'alibaba' | 'tencent' | 'huawei' | 'self-hosted' // 云提供商
-  isManaged?: number // 是否为云厂商托管集群: 0-否, 1-是
-  nodeLb?: string // Node负载均衡IP地址
-  masterLb?: string // Master负载均衡IP地址
-  ingressDomain?: string // 配置可用的域名前缀，例如 ikubeops.com 多个逗号分隔
+  id: number
+  name?: string
+  description?: string
+  clusterType?: 'standard' | 'edge' | 'serverless'
+  environment?: string
+  region?: string
+  zone?: string
+  datacenter?: string
+  provider?: 'aws' | 'azure' | 'gcp' | 'alibaba' | 'tencent' | 'huawei' | 'self-hosted'
+  isManaged?: number
+  nodeLb?: string
+  masterLb?: string
+  ingressDomain?: string
 }
 
 /** 修改集群头像请求 */
 export interface ClusterUpdateAvatarRequest {
-  id: number // 集群ID
-  avatar?: string | File // 头像文件或URL
+  id: number
+  avatar?: string | File
 }
 
 /** 更新集群认证信息请求 */
 export interface UpdateClusterAuthInfoRequest {
-  id: number // 集群ID
-  authType: 'kubeconfig' | 'token' | 'certificate' | 'incluster' // 认证类型
-  apiServerHost?: string // API Server地址
-  kubeFile?: string // KubeConfig文件内容
-  token?: string // Bearer Token
-  caCert?: string // CA证书内容
-  caFile?: string // CA证书文件路径
-  clientCert?: string // 客户端证书内容
-  certFile?: string // 客户端证书文件路径
-  clientKey?: string // 客户端密钥内容
-  keyFile?: string // 客户端密钥文件路径
-  insecureSkipVerify?: number // 是否跳过TLS证书验证: 0-否, 1-是
+  id: number
+  authType: 'kubeconfig' | 'token' | 'certificate' | 'incluster'
+  apiServerHost?: string
+  kubeFile?: string
+  token?: string
+  caCert?: string
+  caFile?: string
+  clientCert?: string
+  certFile?: string
+  clientKey?: string
+  keyFile?: string
+  insecureSkipVerify?: number
 }
 
 /** 搜索集群请求 */
 export interface SearchClusterRequest {
-  page?: number // 当前页码，默认1
-  pageSize?: number // 每页条数，默认10，最大200
-  orderStr?: string // 排序字段，默认id
-  isAsc?: boolean // 是否升序，默认false
-  name?: string // 集群名称
-  uuid?: string // 集群UUID
-  environment?: string // 环境类型
+  page?: number
+  pageSize?: number
+  orderStr?: string
+  isAsc?: boolean
+  name?: string
+  uuid?: string
+  environment?: string
 }
 
 /** 搜索集群响应 */
 export interface SearchClusterResponse {
-  items: Cluster[] // 集群列表
-  total: number // 总条数
+  items: Cluster[]
+  total: number
 }
 
 /** 集群审计日志 */
 export interface ClusterAudit {
-  id: number // 自增主键
-  clusterUuid: string // 关联的集群UUID
-  operator: string // 操作人
-  auditType: string // 审计类型
-  auditContent: string // 审计内容
-  color: number // 颜色模式: 1-绿色, 2-黄色, 3-红色
-  createdAt: number // 审计时间
+  id: number
+  clusterUuid: string
+  operator: string
+  auditType: string
+  auditContent: string
+  color: number
+  createdAt: number
 }
 
 /** 搜索集群审计日志请求 */
 export interface SearchClusterAuditRequest {
-  page?: number // 当前页码，默认1
-  pageSize?: number // 每页条数，默认10，最大200
-  orderStr?: string // 排序字段，默认id
-  isAsc?: boolean // 是否升序，默认false
-  clusterUuid: string // 集群UUID，必填
+  page?: number
+  pageSize?: number
+  orderStr?: string
+  isAsc?: boolean
+  clusterUuid: string
 }
 
 /** 搜索集群审计日志响应 */
 export interface SearchClusterAuditResponse {
-  items: ClusterAudit[] // 审计日志列表
-  total: number // 总条数
+  items: ClusterAudit[]
+  total: number
 }
 
 /** 集群认证信息 */
 export interface ClusterAuthInfo {
-  id: number // 自增主键
-  clusterUuid: string // 关联的集群UUID
-  authType: string // 认证类型
-  apiServerHost: string // API Server地址
-  kubeFile: string // KubeConfig文件内容
-  token: string // Token
-  caCert: string // CA证书内容
-  caFile: string // CA证书文件路径
-  clientCert: string // 客户端证书内容
-  certFile: string // 客户端证书文件路径
-  clientKey: string // 客户端密钥内容
-  keyFile: string // 客户端密钥文件路径
-  insecureSkipVerify: number // 是否跳过TLS证书验证
-  createdAt: number // 记录创建时间
-  updatedAt: number // 记录更新时间
+  id: number
+  clusterUuid: string
+  authType: string
+  apiServerHost: string
+  kubeFile: string
+  token: string
+  caCert: string
+  caFile: string
+  clientCert: string
+  certFile: string
+  clientKey: string
+  keyFile: string
+  insecureSkipVerify: number
+  createdAt: number
+  updatedAt: number
 }
 
 /** 集群资源信息 */
 export interface ClusterResourceInfo {
-  id: number // 自增主键
-  clusterUuid: string // 关联的集群UUID
-  cpuPhysicalCapacity: number // CPU物理总容量（核数）
-  cpuAllocatedTotal: number // CPU实际分配总量
-  cpuCapacityTotal: number // CPU超分后总容量
-  memPhysicalCapacity: number // 内存物理总容量（GiB）
-  memAllocatedTotal: number // 内存实际分配总量
-  memCapacityTotal: number // 内存超分后总容量
-  storagePhysicalCapacity: number // 存储物理总容量（GiB）
-  storageAllocatedTotal: number // 存储分配总量
-  gpuPhysicalCapacity: number // GPU物理总容量（个）
-  gpuAllocatedTotal: number // GPU实际分配总量
-  gpuCapacityTotal: number // GPU超分后总容量
-  gpuUsedTotal: number // GPU实际使用总量（个）
-  podsPhysicalCapacity: number // Pod物理总容量（个）
-  podsAllocatedTotal: number // Pod分配总量
+  id: number
+  clusterUuid: string
+  cpuPhysicalCapacity: number
+  cpuAllocatedTotal: number
+  cpuCapacityTotal: number
+  memPhysicalCapacity: number
+  memAllocatedTotal: number
+  memCapacityTotal: number
+  storagePhysicalCapacity: number
+  storageAllocatedTotal: number
+  gpuPhysicalCapacity: number
+  gpuAllocatedTotal: number
+  gpuCapacityTotal: number
+  gpuUsedTotal: number
+  podsPhysicalCapacity: number
+  podsAllocatedTotal: number
 }
 
 /** 测试集群连通性请求 */
 export interface TestClusterConnectivityRequest {
-  authType: 'kubeconfig' | 'token' | 'certificate' | 'incluster' // 认证类型
-  apiServerHost?: string // API Server地址
-  kubeFile?: string // KubeConfig文件内容
-  token?: string // Bearer Token
-  caCert?: string // CA证书内容
-  caFile?: string // CA证书文件路径
-  clientCert?: string // 客户端证书内容
-  certFile?: string // 客户端证书文件路径
-  clientKey?: string // 客户端密钥内容
-  keyFile?: string // 客户端密钥文件路径
-  insecureSkipVerify?: number // 是否跳过TLS证书验证: 0-否, 1-是
+  authType: 'kubeconfig' | 'token' | 'certificate' | 'incluster'
+  apiServerHost?: string
+  kubeFile?: string
+  token?: string
+  caCert?: string
+  caFile?: string
+  clientCert?: string
+  certFile?: string
+  clientKey?: string
+  keyFile?: string
+  insecureSkipVerify?: number
 }
 
 /** 修改集群资源的存储容量请求 */
 export interface UpdateClusterStorageCapacityRequest {
-  resourceId: number // 资源ID
-  storagePhysicalCapacity: number // 存储物理总容量
+  resourceId: number
+  storagePhysicalCapacity: number
 }
 
 /** 集群网络配置信息 */
 export interface ClusterNetwork {
-  id: number // 自增主键
-  clusterUuid: string // 关联的集群UUID
-  // 网络CIDR配置
-  clusterCidr: string // Pod网络CIDR
-  serviceCidr: string // Service网络CIDR
-  nodeCidrMaskSize: number // 节点CIDR掩码大小
-  // DNS配置
-  dnsDomain: string // DNS域名后缀
-  dnsServiceIp: string // DNS服务IP地址
-  dnsProvider: string // DNS提供者
-  // 网络插件配置
-  cniPlugin: string // CNI网络插件
-  cniVersion: string // CNI插件版本
-  proxyMode: string // 代理模式
-  // Ingress配置
-  ingressController: string // Ingress控制器
-  ingressClass: string // 默认Ingress类
-  // 高级网络配置
-  ipv6Enabled: boolean // 是否启用IPv6
-  dualStackEnabled: boolean // 是否启用双栈网络
-  mtuSize: number // MTU大小
-  enableNodePort: boolean // 是否启用NodePort
-  nodePortRange: string // NodePort端口范围
-  // 审计字段
-  createdBy: string // 记录创建人
-  updatedBy: string // 记录更新人
-  createdAt: number // 记录创建时间
-  updatedAt: number // 记录更新时间
+  id: number
+  clusterUuid: string
+  clusterCidr: string
+  serviceCidr: string
+  nodeCidrMaskSize: number
+  dnsDomain: string
+  dnsServiceIp: string
+  dnsProvider: string
+  cniPlugin: string
+  cniVersion: string
+  proxyMode: string
+  ingressController: string
+  ingressClass: string
+  ipv6Enabled: boolean
+  dualStackEnabled: boolean
+  mtuSize: number
+  enableNodePort: boolean
+  nodePortRange: string
+  createdBy: string
+  updatedBy: string
+  createdAt: number
+  updatedAt: number
 }
 
 // ========== API 接口 ==========
 
 /**
  * 添加集群
- * @param data 添加集群请求参数（multipart/form-data格式）
- * @returns 操作结果
  */
 export async function addClusterApi(data: AddClusterRequest) {
-  // 创建FormData对象用于发送multipart/form-data格式的数据
   const formData = new FormData()
   Object.keys(data).forEach((key) => {
     const value = data[key as keyof AddClusterRequest]
@@ -288,12 +301,9 @@ export async function addClusterApi(data: AddClusterRequest) {
 
 /**
  * 更新集群基本信息
- * @param data 更新集群请求参数（JSON格式）
- * @returns 操作结果
  */
 export async function updateClusterApi(data: UpdateClusterRequest) {
   const { id, ...params } = data
-
   return request.put<string>({
     url: `${CLUSTER_BASE_PATH}/${id}`,
     data: params
@@ -302,26 +312,17 @@ export async function updateClusterApi(data: UpdateClusterRequest) {
 
 /**
  * 修改集群头像
- * @param data 修改头像请求参数（multipart/form-data格式）
- * @returns 操作结果
  */
 export async function updateClusterAvatarApi(data: ClusterUpdateAvatarRequest) {
   const { id, avatar } = data
-
-  // 创建FormData对象用于发送multipart/form-data格式的数据
   const formData = new FormData()
-
-  // 检查avatar是否存在
   if (avatar) {
-    // 检查avatar是否是File对象（上传文件）
     if (typeof avatar === 'object' && avatar instanceof File) {
       formData.append('avatar', avatar)
     } else {
-      // 如果avatar是字符串（URL或base64等）
       formData.append('avatar', avatar as string)
     }
   }
-
   return request.put<string>({
     url: `${CLUSTER_BASE_PATH}/${id}/avatar`,
     data: formData,
@@ -333,12 +334,9 @@ export async function updateClusterAvatarApi(data: ClusterUpdateAvatarRequest) {
 
 /**
  * 更新集群认证信息
- * @param data 更新认证信息请求参数
- * @returns 操作结果
  */
 export async function updateClusterAuthInfoApi(data: UpdateClusterAuthInfoRequest) {
   const { id, ...params } = data
-
   return request.put<string>({
     url: `${CLUSTER_BASE_PATH}/${id}/auth`,
     data: params
@@ -347,8 +345,6 @@ export async function updateClusterAuthInfoApi(data: UpdateClusterAuthInfoReques
 
 /**
  * 删除集群
- * @param id 集群ID
- * @returns 操作结果
  */
 export async function deleteClusterApi(id: number) {
   return request.del<string>({
@@ -358,8 +354,6 @@ export async function deleteClusterApi(id: number) {
 
 /**
  * 获取集群详情
- * @param id 集群ID
- * @returns 集群详细信息
  */
 export async function getClusterDetailApi(id: number) {
   return request.get<ClusterDetail>({
@@ -369,8 +363,6 @@ export async function getClusterDetailApi(id: number) {
 
 /**
  * 搜索集群列表
- * @param params 搜索参数
- * @returns 集群列表及总数
  */
 export async function searchClusterApi(params?: SearchClusterRequest) {
   return request.get<SearchClusterResponse>({
@@ -387,8 +379,6 @@ export async function getClusterNamespaceListApi(clusterUuid: string) {
 
 /**
  * 获取集群审计日志
- * @param params 搜索审计日志参数
- * @returns 审计日志列表及总数
  */
 export async function searchClusterAuditApi(params: SearchClusterAuditRequest) {
   return request.get<SearchClusterAuditResponse>({
@@ -399,8 +389,6 @@ export async function searchClusterAuditApi(params: SearchClusterAuditRequest) {
 
 /**
  * 获取集群认证信息
- * @param id 集群ID
- * @returns 集群认证信息
  */
 export async function getClusterAuthInfoApi(id: number) {
   return request.get<ClusterAuthInfo>({
@@ -410,8 +398,6 @@ export async function getClusterAuthInfoApi(id: number) {
 
 /**
  * 获取集群资源信息
- * @param id 集群ID
- * @returns 集群资源使用情况信息
  */
 export async function getClusterResourceInfoApi(id: number) {
   return request.get<ClusterResourceInfo>({
@@ -421,8 +407,6 @@ export async function getClusterResourceInfoApi(id: number) {
 
 /**
  * 测试集群连通性
- * @param data 测试集群连通性参数
- * @returns 操作结果
  */
 export async function testClusterConnectivityApi(data: TestClusterConnectivityRequest) {
   return request.post<string>({
@@ -433,8 +417,6 @@ export async function testClusterConnectivityApi(data: TestClusterConnectivityRe
 
 /**
  * 获取某个集群的Ingress域名列表
- * @returns Ingress域名列表
- * @param uuid
  */
 export async function getClusterIngressDomainsApi(uuid: string) {
   return request.get<string[]>({
@@ -444,12 +426,9 @@ export async function getClusterIngressDomainsApi(uuid: string) {
 
 /**
  * 设置集群的存储容量
- * @param data 更新存储容量请求参数
- * @returns 操作结果
  */
 export async function updateClusterStorageCapacityApi(data: UpdateClusterStorageCapacityRequest) {
   const { resourceId, ...params } = data
-
   return request.put<string>({
     url: `${CLUSTER_BASE_PATH}/${resourceId}/storage`,
     data: params
@@ -458,8 +437,6 @@ export async function updateClusterStorageCapacityApi(data: UpdateClusterStorage
 
 /**
  * 获取集群网络配置
- * @param clusterUuid 集群UUID
- * @returns 集群网络配置信息
  */
 export async function getClusterNetworkApi(clusterUuid: string) {
   return request.get<ClusterNetwork>({

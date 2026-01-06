@@ -106,6 +106,7 @@
             @sync="handleSync"
             @delete="handleDelete"
             @update-avatar="openAvatarDialog"
+            @pricing="openPricingDialog"
           />
         </div>
 
@@ -193,6 +194,13 @@
         </span>
       </template>
     </ElDialog>
+
+    <!-- 定价配置对话框 -->
+    <ClusterPricingDialog
+      v-model="pricingDialogVisible"
+      :cluster="pricingCluster"
+      @bind-success="handlePricingSuccess"
+    />
   </div>
 </template>
 
@@ -210,7 +218,8 @@
     Grid,
     List,
     Upload,
-    RefreshCw
+    RefreshCw,
+    DollarSign
   } from 'lucide-vue-next'
   import {
     searchClusterApi,
@@ -229,6 +238,7 @@
   } from './constants'
   import ClusterSearch from './modules/cluster-search.vue'
   import ClusterCard from './modules/cluster-card.vue'
+  import ClusterPricingDialog from './modules/cluster-pricing-dialog.vue'
 
   defineOptions({ name: 'ClusterList' })
 
@@ -252,6 +262,10 @@
   const avatarDialogVisible = ref(false)
   const currentCluster = ref<Cluster | null>(null)
   const avatarUploading = ref(false)
+
+  // 定价相关
+  const pricingDialogVisible = ref(false)
+  const pricingCluster = ref<Cluster | null>(null)
 
   // 搜索参数
   const searchParams = ref<SearchClusterRequest>({
@@ -332,6 +346,19 @@
         console.error('删除操作取消或失败:', error)
       }
     }
+  }
+
+  // 打开定价弹窗
+  const openPricingDialog = (cluster: Cluster) => {
+    pricingCluster.value = cluster
+    pricingDialogVisible.value = true
+  }
+
+  // 定价成功回调
+  const handlePricingSuccess = () => {
+    ElMessage.success('价格配置操作成功')
+    // 可选：刷新集群列表
+    // fetchClusters()
   }
 
   // 表格列配置（直接定义，不使用 useTableColumns）
@@ -427,7 +454,7 @@
     {
       prop: 'operation',
       label: '操作',
-      width: 280,
+      width: 340,
       fixed: 'right' as const,
       visible: true,
       formatter: (row: Record<string, any>): VNode => {
@@ -464,6 +491,21 @@
                   style: 'margin-right: 4px;'
                 }),
               '同步'
+            ]
+          ),
+          // 定价按钮
+          h(
+            ElButton,
+            {
+              type: 'warning',
+              size: 'small',
+              disabled: operationLoading.value,
+              onClick: () => openPricingDialog(row as Cluster),
+              style: 'margin-left: 8px;'
+            },
+            () => [
+              h(DollarSign, { style: 'width: 14px; height: 14px; margin-right: 4px;' }),
+              '定价'
             ]
           ),
           // 删除集群按钮

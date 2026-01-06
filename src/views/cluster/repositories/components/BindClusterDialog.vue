@@ -32,10 +32,10 @@
               :value="cluster.uuid"
             >
               <div class="cluster-option">
-                <Server :size="16" />
-                <span>{{ cluster.name }}</span>
+<!--                <Server :size="16" />-->
+                <span>{{ cluster.name }} </span>
                 <ElTag v-if="cluster.environment" size="small" :type="getEnvType(cluster.environment)">
-                  {{ getEnvText(cluster.environment) }}
+                   {{ getEnvText(cluster.environment) }}
                 </ElTag>
               </div>
             </ElOption>
