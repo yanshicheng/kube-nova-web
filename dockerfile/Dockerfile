@@ -54,8 +54,7 @@ RUN mkdir -p /var/cache/nginx/client_temp \
 # Expose port
 EXPOSE 80
 
-# Run as non-root user
-USER nginx
+USER root
 
 # Start nginx
 CMD ["nginx", "-g", "daemon off;"]
