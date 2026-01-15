@@ -4,7 +4,6 @@
     <div class="page-header">
       <div class="header-left">
         <h1 class="page-title">
-          <Container :size="28" />
           镜像仓库管理
         </h1>
         <p class="page-description"

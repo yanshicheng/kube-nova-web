@@ -3,7 +3,7 @@ import request from '@/utils/http'
 // 定义基础路径
 const CONFIG_BASE_PATH = '/workload/v1/core'
 
-// ==================== 基础类型定义（来自 base.api）====================
+// ==================== 基础类型定义
 
 /** 默认ID请求参数 */
 export interface DefaultIdRequest {
@@ -76,7 +76,7 @@ export interface LabelSelectorExpression {
   values?: string[]
 }
 
-// ==================== 通用请求类型（来自 config.api）====================
+// ==================== 通用请求类型
 
 /** 列表查询请求（workloadId 模式）*/
 export interface ListRequest {
@@ -1515,5 +1515,20 @@ export async function getRoleBindingAssociationApi(params: ClusterNamespaceResou
   return request.get<RoleBindingAssociation>({
     url: `${CONFIG_BASE_PATH}/rolebinding/association`,
     params
+  })
+}
+
+
+
+export async function getNamespaceConfigMapApi(clusterUuid: string, namespace: string) {
+  return request.get<string[]>({
+    url: `${CONFIG_BASE_PATH}/${clusterUuid}/${namespace}/configmaps`
+  })
+}
+
+
+export async function getNamespaceSecretMapApi(clusterUuid: string, namespace:  string) {
+  return request.get<string[]>({
+    url: `${CONFIG_BASE_PATH}/${clusterUuid}/${namespace}/secrets`
   })
 }

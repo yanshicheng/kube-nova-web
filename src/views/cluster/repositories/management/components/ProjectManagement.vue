@@ -425,7 +425,6 @@
 
   // 配额成功
   const handleQuotaSuccess = () => {
-    ElMessage.success('配额更新成功')
     fetchProjects()
   }
 

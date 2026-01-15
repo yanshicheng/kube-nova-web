@@ -1,5 +1,3 @@
-<!-- /src/components/yaml-editor-pro/index.vue -->
-<!-- 修复版本：解决多行字符串块（> 或 |）中的 PromQL 表达式被误报为语法错误的问题 -->
 <template>
   <div class="yaml-editor-pro" :style="{ width: width, height: height }">
     <!-- Mac 风格标题栏 -->

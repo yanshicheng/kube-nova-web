@@ -27,6 +27,7 @@ export interface ScaleResourceRequest {
 export interface UpdateImageRequest {
   containerName: string
   image: string
+  reason?: string
 }
 
 /** 更新多个镜像请求 */
