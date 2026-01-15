@@ -30,12 +30,11 @@
           :class="{
             active: selectedVersion?.id === version.id,
             abnormal: !version.status || version.status === 0,
-            // 🔥 根据版本角色添加不同样式
             'role-stable': version.versionRole === 'stable',
-            'role-primary': version.versionRole === 'primary',
             'role-canary': version.versionRole === 'canary',
-            'role-blue': version.versionRole === 'blue',
-            'role-green': version.versionRole === 'green'
+            'role-bluegreen': version.versionRole === 'bluegreen',
+            'role-ab': version.versionRole === 'ab',
+            'role-mirroring': version.versionRole === 'mirroring'
           }"
           @click="handleSelectVersion(version)"
         >
@@ -253,11 +252,11 @@
   // 🔥 获取版本角色标签类型
   const getVersionRoleTagType = (role: string): string => {
     const typeMap: Record<string, string> = {
-      stable: 'success', // 用户发布的稳定版本
-      primary: 'primary', // Flagger金丝雀主版本
-      canary: 'warning', // 金丝雀测试版本
-      blue: 'info', // 蓝版本
-      green: '' // 绿版本
+      stable: 'success', // 普通版本 - 绿色
+      canary: 'warning', // 金丝雀版本 - 橙黄色
+      bluegreen: 'primary', // 蓝绿版本 - 蓝色
+      ab: 'info', // A/B 测试 - 灰蓝色
+      mirroring: '' // 镜像流量 - 默认灰色
     }
     return typeMap[role] || 'info'
   }
@@ -265,11 +264,11 @@
   // 🔥 获取版本角色标签文本
   const getVersionRoleLabel = (role: string): string => {
     const labelMap: Record<string, string> = {
-      stable: '稳定版本', // 用户发布的主版本
-      primary: '金丝雀主版本', // Flagger管理的主版本
-      canary: '金丝雀测试', // 金丝雀测试版本
-      blue: '蓝版本',
-      green: '绿版本'
+      stable: '普通版本',
+      canary: '金丝雀版本',
+      bluegreen: '蓝绿版本',
+      ab: 'A/B 测试',
+      mirroring: '镜像流量'
     }
     return labelMap[role] || role
   }
@@ -611,45 +610,88 @@
             }
           }
 
-          // 🔥 版本角色样式
+          // 🔥 版本角色样式 - 普通版本（蓝色）
           &.role-stable {
-            border-color: #67c23a;
-            &:hover {
-              box-shadow: 0 4px 12px rgba(103, 194, 58, 0.15);
-            }
-            &.active {
-              background: linear-gradient(135deg, #f0f9ff 0%, #ffffff 100%);
-            }
-          }
-
-          &.role-primary {
             border-color: #409eff;
             &:hover {
-              box-shadow: 0 4px 12px rgba(64, 158, 255, 0.15);
+              border-color: #409eff;
+              box-shadow: 0 4px 12px rgba(64, 158, 255, 0.2);
+            }
+            &.active {
+              border-color: #409eff;
+              background: linear-gradient(135deg, #ecf5ff 0%, #ffffff 100%);
+              .version-badge {
+                background: #409eff;
+                color: white;
+              }
             }
           }
 
+          // 🔥 金丝雀版本（橙黄色）
           &.role-canary {
             border-color: #e6a23c;
             &:hover {
-              box-shadow: 0 4px 12px rgba(230, 162, 60, 0.15);
+              border-color: #e6a23c;
+              box-shadow: 0 4px 12px rgba(230, 162, 60, 0.2);
             }
             &.active {
+              border-color: #e6a23c;
               background: linear-gradient(135deg, #fdf6ec 0%, #ffffff 100%);
+              .version-badge {
+                background: #e6a23c;
+                color: white;
+              }
             }
           }
 
-          &.role-blue {
+          // 🔥 蓝绿版本（绿色）
+          &.role-bluegreen {
+            border-color: #67c23a;
+            &:hover {
+              border-color: #67c23a;
+              box-shadow: 0 4px 12px rgba(103, 194, 58, 0.2);
+            }
+            &.active {
+              border-color: #67c23a;
+              background: linear-gradient(135deg, #f0f9eb 0%, #ffffff 100%);
+              .version-badge {
+                background: #67c23a;
+                color: white;
+              }
+            }
+          }
+
+          // 🔥 A/B 测试（青色/灰蓝色）
+          &.role-ab {
             border-color: #909399;
             &:hover {
-              box-shadow: 0 4px 12px rgba(144, 147, 153, 0.15);
+              border-color: #909399;
+              box-shadow: 0 4px 12px rgba(144, 147, 153, 0.2);
+            }
+            &.active {
+              border-color: #909399;
+              background: linear-gradient(135deg, #f4f4f5 0%, #ffffff 100%);
+              .version-badge {
+                background: #909399;
+                color: white;
+              }
             }
           }
 
-          &.role-green {
-            border-color: #95de64;
+          // 🔥 镜像流量（紫色）
+          &.role-mirroring {
+            border-color: #a855f7;
             &:hover {
-              box-shadow: 0 4px 12px rgba(149, 222, 100, 0.15);
+              border-color: #a855f7;
+              box-shadow: 0 4px 12px rgba(168, 85, 247, 0.2);
+            }
+            &.active {
+              border-color: #a855f7;
+              background: linear-gradient(135deg, #faf5ff 0%, #ffffff 100%);
+              .version-badge {
+                background: #a855f7;
+                color: white;
+              }
             }
           }
 

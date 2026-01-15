@@ -3,9 +3,6 @@
     <!-- 页面头部 -->
     <div class="page-header">
       <div class="header-left">
-        <div class="title-icon">
-          <ElIcon :size="22"><Bell /></ElIcon>
-        </div>
         <div class="title-content">
           <h1 class="page-title">告警规则管理</h1>
           <p class="page-description">管理 Prometheus 告警规则，支持批量导入导出和一键部署</p>
@@ -19,6 +16,14 @@
         <ElButton plain @click="handleExportAll">
           <ElIcon><Download /></ElIcon>
           导出全部
+        </ElButton>
+        <ElButton type="info" plain @click="handleDownloadConfig">
+          <ElIcon><Download /></ElIcon>
+          下载配置
+        </ElButton>
+        <ElButton type="success" plain @click="handleConfigAlert">
+          <ElIcon><Setting /></ElIcon>
+          配置 Alertmanager
         </ElButton>
         <ElButton type="warning" plain @click="handleDeployAll">
           <ElIcon><Position /></ElIcon>
@@ -400,6 +405,8 @@
       :deploy-all="isDeployAll"
       @success="handleDeploySuccess"
     />
+    <DownloadConfigDialog v-model="downloadConfigVisible" />
+    <ConfigAlertDialog v-model="configAlertVisible" @success="handleConfigAlertSuccess" />
   </div>
 </template>
 
@@ -428,13 +435,16 @@
     Search,
     RefreshRight,
     Timer,
-    CircleClose
+    CircleClose,
+    Setting
   } from '@element-plus/icons-vue'
   import FileForm from './components/FileForm.vue'
   import GroupForm from './components/GroupForm.vue'
   import RuleForm from './components/RuleForm.vue'
   import ImportDialog from './components/ImportDialog.vue'
   import DeployDialog from './components/DeployDialog.vue'
+  import DownloadConfigDialog from './components/DownloadConfigDialog.vue'
+  import ConfigAlertDialog from './components/ConfigAlertDialog.vue'
   import {
     listAlertRuleFileApi,
     deleteAlertRuleFileApi,
@@ -818,6 +828,8 @@
   const importVisible = ref(false)
   const deployVisible = ref(false)
   const isDeployAll = ref(false)
+  const downloadConfigVisible = ref(false)
+  const configAlertVisible = ref(false)
 
   const handleImport = () => {
     importVisible.value = true
@@ -874,6 +886,14 @@
     deployVisible.value = true
   }
 
+  const handleDownloadConfig = () => {
+    downloadConfigVisible.value = true
+  }
+
+  const handleConfigAlert = () => {
+    configAlertVisible.value = true
+  }
+
   const handleImportSuccess = () => {
     loadFileList()
     if (selectedFile.value) {
@@ -883,6 +903,10 @@
 
   const handleDeploySuccess = () => {
     ElMessage.success('部署成功')
+  }
+
+  const handleConfigAlertSuccess = () => {
+    ElMessage.success('Alertmanager 配置成功')
   }
 
   // ==================== 生命周期 ====================
@@ -901,7 +925,6 @@
     box-sizing: border-box;
     gap: 16px;
 
-    // 页面头部
     .page-header {
       display: flex;
       justify-content: space-between;
@@ -946,10 +969,10 @@
       .header-actions {
         display: flex;
         gap: 10px;
+        flex-wrap: wrap;
       }
     }
 
-    // 选择器工具栏
     .selector-toolbar {
       display: flex;
       justify-content: space-between;
@@ -998,7 +1021,6 @@
       }
     }
 
-    // 选择器头部
     .selector-header {
       display: flex;
       align-items: center;
@@ -1107,7 +1129,6 @@
       }
     }
 
-    // 选择器底部
     .selector-footer {
       padding: 8px 12px;
       border-top: 1px solid #f1f5f9;
@@ -1115,7 +1136,6 @@
       justify-content: center;
     }
 
-    // 文件选项
     .file-option,
     .group-option {
       display: flex;
@@ -1200,7 +1220,6 @@
       }
     }
 
-    // 规则区域
     .rule-section {
       flex: 1;
       display: flex;
@@ -1211,7 +1230,6 @@
       overflow: hidden;
       min-height: 0;
 
-      // 空状态
       .empty-state {
         flex: 1;
         display: flex;
@@ -1246,7 +1264,6 @@
         }
       }
 
-      // 规则工具栏
       .rule-toolbar {
         display: flex;
         justify-content: space-between;
@@ -1278,7 +1295,6 @@
         }
       }
 
-      // 规则表格容器
       .rule-table-container {
         flex: 1;
         display: flex;
@@ -1427,7 +1443,6 @@
       }
     }
 
-    // 严重程度选项
     .severity-option {
       display: flex;
       align-items: center;
@@ -1453,7 +1468,6 @@
     }
   }
 
-  // 深度样式覆盖
   :deep(.el-select-dropdown__item) {
     height: auto;
     padding: 6px 12px;

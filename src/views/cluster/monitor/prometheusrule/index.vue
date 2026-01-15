@@ -4,7 +4,6 @@
     <div class="page-header">
       <div class="header-content">
         <div class="header-left">
-          <AlertTriangle :size="24" />
           <div class="title-group">
             <h1>PrometheusRule 规则管理</h1>
             <p class="page-desc">管理 Kubernetes 集群的 Prometheus 告警和记录规则</p>

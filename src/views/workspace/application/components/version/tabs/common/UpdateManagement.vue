@@ -276,6 +276,60 @@
               </div>
             </ElFormItem>
 
+            <!-- 更新原因 -->
+            <div class="section-header">
+              <FileText :size="16" />
+              <span>更新说明</span>
+            </div>
+
+            <ElFormItem label="更新原因">
+              <template #label>
+                <span>更新原因</span>
+                <ElTooltip content="填写本次镜像更新的原因，便于后续追溯" placement="top">
+                  <HelpCircle :size="14" class="label-help-icon" />
+                </ElTooltip>
+              </template>
+              <ElInput
+                v-model="imageForm.reason"
+                type="textarea"
+                placeholder="请输入更新原因，如：修复安全漏洞、功能升级、性能优化等（可选）"
+                :rows="3"
+                :maxlength="500"
+                show-word-limit
+                resize="none"
+              />
+              <div class="form-tip">
+                <Info :size="12" style="margin-right: 4px" />
+                记录更新原因有助于团队了解变更历史和回滚决策
+              </div>
+            </ElFormItem>
+
+            <!-- 更新预览 -->
+            <div v-if="fullImageUrl && imageForm.containerName" class="update-preview">
+              <div class="preview-header">
+                <Eye :size="16" />
+                <span>更新预览</span>
+              </div>
+              <div class="preview-content">
+                <div class="preview-item">
+                  <span class="preview-label">目标容器</span>
+                  <span class="preview-value">{{ imageForm.containerName }}</span>
+                </div>
+                <div class="preview-item">
+                  <span class="preview-label">当前镜像</span>
+                  <code class="preview-code old">{{ currentImage || '未知' }}</code>
+                </div>
+                <div class="preview-item">
+                  <span class="preview-label">新镜像</span>
+                  <code class="preview-code new">{{ fullImageUrl }}</code>
+                </div>
+                <div v-if="imageForm.reason" class="preview-item">
+                  <span class="preview-label">更新原因</span>
+                  <span class="preview-value reason">{{ imageForm.reason }}</span>
+                </div>
+              </div>
+            </div>
+
             <!-- 操作按钮 -->
             <ElFormItem>
               <div class="form-actions">
@@ -642,7 +696,9 @@
     HelpCircle,
     Package,
     Save,
-    AlertTriangle
+    AlertTriangle,
+    FileText,
+    Eye
   } from 'lucide-vue-next'
   import {
     getResourceImagesApi,
@@ -803,7 +859,11 @@
   const loadingContainers = ref(false)
   const updatingImage = ref(false)
   const containers = ref<ContainerInfo[]>([])
-  const imageForm = reactive({ containerName: '', image: '' })
+  const imageForm = reactive({
+    containerName: '',
+    image: '',
+    reason: ''
+  })
 
   const imageSearch = ref('')
   const searchingImages = ref(false)
@@ -1304,6 +1364,7 @@
 
   const resetImageForm = () => {
     imageForm.image = ''
+    imageForm.reason = ''
     if (containers.value.length > 0) {
       imageForm.containerName = containers.value[0].name
     }
@@ -1431,8 +1492,7 @@
     try {
       await navigator.clipboard.writeText(fullImageUrl.value)
       ElMessage.success('镜像地址已复制到剪贴板')
-    } catch {
-    }
+    } catch {}
   }
 
   const handleUpdateImage = async () => {
@@ -1443,17 +1503,47 @@
       return
     }
 
+    // 构建确认信息
+    let confirmMessage = `
+      <div style="line-height: 1.8;">
+        <div style="margin-bottom: 12px;">
+          <strong>目标容器：</strong>
+          <span style="color: #409eff;">${imageForm.containerName}</span>
+        </div>
+        <div style="margin-bottom: 12px;">
+          <strong>当前镜像：</strong>
+          <code style="background: #f5f5f5; padding: 2px 6px; border-radius: 4px; font-size: 12px;">${currentImage.value || '未知'}</code>
+        </div>
+        <div style="margin-bottom: 12px;">
+          <strong>新镜像：</strong>
+          <code style="background: #e6f7ff; padding: 2px 6px; border-radius: 4px; font-size: 12px; color: #1890ff;">${fullImageUrl.value}</code>
+        </div>
+    `
+
+    if (imageForm.reason) {
+      confirmMessage += `
+        <div style="margin-bottom: 8px;">
+          <strong>更新原因：</strong>
+          <span style="color: #606266;">${imageForm.reason}</span>
+        </div>
+      `
+    }
+
+    confirmMessage += '</div>'
+
     try {
-      await ElMessageBox.confirm(
-        `确定要更新容器 "${imageForm.containerName}" 的镜像为 "${fullImageUrl.value}" 吗？`,
-        '确认更新',
-        { type: 'warning' }
-      )
+      await ElMessageBox.confirm(confirmMessage, '确认更新镜像', {
+        type: 'warning',
+        dangerouslyUseHTMLString: true,
+        confirmButtonText: '确认更新',
+        cancelButtonText: '取消'
+      })
 
       updatingImage.value = true
       await updateImageApi(props.version.id, {
         containerName: imageForm.containerName,
-        image: fullImageUrl.value
+        image: fullImageUrl.value,
+        reason: imageForm.reason || undefined
       })
 
       ElMessage.success('镜像更新成功')
@@ -1939,6 +2029,10 @@
           max-width: 500px;
         }
 
+        :deep(.el-form-item .el-textarea) {
+          max-width: 500px;
+        }
+
         :deep(.el-radio-group) {
           display: flex;
           flex-direction: row;
@@ -1982,6 +2076,8 @@
           font-size: 12px;
           color: var(--el-text-color-secondary);
           margin-top: 4px;
+          display: flex;
+          align-items: center;
         }
 
         .tip-warning {
@@ -2072,6 +2168,83 @@
               font-size: 12px;
               color: var(--el-text-color-primary);
               word-break: break-all;
+            }
+          }
+        }
+
+        // 更新预览样式
+        .update-preview {
+          margin: 16px 0;
+          padding: 16px;
+          background: linear-gradient(135deg, #fafbfc 0%, #f0f4f8 100%);
+          border-radius: 8px;
+          border: 1px solid #e4e7ed;
+          max-width: 500px;
+
+          .preview-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--el-text-color-primary);
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px dashed #dcdfe6;
+          }
+
+          .preview-content {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+          }
+
+          .preview-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+
+            .preview-label {
+              flex-shrink: 0;
+              width: 70px;
+              font-size: 13px;
+              color: var(--el-text-color-secondary);
+              font-weight: 500;
+            }
+
+            .preview-value {
+              font-size: 13px;
+              color: var(--el-text-color-primary);
+              word-break: break-all;
+
+              &.reason {
+                background: #fff;
+                padding: 6px 10px;
+                border-radius: 4px;
+                border: 1px solid #e4e7ed;
+                line-height: 1.5;
+              }
+            }
+
+            .preview-code {
+              font-family: 'Monaco', 'Consolas', 'Courier New', monospace;
+              font-size: 12px;
+              padding: 4px 8px;
+              border-radius: 4px;
+              word-break: break-all;
+              max-width: calc(100% - 82px);
+
+              &.old {
+                background: #fef0f0;
+                color: #f56c6c;
+                border: 1px solid #fde2e2;
+              }
+
+              &.new {
+                background: #f0f9eb;
+                color: #67c23a;
+                border: 1px solid #e1f3d8;
+              }
             }
           }
         }

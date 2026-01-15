@@ -4,7 +4,6 @@
     <div class="page-header">
       <div class="header-content">
         <div class="header-left">
-          <Activity :size="24" />
           <div class="title-group">
             <h1>Probe 探测管理</h1>
             <p class="page-desc">管理 Kubernetes 集群的 Blackbox Probe 探测配置</p>
