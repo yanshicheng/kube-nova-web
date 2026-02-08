@@ -29,7 +29,19 @@
       </ElOption>
 
       <template #empty>
-        <div class="empty">暂无项目数据</div>
+        <div class="empty">
+          <template v-if="loading">
+            <div class="loading-container">
+              <ElIcon class="is-loading">
+                <Loading />
+              </ElIcon>
+              <span class="loading-text">加载项目中...</span>
+            </div>
+          </template>
+          <template v-else>
+            <div class="no-data">暂无项目数据</div>
+          </template>
+        </div>
       </template>
     </ElSelect>
   </div>
@@ -37,7 +49,8 @@
 
 <script setup lang="ts">
   import { ref, onMounted, onUnmounted, watch, computed, nextTick } from 'vue'
-  import { ElSelect, ElOption, ElMessage } from 'element-plus'
+  import { ElSelect, ElOption, ElMessage, ElIcon } from 'element-plus'
+  import { Loading } from '@element-plus/icons-vue'
   import { useProjectStore } from '@/store/modules/project'
   import { mittBus } from '@/utils/sys'
   import { Settings, FolderOpen } from 'lucide-vue-next'
@@ -293,6 +306,27 @@
       text-align: center;
       color: #909399;
       font-size: 14px;
+
+      .loading-container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+
+        .el-icon {
+          font-size: 24px;
+          color: #409eff;
+        }
+
+        .loading-text {
+          font-size: 14px;
+          color: #606266;
+        }
+      }
+
+      .no-data {
+        color: #909399;
+      }
     }
   }
 </style>

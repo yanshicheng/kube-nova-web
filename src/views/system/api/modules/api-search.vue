@@ -101,7 +101,6 @@
     try {
       await searchBarRef.value?.validate()
       emit('search', formData.value)
-    } catch (error) {
-    }
+    } catch (error) {}
   }
 </script>

@@ -385,18 +385,14 @@
     try {
       const res = await searchClusterApi({ pageSize: 100 })
       clusterList.value = res.items || []
-    } catch (error) {
-      console.error('加载集群列表失败:', error)
-    }
+    } catch (error) {}
   }
 
   const loadProjectList = async () => {
     try {
       const res = await getProjectsByUserApi()
       projectList.value = res || []
-    } catch (error) {
-      console.error('加载项目列表失败:', error)
-    }
+    } catch (error) {}
   }
 
   const loadOverviewData = async () => {
@@ -407,9 +403,7 @@
         workspaceId: filterForm.workspaceId || undefined
       })
       overviewData.value = res
-    } catch (error) {
-      console.error('加载告警总览数据失败:', error)
-    }
+    } catch (error) {}
   }
 
   const loadSeverityData = async () => {
@@ -420,9 +414,7 @@
         workspaceId: filterForm.workspaceId || undefined
       })
       severityData.value = res
-    } catch (error) {
-      console.error('加载级别统计数据失败:', error)
-    }
+    } catch (error) {}
   }
 
   const handleFilterChange = () => {

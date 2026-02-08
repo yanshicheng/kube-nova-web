@@ -2,72 +2,72 @@
   <div class="file-list">
     <table class="file-table">
       <thead>
-      <tr>
-        <th @click="$emit('sort', 'name')" class="sortable">
-          <div class="th-content">
-            名称
-            <ChevronUp v-if="sortField === 'name' && sortOrder === 'asc'" :size="16" />
-            <ChevronDown v-if="sortField === 'name' && sortOrder === 'desc'" :size="16" />
-          </div>
-        </th>
-        <th @click="$emit('sort', 'size')" class="sortable">
-          <div class="th-content">
-            大小
-            <ChevronUp v-if="sortField === 'size' && sortOrder === 'asc'" :size="16" />
-            <ChevronDown v-if="sortField === 'size' && sortOrder === 'desc'" :size="16" />
-          </div>
-        </th>
-        <th @click="$emit('sort', 'modTime')" class="sortable">
-          <div class="th-content">
-            修改时间
-            <ChevronUp v-if="sortField === 'modTime' && sortOrder === 'asc'" :size="16" />
-            <ChevronDown v-if="sortField === 'modTime' && sortOrder === 'desc'" :size="16" />
-          </div>
-        </th>
-        <th>权限</th>
-        <th>操作</th>
-      </tr>
+        <tr>
+          <th @click="$emit('sort', 'name')" class="sortable">
+            <div class="th-content">
+              名称
+              <ChevronUp v-if="sortField === 'name' && sortOrder === 'asc'" :size="16" />
+              <ChevronDown v-if="sortField === 'name' && sortOrder === 'desc'" :size="16" />
+            </div>
+          </th>
+          <th @click="$emit('sort', 'size')" class="sortable">
+            <div class="th-content">
+              大小
+              <ChevronUp v-if="sortField === 'size' && sortOrder === 'asc'" :size="16" />
+              <ChevronDown v-if="sortField === 'size' && sortOrder === 'desc'" :size="16" />
+            </div>
+          </th>
+          <th @click="$emit('sort', 'modTime')" class="sortable">
+            <div class="th-content">
+              修改时间
+              <ChevronUp v-if="sortField === 'modTime' && sortOrder === 'asc'" :size="16" />
+              <ChevronDown v-if="sortField === 'modTime' && sortOrder === 'desc'" :size="16" />
+            </div>
+          </th>
+          <th>权限</th>
+          <th>操作</th>
+        </tr>
       </thead>
       <tbody>
-      <tr
-        v-for="file in files"
-        :key="file.path"
-        :class="{ selected: isSelected(file) }"
-        @click="$emit('select', file)"
-        @dblclick="$emit('open', file)"
-        @contextmenu="(e) => $emit('context-menu', e, file)"
-      >
-        <td>
-          <div class="file-name-cell">
-            <component
-              :is="getFileIcon(file.mimeType || '', file.isDir)"
-              :size="20"
-              :class="['file-icon', getFileIconClass(file.mimeType || '', file.isDir)]"
-            />
-            <span>{{ file.name }}</span>
-          </div>
-        </td>
-        <td>{{ file.isDir ? '-' : formatFileSize(file.size) }}</td>
-        <td>{{ formatDate(file.modTime) }}</td>
-        <td>
-          <span class="file-mode">{{ file.mode }}</span>
-        </td>
-        <td>
-          <div class="file-actions">
-            <button
-              v-if="!file.isDir"
-              @click.stop="$emit('download', file)"
-              class="action-btn"
-              title="下载"
-            >
-              <Download :size="16" />
-            </button>
-            <button @click.stop="$emit('delete', file)" class="action-btn danger" title="删除">
-              <Trash2 :size="16" />
-            </button>
-          </div>
-        </td>
-      </tr>
+        <tr
+          v-for="file in files"
+          :key="file.path"
+          :class="{ selected: isSelected(file) }"
+          @click="$emit('select', file)"
+          @dblclick="$emit('open', file)"
+          @contextmenu="(e) => $emit('context-menu', e, file)"
+        >
+          <td>
+            <div class="file-name-cell">
+              <component
+                :is="getFileIcon(file.mimeType || '', file.isDir)"
+                :size="20"
+                :class="['file-icon', getFileIconClass(file.mimeType || '', file.isDir)]"
+              />
+              <span>{{ file.name }}</span>
+            </div>
+          </td>
+          <td>{{ file.isDir ? '-' : formatFileSize(file.size) }}</td>
+          <td>{{ formatDate(file.modTime) }}</td>
+          <td>
+            <span class="file-mode">{{ file.mode }}</span>
+          </td>
+          <td>
+            <div class="file-actions">
+              <button
+                v-if="!file.isDir"
+                @click.stop="$emit('download', file)"
+                class="action-btn"
+                title="下载"
+              >
+                <Download :size="16" />
+              </button>
+              <button @click.stop="$emit('delete', file)" class="action-btn danger" title="删除">
+                <Trash2 :size="16" />
+              </button>
+            </div>
+          </td>
+        </tr>
       </tbody>
     </table>
   </div>

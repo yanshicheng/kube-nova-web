@@ -96,7 +96,6 @@
 
   const visible = ref(false)
   const searchText = ref('')
-  // 🔥 修复：默认展示全部图标
   const activeTab = ref('all')
 
   // 图标分类（新增项目和业务）
@@ -1048,7 +1047,6 @@
     return Array.from(iconSet)
   })
 
-  // 🔥 修复：根据分类获取图标
   const getIconsByTab = computed(() => {
     if (activeTab.value === 'all') {
       return allIcons.value
@@ -1056,14 +1054,12 @@
     return allIconsMap[activeTab.value as keyof typeof allIconsMap] || []
   })
 
-  // 🔥 修复：过滤逻辑 - 搜索时在所有图标中搜索
   const filteredIcons = computed(() => {
     // 如果没有搜索关键词，返回当前分类的图标
     if (!searchText.value.trim()) {
       return getIconsByTab.value
     }
 
-    // 🔥 有搜索关键词时，始终在所有图标中搜索
     const keyword = searchText.value.toLowerCase().trim()
     return allIcons.value.filter((icon) => {
       const iconLower = icon.toLowerCase()
@@ -1113,7 +1109,6 @@
   }
 
   /**
-   * 🔥 修复：处理标签切换 - 切换分类时清空搜索
    */
   const handleTabChange = (tab: string) => {
     activeTab.value = tab

@@ -201,124 +201,123 @@
         <ElIcon><Setting /></ElIcon>
         限制策略配置
       </div>
-      <ElTabs>
-        <ElTabPane label="Pod 限制">
-          <div class="limit-info-grid">
-            <div class="limit-info">
-              <span class="label">最大 CPU</span>
-              <span class="value">{{ formatResourceDisplay(formData.podMaxCpu, 'cpu') }}</span>
-            </div>
-            <div class="limit-info">
-              <span class="label">最大内存</span>
-              <span class="value">{{
-                formatResourceDisplay(formData.podMaxMemory, 'memory')
-              }}</span>
-            </div>
-            <div class="limit-info">
-              <span class="label">最大临时存储</span>
-              <span class="value">{{
-                formatResourceDisplay(formData.podMaxEphemeralStorage, 'memory')
-              }}</span>
-            </div>
-            <div class="limit-info">
-              <span class="label">最小 CPU</span>
-              <span class="value">{{ formatResourceDisplay(formData.podMinCpu, 'cpu') }}</span>
-            </div>
-            <div class="limit-info">
-              <span class="label">最小内存</span>
-              <span class="value">{{
-                formatResourceDisplay(formData.podMinMemory, 'memory')
-              }}</span>
-            </div>
-            <div class="limit-info">
-              <span class="label">最小临时存储</span>
-              <span class="value">{{
-                formatResourceDisplay(formData.podMinEphemeralStorage, 'memory')
-              }}</span>
-            </div>
+
+      <!-- Pod 级别限制 -->
+      <div class="limit-group">
+        <h4 class="group-title">Pod 级别限制</h4>
+        <div class="limit-info-grid">
+          <div class="limit-info">
+            <span class="label">Pod 最大 CPU</span>
+            <span class="value">{{ formatResourceDisplay(formData.podMaxCpu, 'cpu') }}</span>
           </div>
-        </ElTabPane>
-        <ElTabPane label="容器限制">
-          <div class="limit-info-grid">
-            <div class="limit-info">
-              <span class="label">最大 CPU</span>
-              <span class="value">{{
-                formatResourceDisplay(formData.containerMaxCpu, 'cpu')
-              }}</span>
-            </div>
-            <div class="limit-info">
-              <span class="label">最大内存</span>
-              <span class="value">{{
-                formatResourceDisplay(formData.containerMaxMemory, 'memory')
-              }}</span>
-            </div>
-            <div class="limit-info">
-              <span class="label">最大临时存储</span>
-              <span class="value">{{
-                formatResourceDisplay(formData.containerMaxEphemeralStorage, 'memory')
-              }}</span>
-            </div>
-            <div class="limit-info">
-              <span class="label">最小 CPU</span>
-              <span class="value">{{
-                formatResourceDisplay(formData.containerMinCpu, 'cpu')
-              }}</span>
-            </div>
-            <div class="limit-info">
-              <span class="label">最小内存</span>
-              <span class="value">{{
-                formatResourceDisplay(formData.containerMinMemory, 'memory')
-              }}</span>
-            </div>
-            <div class="limit-info">
-              <span class="label">最小临时存储</span>
-              <span class="value">{{
-                formatResourceDisplay(formData.containerMinEphemeralStorage, 'memory')
-              }}</span>
-            </div>
+          <div class="limit-info">
+            <span class="label">Pod 最小 CPU</span>
+            <span class="value">{{ formatResourceDisplay(formData.podMinCpu, 'cpu') }}</span>
           </div>
-        </ElTabPane>
-        <ElTabPane label="默认值">
-          <div class="limit-info-grid">
-            <div class="limit-info">
-              <span class="label">默认 CPU 限制</span>
-              <span class="value">{{
-                formatResourceDisplay(formData.containerDefaultCpu, 'cpu')
-              }}</span>
-            </div>
-            <div class="limit-info">
-              <span class="label">默认内存限制</span>
-              <span class="value">{{
-                formatResourceDisplay(formData.containerDefaultMemory, 'memory')
-              }}</span>
-            </div>
-            <div class="limit-info">
-              <span class="label">默认临时存储限制</span>
-              <span class="value">{{
-                formatResourceDisplay(formData.containerDefaultEphemeralStorage, 'memory')
-              }}</span>
-            </div>
-            <div class="limit-info">
-              <span class="label">默认 CPU 请求</span>
-              <span class="value">{{
-                formatResourceDisplay(formData.containerDefaultRequestCpu, 'cpu')
-              }}</span>
-            </div>
-            <div class="limit-info">
-              <span class="label">默认内存请求</span>
-              <span class="value">{{
-                formatResourceDisplay(formData.containerDefaultRequestMemory, 'memory')
-              }}</span>
-            </div>
-            <div class="limit-info">
-              <span class="label">默认临时存储请求</span>
-              <span class="value">{{
-                formatResourceDisplay(formData.containerDefaultRequestEphemeralStorage, 'memory')
-              }}</span>
-            </div>
+          <div class="limit-info">
+            <span class="label">Pod 最大内存</span>
+            <span class="value">{{ formatResourceDisplay(formData.podMaxMemory, 'memory') }}</span>
           </div>
-        </ElTabPane>
-      </ElTabs>
+          <div class="limit-info">
+            <span class="label">Pod 最小内存</span>
+            <span class="value">{{ formatResourceDisplay(formData.podMinMemory, 'memory') }}</span>
+          </div>
+          <div class="limit-info">
+            <span class="label">Pod 最大临时存储</span>
+            <span class="value">{{
+              formatResourceDisplay(formData.podMaxEphemeralStorage, 'memory')
+            }}</span>
+          </div>
+          <div class="limit-info">
+            <span class="label">Pod 最小临时存储</span>
+            <span class="value">{{
+              formatResourceDisplay(formData.podMinEphemeralStorage, 'memory')
+            }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 容器级别限制 -->
+      <div class="limit-group">
+        <h4 class="group-title">容器级别限制</h4>
+        <div class="limit-info-grid">
+          <div class="limit-info">
+            <span class="label">容器最大 CPU</span>
+            <span class="value">{{ formatResourceDisplay(formData.containerMaxCpu, 'cpu') }}</span>
+          </div>
+          <div class="limit-info">
+            <span class="label">容器最小 CPU</span>
+            <span class="value">{{ formatResourceDisplay(formData.containerMinCpu, 'cpu') }}</span>
+          </div>
+          <div class="limit-info">
+            <span class="label">容器最大内存</span>
+            <span class="value">{{
+              formatResourceDisplay(formData.containerMaxMemory, 'memory')
+            }}</span>
+          </div>
+          <div class="limit-info">
+            <span class="label">容器最小内存</span>
+            <span class="value">{{
+              formatResourceDisplay(formData.containerMinMemory, 'memory')
+            }}</span>
+          </div>
+          <div class="limit-info">
+            <span class="label">容器最大临时存储</span>
+            <span class="value">{{
+              formatResourceDisplay(formData.containerMaxEphemeralStorage, 'memory')
+            }}</span>
+          </div>
+          <div class="limit-info">
+            <span class="label">容器最小临时存储</span>
+            <span class="value">{{
+              formatResourceDisplay(formData.containerMinEphemeralStorage, 'memory')
+            }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 容器默认资源 -->
+      <div class="limit-group">
+        <h4 class="group-title">容器默认资源</h4>
+        <div class="limit-info-grid">
+          <div class="limit-info">
+            <span class="label">默认 CPU 限制</span>
+            <span class="value">{{
+              formatResourceDisplay(formData.containerDefaultCpu, 'cpu')
+            }}</span>
+          </div>
+          <div class="limit-info">
+            <span class="label">默认 CPU 请求</span>
+            <span class="value">{{
+              formatResourceDisplay(formData.containerDefaultRequestCpu, 'cpu')
+            }}</span>
+          </div>
+          <div class="limit-info">
+            <span class="label">默认内存限制</span>
+            <span class="value">{{
+              formatResourceDisplay(formData.containerDefaultMemory, 'memory')
+            }}</span>
+          </div>
+          <div class="limit-info">
+            <span class="label">默认内存请求</span>
+            <span class="value">{{
+              formatResourceDisplay(formData.containerDefaultRequestMemory, 'memory')
+            }}</span>
+          </div>
+          <div class="limit-info">
+            <span class="label">默认临时存储限制</span>
+            <span class="value">{{
+              formatResourceDisplay(formData.containerDefaultEphemeralStorage, 'memory')
+            }}</span>
+          </div>
+          <div class="limit-info">
+            <span class="label">默认临时存储请求</span>
+            <span class="value">{{
+              formatResourceDisplay(formData.containerDefaultRequestEphemeralStorage, 'memory')
+            }}</span>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- 重要提示 -->
@@ -336,7 +335,6 @@
 </template>
 
 <script setup lang="ts">
-  import { computed } from 'vue'
   import {
     DocumentChecked,
     FolderOpened,
@@ -583,29 +581,50 @@
         }
       }
 
-      .limit-info-grid {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 16px;
-        padding-top: 12px;
+      .limit-group {
+        margin-bottom: 20px;
+        padding: 16px;
+        background: #f9f9f9;
+        border-radius: 6px;
 
-        .limit-info {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding: 12px;
-          background: #f5f7fa;
-          border-radius: 6px;
+        &:last-child {
+          margin-bottom: 0;
+        }
 
-          .label {
-            color: var(--el-text-color-secondary);
-            font-size: 13px;
-          }
+        .group-title {
+          margin: 0 0 12px;
+          padding-left: 8px;
+          border-left: 3px solid var(--el-color-primary);
+          font-size: 14px;
+          font-weight: 600;
+          color: var(--el-text-color-primary);
+        }
 
-          .value {
-            color: var(--el-text-color-primary);
-            font-weight: 600;
-            font-family: 'Monaco', 'Menlo', monospace;
+        .limit-info-grid {
+          display: grid;
+          grid-template-columns: repeat(2, 1fr);
+          gap: 12px;
+
+          .limit-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 12px;
+            background: white;
+            border-radius: 6px;
+            border: 1px solid #ebeef5;
+
+            .label {
+              color: var(--el-text-color-secondary);
+              font-size: 13px;
+            }
+
+            .value {
+              color: var(--el-text-color-primary);
+              font-weight: 600;
+              font-family: 'Monaco', 'Menlo', monospace;
+              font-size: 13px;
+            }
           }
         }
       }

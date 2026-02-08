@@ -1,271 +1,285 @@
 <template>
-  <div class="alert-management-page">
-    <!-- 页面头部 -->
-    <div class="page-header">
-      <div class="header-left">
-        <div class="title-content">
-          <h1 class="page-title">告警规则管理</h1>
-          <p class="page-description">管理 Prometheus 告警规则，支持批量导入导出和一键部署</p>
-        </div>
+  <div class="alert-page">
+    <!-- 顶部导航区 -->
+    <div class="page-nav">
+      <div class="nav-breadcrumb">
+        <ElBreadcrumb separator=">">
+          <ElBreadcrumbItem
+            :class="{ clickable: !!selectedFile }"
+            @click="handleBreadcrumbClick('file')"
+          >
+            <ElIcon><Document /></ElIcon>
+            {{ selectedFile ? selectedFile.fileName : '选择规则文件' }}
+          </ElBreadcrumbItem>
+          <ElBreadcrumbItem
+            v-if="selectedFile"
+            :class="{ clickable: !!selectedGroup }"
+            @click="handleBreadcrumbClick('group')"
+          >
+            <ElIcon><FolderOpened /></ElIcon>
+            {{ selectedGroup ? selectedGroup.groupName : '选择分组' }}
+          </ElBreadcrumbItem>
+          <ElBreadcrumbItem v-if="selectedGroup">
+            <ElIcon><Bell /></ElIcon>
+            告警规则
+          </ElBreadcrumbItem>
+        </ElBreadcrumb>
       </div>
-      <div class="header-actions">
-        <ElButton type="primary" plain @click="handleImport">
-          <ElIcon><Upload /></ElIcon>
-          批量导入
-        </ElButton>
-        <ElButton plain @click="handleExportAll">
-          <ElIcon><Download /></ElIcon>
-          导出全部
-        </ElButton>
-        <ElButton type="info" plain @click="handleDownloadConfig">
-          <ElIcon><Download /></ElIcon>
-          下载配置
-        </ElButton>
-        <ElButton type="success" plain @click="handleConfigAlert">
-          <ElIcon><Setting /></ElIcon>
-          配置 Alertmanager
-        </ElButton>
-        <ElButton type="warning" plain @click="handleDeployAll">
+      <div class="nav-actions">
+        <ElDropdown trigger="click" @command="handleMoreAction">
+          <ElButton>
+            更多
+            <ElIcon class="arrow"><ArrowDown /></ElIcon>
+          </ElButton>
+          <template #dropdown>
+            <ElDropdownMenu>
+              <ElDropdownItem command="import">
+                <ElIcon><Upload /></ElIcon>
+                批量导入
+              </ElDropdownItem>
+              <ElDropdownItem command="exportAll">
+                <ElIcon><Download /></ElIcon>
+                导出全部
+              </ElDropdownItem>
+              <ElDropdownItem divided command="downloadConfig">
+                <ElIcon><Download /></ElIcon>
+                下载配置
+              </ElDropdownItem>
+              <ElDropdownItem command="configAlert">
+                <ElIcon><Setting /></ElIcon>
+                配置 Alertmanager
+              </ElDropdownItem>
+            </ElDropdownMenu>
+          </template>
+        </ElDropdown>
+        <ElButton type="primary" @click="handleDeployAll">
           <ElIcon><Position /></ElIcon>
           部署全部
         </ElButton>
       </div>
     </div>
 
-    <!-- 选择器工具栏 -->
-    <div class="selector-toolbar">
-      <div class="selector-group">
-        <!-- 文件选择器 -->
-        <div class="selector-item">
-          <span class="selector-label">
-            <ElIcon><Document /></ElIcon>
-            规则文件
-          </span>
-          <ElSelect
-            v-model="selectedFileId"
-            placeholder="选择规则文件"
+    <!-- 主内容区 -->
+    <div class="page-main">
+      <!-- 未选择文件 -->
+      <div v-if="!selectedFile" class="file-select-view">
+        <div class="view-header">
+          <div class="header-left">
+            <h2>规则文件列表</h2>
+            <span class="count">{{ fileList.length }} 个文件</span>
+          </div>
+          <ElButton type="primary" @click="handleAddFile">
+            <ElIcon><Plus /></ElIcon>
+            新建文件
+          </ElButton>
+        </div>
+
+        <!-- 文件搜索 -->
+        <div class="search-bar">
+          <ElInput
+            v-model="fileSearchKeyword"
+            placeholder="搜索文件名称或代码..."
             clearable
-            class="file-selector"
-            :loading="fileLoading"
-            @change="handleFileChange"
+            :prefix-icon="Search"
+            class="search-input"
+          />
+        </div>
+
+        <!-- 文件卡片列表 -->
+        <div v-loading="fileLoading" class="file-card-list">
+          <div
+            v-for="file in filteredFileList"
+            :key="file.id"
+            class="file-card"
+            @click="handleFileSelect(file)"
           >
-            <template #header>
-              <div class="selector-header">
-                <div class="search-wrapper">
-                  <ElIcon class="search-icon"><Search /></ElIcon>
-                  <input
-                    v-model="fileSearchKeyword"
-                    class="search-input-native"
-                    placeholder="搜索文件名称或代码..."
-                    @click.stop
-                  />
-                  <ElIcon v-if="fileSearchKeyword" class="clear-icon" @click.stop="clearFileSearch">
-                    <CircleClose />
-                  </ElIcon>
-                </div>
-                <div class="header-divider"></div>
-                <div class="header-action" @click.stop="handleAddFile">
-                  <ElIcon class="action-icon"><Plus /></ElIcon>
-                  <span>新建文件</span>
-                </div>
+            <div class="card-header">
+              <div class="card-title">
+                <ElIcon class="card-icon"><Document /></ElIcon>
+                <span class="file-name">{{ file.fileName }}</span>
               </div>
-            </template>
-            <ElOption
-              v-for="file in filteredFileList"
-              :key="file.id"
-              :label="file.fileName"
-              :value="file.id"
-            >
-              <div class="file-option">
-                <div class="file-option-main">
-                  <span class="file-name">{{ file.fileName }}</span>
-                  <ElTag size="small" :type="file.isEnabled ? 'success' : 'info'" effect="light">
-                    {{ file.isEnabled ? '启用' : '禁用' }}
-                  </ElTag>
-                </div>
-                <div class="file-option-meta">
-                  <span class="file-code">{{ file.fileCode }}</span>
-                  <span class="file-stats">
-                    <ElIcon :size="12"><Folder /></ElIcon>{{ file.groupCount || 0 }}
-                    <ElIcon :size="12"><Bell /></ElIcon>{{ file.ruleCount || 0 }}
-                  </span>
-                </div>
-                <div class="file-option-actions" @click.stop>
-                  <ElButton size="small" type="primary" text @click.stop="handleEditFile(file)">
+              <ElTag :type="file.isEnabled ? 'success' : 'info'" size="small">
+                {{ file.isEnabled ? '启用' : '禁用' }}
+              </ElTag>
+            </div>
+            <div class="card-body">
+              <div class="card-info">
+                <span class="label">文件代码</span>
+                <code class="value">{{ file.fileCode }}</code>
+              </div>
+              <div class="card-info">
+                <span class="label">命名空间</span>
+                <span class="value">{{ file.namespace || 'monitoring' }}</span>
+              </div>
+              <div v-if="file.description" class="card-info full">
+                <span class="label">描述</span>
+                <span class="value">{{ file.description }}</span>
+              </div>
+            </div>
+            <div class="card-footer">
+              <div class="card-stats">
+                <span class="stat">
+                  <ElIcon><Folder /></ElIcon>
+                  {{ file.groupCount || 0 }} 分组
+                </span>
+                <span class="stat">
+                  <ElIcon><Bell /></ElIcon>
+                  {{ file.ruleCount || 0 }} 规则
+                </span>
+              </div>
+              <div class="card-actions" @click.stop>
+                <ElTooltip content="编辑">
+                  <ElButton size="small" @click="handleEditFile(file)">
                     <ElIcon><Edit /></ElIcon>
                   </ElButton>
-                  <ElButton size="small" type="danger" text @click.stop="handleDeleteFile(file)">
+                </ElTooltip>
+                <ElTooltip content="导出">
+                  <ElButton size="small" @click="handleExportFile(file)">
+                    <ElIcon><Download /></ElIcon>
+                  </ElButton>
+                </ElTooltip>
+                <ElTooltip content="部署">
+                  <ElButton size="small" type="success" @click="handleDeployFile(file)">
+                    <ElIcon><Position /></ElIcon>
+                  </ElButton>
+                </ElTooltip>
+                <ElTooltip content="删除">
+                  <ElButton size="small" type="danger" @click="handleDeleteFile(file)">
                     <ElIcon><Delete /></ElIcon>
                   </ElButton>
-                </div>
+                </ElTooltip>
               </div>
-            </ElOption>
-          </ElSelect>
-        </div>
+            </div>
+          </div>
 
-        <!-- 分组选择器 -->
-        <div class="selector-item">
-          <span class="selector-label">
-            <ElIcon><FolderOpened /></ElIcon>
-            告警分组
-          </span>
-          <ElSelect
-            v-model="selectedGroupId"
-            placeholder="选择告警分组"
-            clearable
-            class="group-selector"
-            :loading="groupLoading"
-            :disabled="!selectedFile"
-            @change="handleGroupChange"
-          >
-            <template #header>
-              <div class="selector-header">
-                <div class="search-wrapper">
-                  <ElIcon class="search-icon"><Search /></ElIcon>
-                  <input
-                    v-model="groupSearchKeyword"
-                    class="search-input-native"
-                    placeholder="搜索分组名称..."
-                    @click.stop
-                    @input="handleGroupSearch"
-                  />
-                  <ElIcon
-                    v-if="groupSearchKeyword"
-                    class="clear-icon"
-                    @click.stop="clearGroupSearch"
-                  >
-                    <CircleClose />
-                  </ElIcon>
-                </div>
-                <div class="header-divider"></div>
-                <div
-                  class="header-action"
-                  :class="{ disabled: !selectedFile }"
-                  @click.stop="handleAddGroup"
-                >
-                  <ElIcon class="action-icon"><Plus /></ElIcon>
-                  <span>新建分组</span>
-                </div>
-              </div>
-            </template>
-            <ElOption
-              v-for="group in groupList"
-              :key="group.id"
-              :label="group.groupName"
-              :value="group.id"
-            >
-              <div class="group-option">
-                <div class="group-option-main">
-                  <span class="group-name">{{ group.groupName }}</span>
-                  <ElTag size="small" type="info" effect="light">
-                    {{ group.ruleCount || 0 }} 条规则
-                  </ElTag>
-                </div>
-                <div class="group-option-meta">
-                  <span class="group-code">{{ group.groupCode }}</span>
-                  <span class="group-interval">
-                    <ElIcon :size="12"><Timer /></ElIcon>{{ group.interval }}
-                  </span>
-                </div>
-                <div class="group-option-actions" @click.stop>
-                  <ElButton size="small" type="primary" text @click.stop="handleEditGroup(group)">
-                    <ElIcon><Edit /></ElIcon>
-                  </ElButton>
-                  <ElButton size="small" type="danger" text @click.stop="handleDeleteGroup(group)">
-                    <ElIcon><Delete /></ElIcon>
-                  </ElButton>
-                </div>
-              </div>
-            </ElOption>
-            <template v-if="groupPagination.total > groupPagination.size" #footer>
-              <div class="selector-footer">
-                <ElPagination
-                  v-model:current-page="groupPagination.current"
-                  :total="groupPagination.total"
-                  :page-size="groupPagination.size"
-                  layout="prev, pager, next"
-                  small
-                  @current-change="loadGroupList"
-                />
-              </div>
-            </template>
-          </ElSelect>
-        </div>
-      </div>
-
-      <!-- 文件级操作 -->
-      <div v-if="selectedFile" class="file-actions">
-        <ElButton plain size="default" @click="handleExport">
-          <ElIcon><Download /></ElIcon>
-          导出选中文件
-        </ElButton>
-        <ElButton type="success" size="default" @click="handleDeploy">
-          <ElIcon><Position /></ElIcon>
-          部署选中文件
-        </ElButton>
-      </div>
-    </div>
-
-    <!-- 规则表格区域 -->
-    <div class="rule-section">
-      <!-- 空状态：未选择分组 -->
-      <div v-if="!selectedGroup" class="empty-state">
-        <div class="empty-icon-wrapper">
-          <ElIcon :size="56"><FolderOpened /></ElIcon>
-        </div>
-        <h3 class="empty-title">{{ !selectedFile ? '请选择规则文件' : '请选择告警分组' }}</h3>
-        <p class="empty-desc">{{
-          !selectedFile
-            ? '从上方下拉框中选择一个规则文件开始'
-            : '从上方下拉框中选择一个分组以查看规则'
-        }}</p>
-      </div>
-
-      <!-- 规则内容 -->
-      <template v-else>
-        <!-- 规则搜索和操作栏 -->
-        <div class="rule-toolbar">
-          <div class="rule-search">
-            <ElInput
-              v-model="ruleSearchForm.ruleNameCn"
-              placeholder="规则名称(中文)"
-              clearable
-              :prefix-icon="Search"
-              class="search-input"
-            />
-            <ElInput
-              v-model="ruleSearchForm.alertName"
-              placeholder="告警名称(英文)"
-              clearable
-              :prefix-icon="Search"
-              class="search-input"
-            />
-            <ElSelect
-              v-model="ruleSearchForm.severity"
-              placeholder="严重程度"
-              clearable
-              class="search-select"
-            >
-              <ElOption label="严重" value="critical">
-                <span class="severity-option critical"> <span class="dot"></span>严重 </span>
-              </ElOption>
-              <ElOption label="警告" value="warning">
-                <span class="severity-option warning"> <span class="dot"></span>警告 </span>
-              </ElOption>
-              <ElOption label="提示" value="info">
-                <span class="severity-option info"> <span class="dot"></span>提示 </span>
-              </ElOption>
-            </ElSelect>
-            <ElButton type="primary" @click="handleRuleSearch">
-              <ElIcon><Search /></ElIcon>
-              查询
-            </ElButton>
-            <ElButton @click="handleRuleSearchReset">
-              <ElIcon><RefreshRight /></ElIcon>
-              重置
+          <div v-if="filteredFileList.length === 0 && !fileLoading" class="empty-state">
+            <ElIcon class="empty-icon"><DocumentCopy /></ElIcon>
+            <p>暂无规则文件</p>
+            <ElButton type="primary" @click="handleAddFile">
+              <ElIcon><Plus /></ElIcon>
+              创建第一个文件
             </ElButton>
           </div>
-          <div class="rule-actions">
+        </div>
+      </div>
+
+      <!-- 选择了文件，未选择分组 -->
+      <div v-else-if="!selectedGroup" class="group-select-view">
+        <div class="view-header">
+          <div class="header-left">
+            <ElButton link @click="handleBackToFile">
+              <ElIcon><ArrowLeft /></ElIcon>
+              返回
+            </ElButton>
+            <h2>{{ selectedFile.fileName }}</h2>
+            <span class="count">{{ groupPagination.total }} 个分组</span>
+          </div>
+          <ElButton type="primary" @click="handleAddGroup">
+            <ElIcon><Plus /></ElIcon>
+            新建分组
+          </ElButton>
+        </div>
+
+        <!-- 分组搜索 -->
+        <div class="search-bar">
+          <ElInput
+            v-model="groupSearchKeyword"
+            placeholder="搜索分组名称..."
+            clearable
+            :prefix-icon="Search"
+            class="search-input"
+            @input="handleGroupSearchInput"
+          />
+        </div>
+
+        <!-- 分组卡片列表 -->
+        <div v-loading="groupLoading" class="group-card-list">
+          <div
+            v-for="group in groupList"
+            :key="group.id"
+            class="group-card"
+            @click="handleGroupSelect(group)"
+          >
+            <div class="card-header">
+              <div class="card-title">
+                <ElIcon class="card-icon"><FolderOpened /></ElIcon>
+                <span class="group-name">{{ group.groupName }}</span>
+              </div>
+              <ElTag size="small" type="info">{{ group.ruleCount || 0 }} 条规则</ElTag>
+            </div>
+            <div class="card-body">
+              <div class="card-info">
+                <span class="label">分组代码</span>
+                <code class="value">{{ group.groupCode }}</code>
+              </div>
+              <div class="card-info">
+                <span class="label">评估间隔</span>
+                <span class="value">{{ group.interval }}</span>
+              </div>
+              <div v-if="group.description" class="card-info full">
+                <span class="label">描述</span>
+                <span class="value">{{ group.description }}</span>
+              </div>
+            </div>
+            <div class="card-footer">
+              <span class="card-status">{{ group.isEnabled ? '启用' : '禁用' }}</span>
+              <div class="card-actions" @click.stop>
+                <ElTooltip content="编辑">
+                  <ElButton size="small" @click="handleEditGroup(group)">
+                    <ElIcon><Edit /></ElIcon>
+                  </ElButton>
+                </ElTooltip>
+                <ElTooltip content="删除">
+                  <ElButton size="small" type="danger" @click="handleDeleteGroup(group)">
+                    <ElIcon><Delete /></ElIcon>
+                  </ElButton>
+                </ElTooltip>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="groupList.length === 0 && !groupLoading" class="empty-state">
+            <ElIcon class="empty-icon"><FolderOpened /></ElIcon>
+            <p>暂无分组</p>
+            <ElButton type="primary" @click="handleAddGroup">
+              <ElIcon><Plus /></ElIcon>
+              创建第一个分组
+            </ElButton>
+          </div>
+        </div>
+
+        <!-- 分页 -->
+        <div v-if="groupPagination.total > groupPagination.size" class="pagination-bar">
+          <ElPagination
+            v-model:current-page="groupPagination.current"
+            :total="groupPagination.total"
+            :page-size="groupPagination.size"
+            layout="total, prev, pager, next"
+            @current-change="loadGroupList"
+          />
+        </div>
+      </div>
+
+      <!-- 选择了分组，显示规则列表 -->
+      <div v-else class="rule-view">
+        <div class="view-header">
+          <div class="header-left">
+            <ElButton link @click="handleBackToGroup">
+              <ElIcon><ArrowLeft /></ElIcon>
+              返回
+            </ElButton>
+            <h2>{{ selectedGroup.groupName }}</h2>
+            <span class="count">{{ rulePagination.total }} 条规则</span>
+          </div>
+          <div class="header-actions">
+            <ElButton @click="handleImport">
+              <ElIcon><Upload /></ElIcon>
+              导入
+            </ElButton>
+            <ElButton @click="handleExport">
+              <ElIcon><Download /></ElIcon>
+              导出
+            </ElButton>
             <ElButton type="primary" @click="handleAddRule">
               <ElIcon><Plus /></ElIcon>
               添加规则
@@ -273,108 +287,130 @@
           </div>
         </div>
 
+        <!-- 规则筛选 -->
+        <div class="rule-filter-bar">
+          <ElInput
+            v-model="ruleSearchForm.ruleNameCn"
+            placeholder="搜索规则名称..."
+            clearable
+            :prefix-icon="Search"
+            class="filter-input"
+          />
+          <ElInput
+            v-model="ruleSearchForm.alertName"
+            placeholder="搜索告警名称..."
+            clearable
+            :prefix-icon="Search"
+            class="filter-input"
+          />
+          <ElSelect
+            v-model="ruleSearchForm.severity"
+            placeholder="严重程度"
+            clearable
+            class="filter-select"
+          >
+            <ElOption label="严重" value="critical">
+              <span class="severity-item critical"><span class="dot"></span>严重</span>
+            </ElOption>
+            <ElOption label="警告" value="warning">
+              <span class="severity-item warning"><span class="dot"></span>警告</span>
+            </ElOption>
+            <ElOption label="提示" value="info">
+              <span class="severity-item info"><span class="dot"></span>提示</span>
+            </ElOption>
+          </ElSelect>
+          <ElSelect
+            v-model="ruleSearchForm.isEnabled"
+            placeholder="状态"
+            clearable
+            class="filter-select"
+          >
+            <ElOption label="已启用" :value="true" />
+            <ElOption label="已禁用" :value="false" />
+          </ElSelect>
+        </div>
+
         <!-- 规则表格 -->
-        <div class="rule-table-container">
+        <div v-loading="ruleLoading" class="rule-table-wrapper">
           <ElTable
-            v-loading="ruleLoading"
             :data="ruleList"
             stripe
             border
             style="width: 100%"
             :header-cell-style="{ background: '#f8fafc', color: '#334155', fontWeight: 600 }"
           >
-            <ElTableColumn type="selection" width="48" fixed="left" align="center" />
-            <ElTableColumn prop="ruleNameCn" label="规则中文名" min-width="180" fixed="left">
+            <ElTableColumn type="selection" width="50" />
+            <ElTableColumn prop="ruleNameCn" label="规则名称" min-width="160" fixed="left">
               <template #default="{ row }">
-                <span class="rule-name" :title="row.ruleNameCn">{{ row.ruleNameCn }}</span>
+                <div class="rule-name-cell">
+                  <span>{{ row.ruleNameCn }}</span>
+                  <ElTag v-if="!row.isEnabled" size="small" type="info">禁用</ElTag>
+                </div>
               </template>
             </ElTableColumn>
-            <ElTableColumn prop="alertName" label="告警名称" min-width="200">
+            <ElTableColumn prop="alertName" label="告警名称" min-width="180">
               <template #default="{ row }">
-                <code class="alert-name-code" :title="row.alertName">{{ row.alertName }}</code>
+                <code class="alert-name-code">{{ row.alertName }}</code>
               </template>
             </ElTableColumn>
-            <ElTableColumn prop="severity" label="严重程度" width="120" align="center">
+            <ElTableColumn prop="severity" label="严重程度" width="100" align="center">
               <template #default="{ row }">
-                <div class="severity-tag" :class="row.severity">
+                <span :class="['severity-badge', row.severity]">
                   <span class="dot"></span>
-                  <span class="label">{{ getSeverityLabel(row.severity) }}</span>
-                </div>
+                  {{ getSeverityLabel(row.severity) }}
+                </span>
               </template>
             </ElTableColumn>
-            <ElTableColumn prop="forDuration" label="持续时间" width="100" align="center">
+            <ElTableColumn prop="forDuration" label="持续时间" width="90" align="center">
               <template #default="{ row }">
-                <ElTag size="small" type="info" effect="plain">{{ row.forDuration }}</ElTag>
+                <span class="duration-text">{{ row.forDuration }}</span>
               </template>
             </ElTableColumn>
-            <ElTableColumn prop="isEnabled" label="状态" width="80" align="center">
+            <ElTableColumn prop="expr" label="PromQL 表达式" min-width="300">
               <template #default="{ row }">
-                <ElTag size="small" :type="row.isEnabled ? 'success' : 'info'" effect="light">
-                  {{ row.isEnabled ? '启用' : '禁用' }}
-                </ElTag>
-              </template>
-            </ElTableColumn>
-            <ElTableColumn prop="expr" label="PromQL 表达式" min-width="320">
-              <template #default="{ row }">
-                <div class="expr-wrapper">
-                  <code class="expr-code" :title="row.expr">{{ row.expr }}</code>
-                  <ElTooltip content="复制表达式" placement="top">
-                    <ElButton
-                      size="small"
-                      type="primary"
-                      text
-                      circle
-                      class="copy-btn"
-                      @click.stop="handleCopyExpr(row.expr)"
-                    >
-                      <ElIcon :size="14"><CopyDocument /></ElIcon>
-                    </ElButton>
-                  </ElTooltip>
-                </div>
-              </template>
-            </ElTableColumn>
-            <ElTableColumn prop="summary" label="告警摘要" min-width="240">
-              <template #default="{ row }">
-                <span class="summary-text" :title="row.summary">{{ row.summary }}</span>
-              </template>
-            </ElTableColumn>
-            <ElTableColumn label="操作" width="180" fixed="right" align="center">
-              <template #default="{ row }">
-                <div class="table-actions">
-                  <ElButton link type="primary" size="small" @click="handleViewRule(row)">
-                    查看
-                  </ElButton>
-                  <ElDivider direction="vertical" />
-                  <ElButton link type="primary" size="small" @click="handleEditRule(row)">
-                    编辑
-                  </ElButton>
-                  <ElDivider direction="vertical" />
-                  <ElButton link type="danger" size="small" @click="handleDeleteRule(row)">
-                    删除
+                <div class="expr-cell">
+                  <code class="expr-code">{{ row.expr }}</code>
+                  <ElButton size="small" text @click="handleCopyExpr(row.expr)">
+                    <ElIcon><CopyDocument /></ElIcon>
                   </ElButton>
                 </div>
+              </template>
+            </ElTableColumn>
+            <ElTableColumn prop="summary" label="告警摘要" min-width="200">
+              <template #default="{ row }">
+                <span class="summary-text">{{ row.summary }}</span>
+              </template>
+            </ElTableColumn>
+            <ElTableColumn label="操作" width="160" fixed="right" align="center">
+              <template #default="{ row }">
+                <ElButton link type="primary" size="small" @click="handleViewRule(row)">
+                  查看
+                </ElButton>
+                <ElButton link type="primary" size="small" @click="handleEditRule(row)">
+                  编辑
+                </ElButton>
+                <ElButton link type="danger" size="small" @click="handleDeleteRule(row)">
+                  删除
+                </ElButton>
               </template>
             </ElTableColumn>
           </ElTable>
-
-          <!-- 分页 -->
-          <div class="table-pagination">
-            <div class="pagination-info">
-              共 <strong>{{ rulePagination.total }}</strong> 条规则
-            </div>
-            <ElPagination
-              v-model:current-page="rulePagination.current"
-              v-model:page-size="rulePagination.size"
-              :page-sizes="[10, 20, 50, 100]"
-              :total="rulePagination.total"
-              layout="sizes, prev, pager, next, jumper"
-              background
-              @size-change="handleRuleSizeChange"
-              @current-change="handleRulePageChange"
-            />
-          </div>
         </div>
-      </template>
+
+        <!-- 规则分页 -->
+        <div class="pagination-bar">
+          <span class="total-info">共 {{ rulePagination.total }} 条规则</span>
+          <ElPagination
+            v-model:current-page="rulePagination.current"
+            v-model:page-size="rulePagination.size"
+            :page-sizes="[10, 20, 50, 100]"
+            :total="rulePagination.total"
+            layout="sizes, prev, pager, next, jumper"
+            @size-change="handleRuleSizeChange"
+            @current-change="handleRulePageChange"
+          />
+        </div>
+      </div>
     </div>
 
     <!-- 弹窗组件 -->
@@ -411,15 +447,8 @@
 </template>
 
 <script setup lang="ts">
-  import { ref, reactive, computed, onMounted } from 'vue'
-  import {
-    ElMessage,
-    ElMessageBox,
-    ElTable,
-    ElTableColumn,
-    ElPagination,
-    ElDivider
-  } from 'element-plus'
+  import { ref, reactive, computed, watch, onMounted } from 'vue'
+  import { ElMessage, ElMessageBox, ElBreadcrumb, ElBreadcrumbItem } from 'element-plus'
   import {
     Plus,
     Edit,
@@ -428,15 +457,16 @@
     Download,
     Position,
     Document,
+    DocumentCopy,
     FolderOpened,
     Folder,
     Bell,
     CopyDocument,
     Search,
-    RefreshRight,
-    Timer,
-    CircleClose,
-    Setting
+    Setting,
+    MoreFilled,
+    ArrowDown,
+    ArrowLeft
   } from '@element-plus/icons-vue'
   import FileForm from './components/FileForm.vue'
   import GroupForm from './components/GroupForm.vue'
@@ -505,19 +535,18 @@
     }
   }
 
-  const handleFileChange = (fileId: number | null) => {
+  const handleFileSelect = (file: AlertRuleFile) => {
+    selectedFileId.value = file.id
     selectedGroupId.value = null
     ruleList.value = []
     groupPagination.current = 1
-    if (fileId) {
-      loadGroupList()
-    } else {
-      groupList.value = []
-    }
+    loadGroupList()
   }
 
-  const clearFileSearch = () => {
-    fileSearchKeyword.value = ''
+  const handleBackToFile = () => {
+    selectedFileId.value = null
+    selectedGroupId.value = null
+    ruleList.value = []
   }
 
   const handleAddFile = () => {
@@ -532,17 +561,28 @@
     fileFormVisible.value = true
   }
 
+  const handleExportFile = async (file: AlertRuleFile) => {
+    try {
+      const res = await batchExportAlertRulesApi({ fileId: file.id })
+      downloadYaml(res.yamlStr, `${file.fileCode}_alert_rules`)
+      ElMessage.success('导出成功')
+    } catch (error) {
+      console.error('导出失败:', error)
+    }
+  }
+
+  const handleDeployFile = (file: AlertRuleFile) => {
+    selectedFileId.value = file.id
+    isDeployAll.value = false
+    deployVisible.value = true
+  }
+
   const handleDeleteFile = async (file: AlertRuleFile) => {
     try {
       await ElMessageBox.confirm(
         `确定要删除文件 "${file.fileName}" 吗？该操作将同时删除文件下的所有分组和规则。`,
         '删除确认',
-        {
-          type: 'warning',
-          confirmButtonText: '确定删除',
-          cancelButtonText: '取消',
-          confirmButtonClass: 'el-button--danger'
-        }
+        { type: 'warning', confirmButtonText: '确定删除', cancelButtonText: '取消' }
       )
 
       await deleteAlertRuleFileApi(file.id, true)
@@ -614,21 +654,33 @@
     }
   }
 
-  const handleGroupSearch = () => {
-    groupPagination.current = 1
-    loadGroupList()
+  let groupSearchTimer: number | null = null
+  const handleGroupSearchInput = () => {
+    if (groupSearchTimer) clearTimeout(groupSearchTimer)
+    groupSearchTimer = window.setTimeout(() => {
+      groupPagination.current = 1
+      loadGroupList()
+    }, 300)
   }
 
-  const clearGroupSearch = () => {
-    groupSearchKeyword.value = ''
-    handleGroupSearch()
-  }
-
-  const handleGroupChange = (groupId: number | null) => {
+  const handleGroupSelect = (group: AlertRuleGroup) => {
+    selectedGroupId.value = group.id
     rulePagination.current = 1
-    if (groupId) {
-      loadRuleList()
-    } else {
+    loadRuleList()
+  }
+
+  const handleBackToGroup = () => {
+    selectedGroupId.value = null
+    ruleList.value = []
+  }
+
+  const handleBreadcrumbClick = (level: string) => {
+    if (level === 'file') {
+      selectedFileId.value = null
+      selectedGroupId.value = null
+      ruleList.value = []
+    } else if (level === 'group') {
+      selectedGroupId.value = null
       ruleList.value = []
     }
   }
@@ -654,12 +706,7 @@
       await ElMessageBox.confirm(
         `确定要删除分组 "${group.groupName}" 吗？该操作将同时删除分组下的所有规则。`,
         '删除确认',
-        {
-          type: 'warning',
-          confirmButtonText: '确定删除',
-          cancelButtonText: '取消',
-          confirmButtonClass: 'el-button--danger'
-        }
+        { type: 'warning', confirmButtonText: '确定删除', cancelButtonText: '取消' }
       )
 
       await deleteAlertRuleGroupApi(group.id, true)
@@ -697,12 +744,29 @@
   const ruleSearchForm = ref({
     ruleNameCn: '',
     alertName: '',
-    severity: '' as '' | 'critical' | 'warning' | 'info'
+    severity: '' as '' | 'critical' | 'warning' | 'info',
+    isEnabled: undefined as boolean | undefined
   })
 
   const ruleFormVisible = ref(false)
   const isEditRule = ref(false)
   const currentRule = ref<Partial<AlertRule>>({})
+
+  // 监听搜索条件变化
+  watch(
+    () => [
+      ruleSearchForm.value.ruleNameCn,
+      ruleSearchForm.value.alertName,
+      ruleSearchForm.value.severity,
+      ruleSearchForm.value.isEnabled
+    ],
+    () => {
+      rulePagination.current = 1
+      if (selectedGroup.value) {
+        loadRuleList()
+      }
+    }
+  )
 
   const loadRuleList = async () => {
     if (!selectedGroup.value) return
@@ -715,7 +779,8 @@
         pageSize: rulePagination.size,
         ruleNameCn: ruleSearchForm.value.ruleNameCn || undefined,
         alertName: ruleSearchForm.value.alertName || undefined,
-        severity: ruleSearchForm.value.severity || undefined
+        severity: ruleSearchForm.value.severity || undefined,
+        isEnabled: ruleSearchForm.value.isEnabled
       })
 
       ruleList.value = res.items || []
@@ -754,8 +819,7 @@
       await ElMessageBox.confirm(`确定要删除规则 "${rule.ruleNameCn}" 吗？`, '删除确认', {
         type: 'warning',
         confirmButtonText: '确定删除',
-        cancelButtonText: '取消',
-        confirmButtonClass: 'el-button--danger'
+        cancelButtonText: '取消'
       })
 
       await deleteAlertRuleApi(rule.id)
@@ -772,21 +836,6 @@
   const handleRuleFormSuccess = () => {
     loadRuleList()
     loadGroupList()
-  }
-
-  const handleRuleSearch = () => {
-    rulePagination.current = 1
-    loadRuleList()
-  }
-
-  const handleRuleSearchReset = () => {
-    ruleSearchForm.value = {
-      ruleNameCn: '',
-      alertName: '',
-      severity: ''
-    }
-    rulePagination.current = 1
-    loadRuleList()
   }
 
   const handleRuleSizeChange = (size: number) => {
@@ -831,6 +880,23 @@
   const downloadConfigVisible = ref(false)
   const configAlertVisible = ref(false)
 
+  const handleMoreAction = (command: string) => {
+    switch (command) {
+      case 'import':
+        importVisible.value = true
+        break
+      case 'exportAll':
+        handleExportAll()
+        break
+      case 'downloadConfig':
+        downloadConfigVisible.value = true
+        break
+      case 'configAlert':
+        configAlertVisible.value = true
+        break
+    }
+  }
+
   const handleImport = () => {
     importVisible.value = true
   }
@@ -847,7 +913,6 @@
       ElMessage.success('导出成功')
     } catch (error) {
       console.error('导出失败:', error)
-      ElMessage.error('导出失败')
     }
   }
 
@@ -858,7 +923,6 @@
       ElMessage.success('导出全部成功')
     } catch (error) {
       console.error('导出全部失败:', error)
-      ElMessage.error('导出全部失败')
     }
   }
 
@@ -872,33 +936,9 @@
     URL.revokeObjectURL(url)
   }
 
-  const handleDeploy = () => {
-    if (!selectedFile.value) {
-      ElMessage.warning('请先选择规则文件')
-      return
-    }
-    isDeployAll.value = false
-    deployVisible.value = true
-  }
-
   const handleDeployAll = () => {
     isDeployAll.value = true
     deployVisible.value = true
-  }
-
-  const handleDownloadConfig = () => {
-    downloadConfigVisible.value = true
-  }
-
-  const handleConfigAlert = () => {
-    configAlertVisible.value = true
-  }
-
-  const handleImportSuccess = () => {
-    loadFileList()
-    if (selectedFile.value) {
-      loadGroupList()
-    }
   }
 
   const handleDeploySuccess = () => {
@@ -909,6 +949,13 @@
     ElMessage.success('Alertmanager 配置成功')
   }
 
+  const handleImportSuccess = () => {
+    loadFileList()
+    if (selectedFile.value) {
+      loadGroupList()
+    }
+  }
+
   // ==================== 生命周期 ====================
   onMounted(() => {
     loadFileList()
@@ -916,534 +963,524 @@
 </script>
 
 <style lang="scss" scoped>
-  .alert-management-page {
+  .alert-page {
     height: 100%;
     display: flex;
     flex-direction: column;
-    background: #f0f2f5;
-    padding: 20px;
+    background: #f5f7fa;
+    padding: 16px;
     box-sizing: border-box;
-    gap: 16px;
+    gap: 12px;
+  }
 
-    .page-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 20px 24px;
-      background: #fff;
-      border-radius: 12px;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+  // 顶部导航
+  .page-nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 20px;
+    background: #fff;
+    border-radius: 8px;
+    border: 1px solid #e4e7ed;
 
-      .header-left {
-        display: flex;
-        align-items: center;
-        gap: 16px;
+    .nav-breadcrumb {
+      :deep(.el-breadcrumb) {
+        font-size: 14px;
 
-        .title-icon {
-          width: 44px;
-          height: 44px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-          border-radius: 10px;
-          color: #fff;
-        }
-
-        .title-content {
-          .page-title {
-            font-size: 20px;
-            font-weight: 600;
-            color: #1e293b;
-            margin: 0 0 4px 0;
-          }
-
-          .page-description {
-            font-size: 13px;
-            color: #64748b;
-            margin: 0;
-          }
-        }
-      }
-
-      .header-actions {
-        display: flex;
-        gap: 10px;
-        flex-wrap: wrap;
-      }
-    }
-
-    .selector-toolbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 16px 20px;
-      background: #fff;
-      border-radius: 12px;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
-      flex-wrap: wrap;
-      gap: 16px;
-
-      .selector-group {
-        display: flex;
-        align-items: center;
-        gap: 24px;
-
-        .selector-item {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-
-          .selector-label {
+        .el-breadcrumb__item {
+          .el-breadcrumb__inner {
             display: flex;
             align-items: center;
             gap: 6px;
-            font-size: 14px;
+            color: #6b7280;
             font-weight: 500;
-            color: #475569;
-            white-space: nowrap;
 
             .el-icon {
-              color: #667eea;
+              font-size: 16px;
             }
           }
 
-          .file-selector,
-          .group-selector {
-            width: 320px;
+          &:last-child .el-breadcrumb__inner {
+            color: #1f2937;
           }
-        }
-      }
 
-      .file-actions {
-        display: flex;
-        gap: 10px;
-      }
-    }
-
-    .selector-header {
-      display: flex;
-      align-items: center;
-      padding: 12px;
-      background: linear-gradient(to bottom, #fafbfc, #f5f7fa);
-      border-bottom: 1px solid #ebeef5;
-      gap: 0;
-
-      .search-wrapper {
-        flex: 1;
-        display: flex;
-        align-items: center;
-        background: #fff;
-        border: 1px solid #e4e7ed;
-        border-radius: 8px;
-        padding: 0 12px;
-        height: 36px;
-        transition: all 0.2s ease;
-
-        &:focus-within {
-          border-color: #667eea;
-          box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
-        }
-
-        .search-icon {
-          color: #a8abb2;
-          font-size: 15px;
-          flex-shrink: 0;
-        }
-
-        .search-input-native {
-          flex: 1;
-          border: none;
-          outline: none;
-          background: transparent;
-          padding: 0 10px;
-          font-size: 13px;
-          color: #303133;
-          height: 100%;
-
-          &::placeholder {
-            color: #a8abb2;
+          .el-breadcrumb__separator {
+            color: #d1d5db;
           }
         }
 
-        .clear-icon {
-          color: #c0c4cc;
-          font-size: 14px;
+        .clickable {
           cursor: pointer;
-          flex-shrink: 0;
-          transition: color 0.2s;
 
-          &:hover {
-            color: #909399;
-          }
-        }
-      }
-
-      .header-divider {
-        width: 1px;
-        height: 24px;
-        background: #e4e7ed;
-        margin: 0 12px;
-        flex-shrink: 0;
-      }
-
-      .header-action {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        padding: 8px 14px;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: #fff;
-        border-radius: 8px;
-        cursor: pointer;
-        font-size: 13px;
-        font-weight: 500;
-        white-space: nowrap;
-        transition: all 0.2s ease;
-        flex-shrink: 0;
-
-        .action-icon {
-          font-size: 14px;
-        }
-
-        &:hover {
-          transform: translateY(-1px);
-          box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
-        }
-
-        &:active {
-          transform: translateY(0);
-        }
-
-        &.disabled {
-          background: #e4e7ed;
-          color: #a8abb2;
-          cursor: not-allowed;
-          box-shadow: none;
-
-          &:hover {
-            transform: none;
-            box-shadow: none;
+          .el-breadcrumb__inner:hover {
+            color: #3b82f6;
           }
         }
       }
     }
 
-    .selector-footer {
-      padding: 8px 12px;
-      border-top: 1px solid #f1f5f9;
+    .nav-actions {
       display: flex;
-      justify-content: center;
-    }
+      gap: 10px;
 
-    .file-option,
-    .group-option {
+      .arrow {
+        margin-left: 4px;
+        font-size: 12px;
+      }
+    }
+  }
+
+  // 主内容区
+  .page-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border-radius: 8px;
+    border: 1px solid #e4e7ed;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  // 视图通用样式
+  .file-select-view,
+  .group-select-view,
+  .rule-view {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  .view-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+    border-bottom: 1px solid #f3f4f6;
+
+    .header-left {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      padding: 8px 4px;
-      width: 100%;
-      border-radius: 6px;
-      transition: background 0.15s;
+      gap: 12px;
 
-      &-main {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        flex: 1;
-        min-width: 0;
-
-        .file-name,
-        .group-name {
-          font-weight: 500;
-          color: #303133;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-          font-size: 14px;
-        }
+      h2 {
+        font-size: 16px;
+        font-weight: 600;
+        color: #1f2937;
+        margin: 0;
       }
 
-      &-meta {
+      .count {
+        font-size: 13px;
+        color: #9ca3af;
+        background: #f3f4f6;
+        padding: 2px 10px;
+        border-radius: 12px;
+      }
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 10px;
+    }
+  }
+
+  .search-bar {
+    padding: 16px 20px;
+
+    .search-input {
+      width: 320px;
+    }
+  }
+
+  // 文件卡片列表
+  .file-card-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 20px 20px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 16px;
+    align-content: start;
+  }
+
+  .file-card {
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.2s;
+
+    &:hover {
+      border-color: #3b82f6;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      background: #f9fafb;
+      border-bottom: 1px solid #e5e7eb;
+
+      .card-title {
         display: flex;
         align-items: center;
-        gap: 12px;
-        margin-left: 12px;
+        gap: 8px;
 
-        .file-code,
-        .group-code {
-          font-size: 12px;
-          color: #909399;
-          font-family: 'SF Mono', Monaco, Consolas, monospace;
-          background: #f4f4f5;
-          padding: 2px 6px;
-          border-radius: 4px;
+        .card-icon {
+          font-size: 18px;
+          color: #6b7280;
         }
 
-        .file-stats,
-        .group-interval {
+        .file-name {
+          font-size: 14px;
+          font-weight: 600;
+          color: #1f2937;
+        }
+      }
+    }
+
+    .card-body {
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+
+      .card-info {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+
+        &.full {
+          grid-column: 1 / -1;
+        }
+
+        .label {
+          font-size: 12px;
+          color: #9ca3af;
+        }
+
+        .value {
+          font-size: 13px;
+          color: #374151;
+          font-family: inherit;
+
+          &.code {
+            font-family: ui-monospace, monospace;
+            background: #f3f4f6;
+            padding: 2px 8px;
+            border-radius: 4px;
+          }
+        }
+      }
+    }
+
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      border-top: 1px solid #e5e7eb;
+      background: #f9fafb;
+
+      .card-stats {
+        display: flex;
+        gap: 16px;
+
+        .stat {
           display: flex;
           align-items: center;
           gap: 4px;
-          font-size: 12px;
-          color: #909399;
+          font-size: 13px;
+          color: #6b7280;
 
           .el-icon {
-            margin-right: 2px;
-            color: #c0c4cc;
+            font-size: 14px;
           }
-        }
-
-        .file-stats {
-          gap: 10px;
         }
       }
 
-      &-actions {
+      .card-actions {
         display: flex;
         gap: 4px;
-        margin-left: 10px;
         opacity: 0;
         transition: opacity 0.2s;
-
-        .el-button {
-          padding: 4px;
-
-          &:hover {
-            background: rgba(102, 126, 234, 0.1);
-          }
-        }
-      }
-
-      &:hover &-actions {
-        opacity: 1;
       }
     }
 
-    .rule-section {
-      flex: 1;
+    &:hover .card-actions {
+      opacity: 1;
+    }
+  }
+
+  // 分组卡片列表
+  .group-card-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 20px 20px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 16px;
+    align-content: start;
+  }
+
+  .group-card {
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.2s;
+
+    &:hover {
+      border-color: #3b82f6;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    }
+
+    .card-header {
       display: flex;
-      flex-direction: column;
-      background: #fff;
-      border-radius: 12px;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
-      overflow: hidden;
-      min-height: 0;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      background: #f9fafb;
+      border-bottom: 1px solid #e5e7eb;
 
-      .empty-state {
-        flex: 1;
+      .card-title {
         display: flex;
-        flex-direction: column;
         align-items: center;
-        justify-content: center;
-        padding: 60px 20px;
+        gap: 8px;
 
-        .empty-icon-wrapper {
-          width: 100px;
-          height: 100px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
-          border-radius: 50%;
-          color: #94a3b8;
-          margin-bottom: 20px;
-        }
-
-        .empty-title {
+        .card-icon {
           font-size: 18px;
-          font-weight: 600;
-          color: #334155;
-          margin: 0 0 8px 0;
+          color: #6b7280;
         }
 
-        .empty-desc {
+        .group-name {
           font-size: 14px;
-          color: #94a3b8;
-          margin: 0;
+          font-weight: 600;
+          color: #1f2937;
         }
       }
+    }
 
-      .rule-toolbar {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 16px 20px;
-        border-bottom: 1px solid #f1f5f9;
-        background: #fafbfc;
-        flex-wrap: wrap;
-        gap: 12px;
+    .card-body {
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
 
-        .rule-search {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          flex-wrap: wrap;
-
-          .search-input {
-            width: 180px;
-          }
-
-          .search-select {
-            width: 130px;
-          }
-        }
-
-        .rule-actions {
-          display: flex;
-          gap: 10px;
-        }
-      }
-
-      .rule-table-container {
-        flex: 1;
+      .card-info {
         display: flex;
         flex-direction: column;
-        overflow: hidden;
-        padding: 16px 20px;
+        gap: 4px;
 
-        :deep(.el-table) {
-          border-radius: 8px;
-          overflow: hidden;
-
-          .el-table__header-wrapper th {
-            background: #f8fafc !important;
-          }
+        &.full {
+          grid-column: 1 / -1;
         }
 
-        .rule-name {
-          font-weight: 500;
-          color: #334155;
-        }
-
-        .alert-name-code {
-          font-family: 'SF Mono', Monaco, Consolas, monospace;
+        .label {
           font-size: 12px;
-          color: #475569;
-          background: #f1f5f9;
-          padding: 4px 8px;
-          border-radius: 6px;
-          display: inline-block;
-          max-width: 100%;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
+          color: #9ca3af;
         }
 
-        .severity-tag {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          padding: 4px 12px;
-          border-radius: 20px;
-          font-size: 12px;
-          font-weight: 500;
-
-          .dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-          }
-
-          &.critical {
-            background: #fef2f2;
-            color: #dc2626;
-
-            .dot {
-              background: #dc2626;
-              box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.2);
-            }
-          }
-
-          &.warning {
-            background: #fffbeb;
-            color: #d97706;
-
-            .dot {
-              background: #d97706;
-              box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.2);
-            }
-          }
-
-          &.info {
-            background: #f0f9ff;
-            color: #0284c7;
-
-            .dot {
-              background: #0284c7;
-              box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.2);
-            }
-          }
-        }
-
-        .expr-wrapper {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          background: #f8fafc;
-          padding: 8px 12px;
-          border-radius: 8px;
-          border: 1px solid #e2e8f0;
-
-          .expr-code {
-            flex: 1;
-            font-family: 'SF Mono', Monaco, Consolas, monospace;
-            font-size: 12px;
-            color: #475569;
-            overflow: hidden;
-            white-space: nowrap;
-            text-overflow: ellipsis;
-          }
-
-          .copy-btn {
-            flex-shrink: 0;
-            opacity: 0.6;
-            transition: opacity 0.2s;
-
-            &:hover {
-              opacity: 1;
-            }
-          }
-        }
-
-        .summary-text {
+        .value {
           font-size: 13px;
-          color: #64748b;
-          display: -webkit-box;
-          -webkit-line-clamp: 2;
-          -webkit-box-orient: vertical;
-          overflow: hidden;
-        }
+          color: #374151;
 
-        .table-actions {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 0;
-        }
-
-        .table-pagination {
-          padding: 16px 0 0;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          border-top: 1px solid #f1f5f9;
-          margin-top: 16px;
-
-          .pagination-info {
-            font-size: 13px;
-            color: #64748b;
-
-            strong {
-              color: #334155;
-              font-weight: 600;
-            }
+          &.code {
+            font-family: ui-monospace, monospace;
+            background: #f3f4f6;
+            padding: 2px 8px;
+            border-radius: 4px;
           }
         }
       }
     }
 
-    .severity-option {
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      border-top: 1px solid #e5e7eb;
+      background: #f9fafb;
+
+      .card-status {
+        font-size: 13px;
+        color: #6b7280;
+      }
+
+      .card-actions {
+        display: flex;
+        gap: 4px;
+        opacity: 0;
+        transition: opacity 0.2s;
+      }
+    }
+
+    &:hover .card-actions {
+      opacity: 1;
+    }
+  }
+
+  // 空状态
+  .empty-state {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 20px;
+    color: #9ca3af;
+
+    .empty-icon {
+      font-size: 64px;
+      margin-bottom: 16px;
+      color: #d1d5db;
+    }
+
+    p {
+      font-size: 14px;
+      margin: 0 0 20px 0;
+    }
+  }
+
+  // 分页条
+  .pagination-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 20px;
+    border-top: 1px solid #f3f4f6;
+
+    .total-info {
+      font-size: 13px;
+      color: #6b7280;
+    }
+  }
+
+  // 规则筛选栏
+  .rule-filter-bar {
+    display: flex;
+    gap: 10px;
+    padding: 16px 20px;
+    border-bottom: 1px solid #f3f4f6;
+    flex-wrap: wrap;
+
+    .filter-input {
+      width: 200px;
+    }
+
+    .filter-select {
+      width: 140px;
+    }
+  }
+
+  // 规则表格
+  .rule-table-wrapper {
+    flex: 1;
+    overflow: hidden;
+    padding: 0 20px;
+
+    :deep(.el-table) {
+      border-radius: 8px;
+      overflow: hidden;
+
+      .el-table__header-wrapper th {
+        background: #f8fafc !important;
+      }
+    }
+
+    .rule-name-cell {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 500;
+      color: #1f2937;
+    }
+
+    .alert-name-code {
+      font-family: ui-monospace, monospace;
+      font-size: 12px;
+      color: #4b5563;
+      background: #f3f4f6;
+      padding: 4px 8px;
+      border-radius: 4px;
+    }
+
+    .severity-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 500;
+
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+      }
+
+      &.critical {
+        color: #dc2626;
+
+        .dot {
+          background: #dc2626;
+        }
+      }
+
+      &.warning {
+        color: #d97706;
+
+        .dot {
+          background: #d97706;
+        }
+      }
+
+      &.info {
+        color: #2563eb;
+
+        .dot {
+          background: #2563eb;
+        }
+      }
+    }
+
+    .duration-text {
+      font-size: 13px;
+      color: #6b7280;
+    }
+
+    .expr-cell {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+
+      .expr-code {
+        flex: 1;
+        font-family: ui-monospace, monospace;
+        font-size: 12px;
+        color: #4b5563;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    .summary-text {
+      font-size: 13px;
+      color: #6b7280;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  }
+
+  // 严重程度选项
+  :deep(.el-select-dropdown__item) {
+    .severity-item {
       display: flex;
       align-items: center;
       gap: 8px;
@@ -1463,55 +1500,8 @@
       }
 
       &.info .dot {
-        background: #0284c7;
+        background: #2563eb;
       }
     }
-  }
-
-  :deep(.el-select-dropdown__item) {
-    height: auto;
-    padding: 6px 12px;
-    line-height: 1.4;
-
-    &:hover {
-      background: #f5f7fa;
-
-      .file-option-actions,
-      .group-option-actions {
-        opacity: 1;
-      }
-    }
-
-    &.is-selected {
-      background: linear-gradient(
-        135deg,
-        rgba(102, 126, 234, 0.08) 0%,
-        rgba(118, 75, 162, 0.08) 100%
-      );
-
-      .file-name,
-      .group-name {
-        color: #667eea;
-      }
-    }
-  }
-
-  :deep(.el-select-dropdown__header) {
-    padding: 0;
-  }
-
-  :deep(.el-select-dropdown__footer) {
-    padding: 0;
-  }
-
-  :deep(.el-select-dropdown) {
-    border-radius: 12px;
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
-    border: 1px solid #ebeef5;
-    overflow: hidden;
-  }
-
-  :deep(.el-select-dropdown__wrap) {
-    max-height: 320px;
   }
 </style>

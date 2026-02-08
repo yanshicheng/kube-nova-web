@@ -1,91 +1,188 @@
 <template>
-  <div class="scale-management-container">
-    <div class="content-layout">
-      <!-- 左侧 Tabs -->
-      <div class="tabs-sidebar">
-        <ElMenu :default-active="activeTab" @select="handleTabChange" class="scale-menu">
-          <!-- 副本管理 -->
-          <ElMenuItem index="replica">
+  <div class="replica-management-container">
+    <!-- 加载状态 -->
+    <div v-if="loading && currentReplicas === null" v-loading="loading" class="loading-wrapper">
+      <div style="height: 400px"></div>
+    </div>
+
+    <!-- 主内容区 - 左右布局 -->
+    <div v-else class="content-layout">
+      <!-- 左侧：表单配置 -->
+      <div class="form-section">
+        <ElForm :model="scaleForm" label-width="120px" label-position="left">
+          <!-- 当前状态 -->
+          <div class="section-header">
             <Layers :size="16" />
-            <span>副本管理</span>
-          </ElMenuItem>
+            <span>当前状态</span>
+          </div>
 
-          <!-- HPA - 根据资源类型判断是否显示 -->
-          <ElMenuItem v-if="supportsAutoscaling" index="hpa">
-            <TrendingUp :size="16" />
-            <span>HPA</span>
-            <ElTag v-if="!hpaSupported" type="info" size="small" class="status-tag">未配置</ElTag>
-          </ElMenuItem>
+          <ElFormItem label="当前副本数">
+            <div class="current-replicas-display">
+              <span class="replica-number">{{ currentReplicas ?? '-' }}</span>
+              <ElTag type="info" size="small">{{ getResourceTypeDesc(resourceType) }}</ElTag>
+            </div>
+          </ElFormItem>
 
-          <!-- VPA - 根据资源类型判断是否显示 -->
-          <ElMenuItem v-if="supportsAutoscaling" index="vpa">
-            <Zap :size="16" />
-            <span>VPA</span>
-            <ElTag v-if="!vpaSupported" type="info" size="small" class="status-tag">未配置</ElTag>
-          </ElMenuItem>
-        </ElMenu>
+          <!-- 扩缩容配置 -->
+          <div class="section-header">
+            <Settings :size="16" />
+            <span>扩缩容配置</span>
+          </div>
 
-        <!-- 🔥 不支持提示 - 放在 tabs 最底部 -->
-        <div v-if="!supportsAutoscaling" class="unsupported-tip">
-          <ElAlert type="warning" :closable="false" show-icon>
-            <template #title>
-              <span class="alert-title">当前资源类型不支持自动扩缩</span>
+          <ElFormItem label="目标副本数">
+            <template #label>
+              <span>目标副本数</span>
+              <ElTooltip
+                content="设置期望的副本数量，范围：0-100。系统会自动调整 Pod 数量至目标值。"
+                placement="top"
+              >
+                <HelpCircle :size="14" class="label-help-icon" />
+              </ElTooltip>
             </template>
-            <template #default>
+            <div class="replica-input-wrapper">
+              <ElInputNumber
+                v-model="scaleForm.targetReplicas"
+                :min="0"
+                :max="100"
+                :step="1"
+                :controls="true"
+                size="large"
+                :disabled="scaling"
+              />
+              <div class="replica-actions">
+                <ElButton
+                  :icon="Minus"
+                  circle
+                  size="small"
+                  :disabled="scaleForm.targetReplicas <= 0 || scaling"
+                  @click="scaleForm.targetReplicas--"
+                />
+                <ElButton
+                  :icon="Plus"
+                  circle
+                  size="small"
+                  :disabled="scaleForm.targetReplicas >= 100 || scaling"
+                  @click="scaleForm.targetReplicas++"
+                />
+              </div>
+            </div>
+          </ElFormItem>
+
+          <ElFormItem label="变化趋势">
+            <template #label>
+              <span>变化趋势</span>
+              <ElTooltip content="显示副本数从当前到目标的变化情况" placement="top">
+                <HelpCircle :size="14" class="label-help-icon" />
+              </ElTooltip>
+            </template>
+            <div class="scale-trend">
+              <div class="trend-item">
+                <span class="trend-label">当前</span>
+                <span class="trend-value current">{{ currentReplicas }}</span>
+              </div>
+              <div class="trend-arrow">
+                <component :is="getTrendIcon()" :size="20" :class="getTrendClass()" />
+              </div>
+              <div class="trend-item">
+                <span class="trend-label">目标</span>
+                <span class="trend-value target">{{ scaleForm.targetReplicas }}</span>
+              </div>
+              <div class="trend-change" :class="getTrendClass()">
+                <span>{{ getChangeText() }}</span>
+              </div>
+            </div>
+          </ElFormItem>
+
+          <!-- 操作提示 -->
+          <ElAlert v-if="hasChanged" type="warning" :closable="false" show-icon class="scale-alert">
+            <template #title>
               <div class="alert-content">
-                <p>
-                  <strong>{{ resourceTypeDisplay }}</strong> 类型的工作负载不支持 HPA 和 VPA
-                  自动扩缩。
-                </p>
-                <p class="support-tip">
-                  支持的类型：<strong>Deployment</strong>、<strong>StatefulSet</strong>
-                </p>
+                <span>
+                  副本数将从 <strong>{{ currentReplicas }}</strong> 调整为
+                  <strong>{{ scaleForm.targetReplicas }}</strong>
+                </span>
+                <span v-if="scaleForm.targetReplicas > currentReplicas" class="alert-tip">
+                  （扩容 {{ scaleForm.targetReplicas - currentReplicas }} 个副本）
+                </span>
+                <span v-else-if="scaleForm.targetReplicas < currentReplicas" class="alert-tip">
+                  （缩容 {{ currentReplicas - scaleForm.targetReplicas }} 个副本）
+                </span>
               </div>
             </template>
           </ElAlert>
-        </div>
+
+          <ElFormItem>
+            <div class="form-actions">
+              <ElButton
+                type="primary"
+                size="large"
+                :loading="scaling"
+                :disabled="!hasChanged"
+                @click="handleScale"
+              >
+                <Check :size="16" v-if="!scaling" />
+                {{ scaling ? '应用中...' : '应用更改' }}
+              </ElButton>
+              <ElButton size="large" :disabled="!hasChanged || scaling" @click="handleReset">
+                <RotateCcw :size="16" />
+                重置
+              </ElButton>
+            </div>
+          </ElFormItem>
+        </ElForm>
       </div>
 
-      <!-- 右侧内容区 -->
-      <div class="config-content">
-        <!-- 副本管理 -->
-        <div v-show="activeTab === 'replica'" class="config-section">
-          <ReplicaManagement
-            v-if="loadedTabs.replica"
-            ref="replicaRef"
-            :version="version"
-            :resource-type="resourceType"
-            :refresh-trigger="refreshTriggers.replica"
-            @success="handleReplicaSuccess"
-          />
-        </div>
+      <!-- 右侧：说明文档 -->
+      <div class="info-section">
+        <div class="info-card">
+          <div class="info-title">
+            <BookOpen :size="16" />
+            <span>扩缩容说明</span>
+          </div>
+          <div class="info-content">
+            <div class="info-item">
+              <div class="info-item-header">
+                <CheckCircle :size="14" class="icon-success" />
+                <strong>扩容（增加副本）</strong>
+              </div>
+              <p>系统会创建新的 Pod，逐步增加到目标数量。新 Pod 会自动加入负载均衡。</p>
+            </div>
 
-        <!-- HPA 管理 -->
-        <div v-show="activeTab === 'hpa'" class="config-section">
-          <HPAManagement
-            v-if="loadedTabs.hpa && supportsAutoscaling"
-            ref="hpaRef"
-            :version="version"
-            :application="application"
-            :workspace="workspace"
-            :resource-type="resourceType"
-            :refresh-trigger="refreshTriggers.hpa"
-            @success="handleHPASuccess"
-          />
-        </div>
+            <div class="info-item">
+              <div class="info-item-header">
+                <CheckCircle :size="14" class="icon-success" />
+                <strong>缩容（减少副本）</strong>
+              </div>
+              <p>
+                系统会优雅地终止多余的 Pod，直到达到目标数量。Pod 会先从负载均衡中移除，然后执行
+                PreStop 钩子，最后终止。
+              </p>
+            </div>
 
-        <!-- VPA 管理 -->
-        <div v-show="activeTab === 'vpa'" class="config-section">
-          <VPAManagement
-            v-if="loadedTabs.vpa && supportsAutoscaling"
-            ref="vpaRef"
-            :version="version"
-            :application="application"
-            :workspace="workspace"
-            :resource-type="resourceType"
-            :refresh-trigger="refreshTriggers.vpa"
-            @success="handleVPASuccess"
-          />
+            <div class="info-item warning">
+              <div class="info-item-header">
+                <AlertTriangle :size="14" class="icon-warning" />
+                <strong>重要提示</strong>
+              </div>
+              <ul>
+                <li>缩容会导致部分 Pod 被终止，请确保服务有足够的副本保证可用性</li>
+                <li>建议在低峰期执行大规模扩缩容操作</li>
+                <li>如果配置了 HPA，手动设置的副本数可能会被自动扩缩容覆盖</li>
+              </ul>
+            </div>
+
+            <div class="info-item">
+              <div class="info-item-header">
+                <Info :size="14" class="icon-info" />
+                <strong>最佳实践</strong>
+              </div>
+              <ul>
+                <li>生产环境建议至少保持 2 个副本以保证高可用</li>
+                <li>根据实际负载和资源情况合理设置副本数</li>
+                <li>可以配合 HPA 实现自动扩缩容</li>
+              </ul>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -93,370 +190,501 @@
 </template>
 
 <script setup lang="ts">
-  import { ref, computed, watch, onMounted, nextTick } from 'vue'
-  import { ElMessageBox } from 'element-plus'
-  import { Layers, TrendingUp, Zap } from 'lucide-vue-next'
-  import type { OnecProjectVersion, OnecProjectApplication, ProjectWorkspace } from '@/api'
-  import ReplicaManagement from './scale/ReplicaManagement.vue'
-  import HPAManagement from './scale/HPAManagement.vue'
-  import VPAManagement from './scale/VPAManagement.vue'
+  import { ref, reactive, computed, watch, onMounted, onActivated } from 'vue'
+  import { ElMessage, ElMessageBox } from 'element-plus'
+  import {
+    Layers,
+    Settings,
+    Plus,
+    Minus,
+    Check,
+    RotateCcw,
+    ArrowUp,
+    ArrowDown,
+    Minus as MinusIcon,
+    BookOpen,
+    CheckCircle,
+    AlertTriangle,
+    HelpCircle,
+    Info
+  } from 'lucide-vue-next'
+  import { getResourceReplicasApi, scaleResourceApi, type OnecProjectVersion } from '@/api'
 
-  defineOptions({ name: 'ScaleManagement' })
+  defineOptions({ name: 'ReplicaManagement' })
 
   interface Props {
     version: OnecProjectVersion
-    application: OnecProjectApplication
-    workspace: ProjectWorkspace
+    resourceType: string
     refreshTrigger?: number
   }
 
   const props = defineProps<Props>()
+  const emit = defineEmits<{
+    success: []
+  }>()
 
-  const activeTab = ref('replica')
-  const pendingTab = ref('replica')
+  // 状态管理
+  const loading = ref(false)
+  const scaling = ref(false)
+  const currentReplicas = ref<number | null>(null)
 
-  // HPA/VPA 支持状态
-  const hpaSupported = ref(false)
-  const vpaSupported = ref(false)
-
-  // 为每个子组件创建 ref
-  const replicaRef = ref<InstanceType<typeof ReplicaManagement>>()
-  const hpaRef = ref<InstanceType<typeof HPAManagement>>()
-  const vpaRef = ref<InstanceType<typeof VPAManagement>>()
-
-  const loadedTabs = ref({
-    replica: false,
-    hpa: false,
-    vpa: false
+  const scaleForm = reactive({
+    targetReplicas: 0
   })
 
-  const refreshTriggers = ref({
-    replica: 0,
-    hpa: 0,
-    vpa: 0
+  // 是否有变化
+  const hasChanged = computed(() => {
+    return currentReplicas.value !== null && scaleForm.targetReplicas !== currentReplicas.value
   })
 
-  // 🔥 兼容获取 resourceType - 优先从 application，其次从 version
-  const resourceType = computed(() => {
-    const type = props.application?.resourceType || props.version?.resourceType || ''
-    const normalized = type.toLowerCase()
-
-    return normalized
-  })
-
-  // 🔥 资源类型显示名称（首字母大写）
-  const resourceTypeDisplay = computed(() => {
-    const type = props.application?.resourceType || props.version?.resourceType || ''
-    return type.charAt(0).toUpperCase() + type.slice(1)
-  })
-
-  // 🔥 判断资源类型是否支持自动扩缩容
-  // DaemonSet 和 CronJob 不支持 HPA/VPA
-  const supportsAutoscaling = computed(() => {
-    const type = resourceType.value
-    const supports = type === 'deployment' || type === 'statefulset'
-
-    return supports
-  })
-
-  // 检查当前 tab 是否有未保存的修改
-  const hasUnsavedChanges = (): boolean => {
-    const currentTab = activeTab.value
-    const refMap: Record<string, any> = {
-      replica: replicaRef.value,
-      hpa: hpaRef.value,
-      vpa: vpaRef.value
+  // 获取资源类型描述
+  const getResourceTypeDesc = (type: string) => {
+    const descMap: Record<string, string> = {
+      deployment: 'Deployment',
+      statefulset: 'StatefulSet',
+      replicaset: 'ReplicaSet',
+      daemonset: 'DaemonSet'
     }
-
-    const currentRef = refMap[currentTab]
-
-    // 检查子组件是否暴露了 hasUnsavedChanges 方法
-    if (currentRef && typeof currentRef.hasUnsavedChanges === 'function') {
-      return currentRef.hasUnsavedChanges()
-    }
-
-    // 兼容：直接检查 editing 状态
-    if (currentRef && currentRef.editing === true) {
-      return true
-    }
-
-    return false
+    return descMap[type] || '资源类型'
   }
 
-  // 重置当前 tab 的编辑状态
-  const resetCurrentTab = async () => {
-    const currentTab = activeTab.value
-    const tab = currentTab as keyof typeof refreshTriggers.value
+  // 获取趋势图标
+  const getTrendIcon = () => {
+    if (scaleForm.targetReplicas > currentReplicas.value!) {
+      return ArrowUp
+    } else if (scaleForm.targetReplicas < currentReplicas.value!) {
+      return ArrowDown
+    }
+    return MinusIcon
+  }
 
-    if (tab in refreshTriggers.value) {
-      refreshTriggers.value[tab]++
+  // 获取趋势样式类
+  const getTrendClass = () => {
+    if (scaleForm.targetReplicas > currentReplicas.value!) {
+      return 'trend-up'
+    } else if (scaleForm.targetReplicas < currentReplicas.value!) {
+      return 'trend-down'
+    }
+    return 'trend-same'
+  }
+
+  // 获取变化文本
+  const getChangeText = () => {
+    const diff = scaleForm.targetReplicas - (currentReplicas.value || 0)
+    if (diff > 0) {
+      return `扩容 +${diff}`
+    } else if (diff < 0) {
+      return `缩容 ${diff}`
+    }
+    return '无变化'
+  }
+
+  // 加载副本数
+  const loadReplicas = async () => {
+    if (loading.value) return
+
+    if (!props.version?.id) {
+      console.warn('[副本管理] 版本ID不存在，跳过加载')
+      return
+    }
+
+    loading.value = true
+    try {
+      const replicas = await getResourceReplicasApi(props.version.id)
+      currentReplicas.value = replicas
+      scaleForm.targetReplicas = replicas
+    } catch (error) {
+      console.error('[副本管理] 加载失败:', error)
+      currentReplicas.value = null
+    } finally {
+      loading.value = false
     }
   }
 
-  // 切换 Tab 处理
-  const handleTabChange = async (tabName: string) => {
-    // 如果当前 tab 有未保存的修改，弹出确认对话框
-    if (hasUnsavedChanges()) {
-      try {
-        await ElMessageBox.confirm(
-          '当前有未保存的修改，切换标签页将丢失这些修改。是否继续？',
-          '提示',
-          {
-            confirmButtonText: '继续切换',
-            cancelButtonText: '取消',
-            type: 'warning',
-            distinguishCancelAndClose: true
-          }
-        )
-
-        // 用户确认切换，重置当前 tab 数据
-        await resetCurrentTab()
-      } catch (error) {
-        // 用户取消，阻止切换
-        // 恢复到之前的 tab
-        nextTick(() => {
-          activeTab.value = pendingTab.value
-        })
-        return
-      }
+  // 应用扩缩容
+  const handleScale = async () => {
+    if (!hasChanged.value) {
+      return
     }
 
-    // 执行切换
-    activeTab.value = tabName
-    pendingTab.value = tabName
-    const tab = tabName as keyof typeof loadedTabs.value
+    if (!props.version?.id) {
+      return
+    }
 
-    // 只在首次点击时加载
-    if (!loadedTabs.value[tab]) {
-      loadedTabs.value[tab] = true
+    try {
+      const actionText =
+        scaleForm.targetReplicas > currentReplicas.value!
+          ? `扩容到 ${scaleForm.targetReplicas} 个副本`
+          : `缩容到 ${scaleForm.targetReplicas} 个副本`
 
-      // 首次加载时触发刷新
-      nextTick(() => {
-        if (tab in refreshTriggers.value) {
-          refreshTriggers.value[tab]++
-        }
+      await ElMessageBox.confirm(`确定要${actionText}吗？`, '确认操作', {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
       })
+
+      scaling.value = true
+      await scaleResourceApi(props.version.id, {
+        replicas: scaleForm.targetReplicas
+      })
+
+      ElMessage.success('扩缩容成功')
+      currentReplicas.value = scaleForm.targetReplicas
+      emit('success')
+
+      // 延迟刷新，等待 K8s 更新状态
+      setTimeout(() => {
+        loadReplicas()
+      }, 2000)
+    } catch (error: any) {
+      if (error !== 'cancel') {
+        console.error('[副本管理] 失败:', error)
+      }
+    } finally {
+      scaling.value = false
     }
   }
 
-  // 副本管理成功回调
-  const handleReplicaSuccess = () => {
-    // 可以触发其他操作，比如刷新 HPA/VPA 状态
-    checkAutoscalingStatus()
+  // 重置
+  const handleReset = () => {
+    scaleForm.targetReplicas = currentReplicas.value || 0
+    ElMessage.info('已重置为当前副本数')
   }
 
-  // HPA 成功回调
-  const handleHPASuccess = () => {
-    hpaSupported.value = true
-    // 刷新副本管理，因为 HPA 会影响副本数
-    if (loadedTabs.value.replica) {
-      refreshTriggers.value.replica++
-    }
-  }
-
-  // VPA 成功回调
-  const handleVPASuccess = () => {
-    vpaSupported.value = true
-  }
-
-  // 检查自动扩缩容状态
-  const checkAutoscalingStatus = async () => {
-    // TODO: 可以通过 API 检查 HPA/VPA 是否已配置
-    // 这里暂时简单处理，如果子组件已加载且有数据则认为已配置
-    if (hpaRef.value && typeof hpaRef.value.hasData === 'function') {
-      hpaSupported.value = hpaRef.value.hasData()
-    }
-    if (vpaRef.value && typeof vpaRef.value.hasData === 'function') {
-      vpaSupported.value = vpaRef.value.hasData()
-    }
-  }
-
-  // 监听 activeTab 变化，同步 pendingTab
-  watch(activeTab, (newVal) => {
-    if (newVal && !hasUnsavedChanges()) {
-      pendingTab.value = newVal
-    }
-  })
-
-  // 监听外部刷新触发
+  // 监听刷新触发器
   watch(
     () => props.refreshTrigger,
     (newVal) => {
       if (newVal && newVal > 0) {
-        const tab = activeTab.value as keyof typeof refreshTriggers.value
-        if (tab in refreshTriggers.value) {
-          refreshTriggers.value[tab]++
-        }
+        loadReplicas()
       }
     }
   )
 
-  // 监听版本变化
-  watch(
-    () => props.version,
-    () => {
-      resetState()
-    }
-  )
-
-  // 🔥 监听应用变化
-  watch(
-    () => props.application,
-    (newApp, oldApp) => {
-      if (newApp?.id !== oldApp?.id) {
-        resetState()
-      }
-    }
-  )
-
-  // 重置状态的辅助函数
-  const resetState = () => {
-    // 重置所有 tab 为未加载状态
-    loadedTabs.value = {
-      replica: false,
-      hpa: false,
-      vpa: false
-    }
-    // 切回副本管理 tab
-    activeTab.value = 'replica'
-    pendingTab.value = 'replica'
-    // 重置支持状态
-    hpaSupported.value = false
-    vpaSupported.value = false
-  }
-
-  // 组件挂载时自动加载当前 tab
+  // 组件挂载时加载
   onMounted(() => {
-    const tab = activeTab.value as keyof typeof loadedTabs.value
-    if (!loadedTabs.value[tab]) {
-      loadedTabs.value[tab] = true
-      nextTick(() => {
-        if (tab in refreshTriggers.value) {
-          refreshTriggers.value[tab]++
-        }
-      })
-    }
+    loadReplicas()
+  })
 
-    // 初始化 pendingTab
-    pendingTab.value = activeTab.value
+  // Tab切换激活时重新加载
+  onActivated(() => {
+    loadReplicas()
+  })
+
+  // 暴露方法供父组件调用
+  defineExpose({
+    hasUnsavedChanges: () => hasChanged.value,
+    refresh: loadReplicas
   })
 </script>
 
 <style scoped lang="scss">
-  .scale-management-container {
+  .replica-management-container {
     height: 100%;
     background: #fff;
-    border-radius: 8px;
 
+    .loading-wrapper {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100%;
+    }
+
+    // 左右布局
     .content-layout {
       display: flex;
       height: 100%;
+      gap: 24px;
 
-      // 🎨 左侧 Tabs
-      .tabs-sidebar {
-        width: 160px;
-        border-right: 1px solid var(--el-border-color);
-        padding: 20px 16px 20px 20px;
-        flex-shrink: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
+      // 左侧表单区域
+      .form-section {
+        flex: 1;
+        padding: 20px 24px;
+        overflow-y: auto;
+        min-width: 0;
 
-        .scale-menu {
-          border: none;
+        // Section 标题
+        .section-header {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 14px;
+          font-weight: 600;
+          color: var(--el-text-color-primary);
+          margin: 16px 0 12px 0;
+          padding-bottom: 8px;
+          border-bottom: 1px solid var(--el-border-color-lighter);
 
-          :deep(.el-menu-item) {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            border-radius: 6px;
-            margin-bottom: 4px;
-            height: 40px;
-            padding: 0 12px;
-            position: relative;
+          &:first-child {
+            margin-top: 0;
+          }
+        }
 
-            &:hover {
-              background-color: #f5f7fa;
-              color: var(--el-color-primary);
-            }
+        // 表单样式
+        :deep(.el-form) {
+          .el-form-item {
+            margin-bottom: 18px;
 
-            &.is-active {
-              background-color: var(--el-color-primary-light-9);
-              color: var(--el-color-primary);
+            .el-form-item__label {
               font-weight: 500;
-            }
-
-            span {
-              font-size: 14px;
-              flex: 1;
-            }
-
-            .status-tag {
-              margin-left: auto;
+              display: flex;
+              align-items: center;
             }
           }
         }
 
-        // 🔥 不支持提示 - 在 tabs 菜单最底部
-        .unsupported-tip {
-          margin-top: 12px;
-          padding-top: 12px;
-          border-top: 1px solid var(--el-border-color-lighter);
+        // Label 帮助图标
+        .label-help-icon {
+          margin-left: 6px;
+          color: var(--el-text-color-secondary);
+          cursor: help;
+          vertical-align: middle;
 
-          :deep(.el-alert) {
-            padding: 12px;
+          &:hover {
+            color: var(--el-color-primary);
+          }
+        }
+
+        // 当前副本数显示
+        .current-replicas-display {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+
+          .replica-number {
+            font-size: 32px;
+            font-weight: 700;
+            color: var(--el-color-primary);
+            line-height: 1;
+          }
+        }
+
+        // 目标副本数输入
+        .replica-input-wrapper {
+          display: flex;
+          align-items: center;
+          gap: 16px;
+
+          :deep(.el-input-number) {
+            width: 200px;
+
+            .el-input-number__decrease,
+            .el-input-number__increase {
+              width: 40px;
+            }
+
+            .el-input__inner {
+              text-align: center;
+              font-size: 18px;
+              font-weight: 600;
+            }
+          }
+
+          .replica-actions {
+            display: flex;
+            gap: 8px;
+          }
+        }
+
+        // 变化趋势
+        .scale-trend {
+          display: flex;
+          align-items: center;
+          gap: 20px;
+          padding: 20px;
+          background: var(--el-fill-color-light);
+          border-radius: 8px;
+          border: 2px solid var(--el-border-color);
+
+          .trend-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+
+            .trend-label {
+              font-size: 12px;
+              color: var(--el-text-color-secondary);
+            }
+
+            .trend-value {
+              font-size: 32px;
+              font-weight: 700;
+              color: var(--el-text-color-primary);
+
+              &.current {
+                color: var(--el-text-color-regular);
+              }
+
+              &.target {
+                color: var(--el-color-primary);
+              }
+            }
+          }
+
+          .trend-arrow {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: white;
+            border: 2px solid var(--el-border-color);
+
+            &.trend-up {
+              color: var(--el-color-success);
+              border-color: var(--el-color-success);
+              background: var(--el-color-success-light-9);
+            }
+
+            &.trend-down {
+              color: var(--el-color-warning);
+              border-color: var(--el-color-warning);
+              background: var(--el-color-warning-light-9);
+            }
+
+            &.trend-same {
+              color: var(--el-text-color-secondary);
+            }
+          }
+
+          .trend-change {
+            padding: 6px 12px;
             border-radius: 6px;
-            background: #fef0f0;
-            border: 1px solid #fde2e2;
+            font-size: 13px;
+            font-weight: 500;
+            background: var(--el-fill-color);
+            color: var(--el-text-color-regular);
 
-            .el-alert__icon {
-              font-size: 16px;
+            &.trend-up {
+              background: var(--el-color-success-light-9);
+              color: var(--el-color-success);
             }
 
-            .el-alert__content {
-              .alert-title {
-                font-size: 13px;
-                font-weight: 600;
-                color: var(--el-color-warning-dark-2);
-              }
-
-              .alert-content {
-                margin-top: 8px;
-
-                p {
-                  font-size: 12px;
-                  line-height: 1.6;
-                  margin: 4px 0;
-                  color: var(--el-text-color-regular);
-
-                  &:first-child {
-                    margin-top: 0;
-                  }
-
-                  &.support-tip {
-                    margin-top: 6px;
-                    color: var(--el-text-color-secondary);
-                  }
-
-                  strong {
-                    color: var(--el-color-warning-dark-2);
-                    font-weight: 600;
-                  }
-                }
-              }
+            &.trend-down {
+              background: var(--el-color-warning-light-9);
+              color: var(--el-color-warning);
             }
+          }
+        }
+
+        // 警告提示
+        .scale-alert {
+          margin: 16px 0;
+          border-radius: 8px;
+
+          .alert-content {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+
+            .alert-tip {
+              color: var(--el-color-warning);
+              font-weight: 500;
+            }
+          }
+        }
+
+        // 操作按钮
+        .form-actions {
+          display: flex;
+          gap: 12px;
+          padding-top: 8px;
+
+          :deep(.el-button) {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
           }
         }
       }
 
-      // 🎨 右侧内容区
-      .config-content {
-        flex: 1;
+      // 右侧信息区域
+      .info-section {
+        width: 360px;
+        padding: 20px 24px 20px 0;
+        flex-shrink: 0;
         overflow-y: auto;
-        background: #f5f7fa;
 
-        .config-section {
-          height: 100%;
+        .info-card {
+          background: var(--el-fill-color-lighter);
+          border-radius: 8px;
+          border: 1px solid var(--el-border-color);
+          padding: 20px;
+
+          .info-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--el-text-color-primary);
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--el-border-color-lighter);
+          }
+
+          .info-content {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+
+            .info-item {
+              padding: 12px;
+              background: white;
+              border-radius: 6px;
+              border: 1px solid var(--el-border-color-lighter);
+
+              &.warning {
+                background: var(--el-color-warning-light-9);
+                border-color: var(--el-color-warning-light-5);
+              }
+
+              .info-item-header {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                margin-bottom: 8px;
+
+                .icon-success {
+                  color: var(--el-color-success);
+                }
+
+                .icon-warning {
+                  color: var(--el-color-warning);
+                }
+
+                .icon-info {
+                  color: var(--el-color-primary);
+                }
+
+                strong {
+                  font-size: 13px;
+                  color: var(--el-text-color-primary);
+                }
+              }
+
+              p {
+                margin: 0;
+                font-size: 12px;
+                line-height: 1.6;
+                color: var(--el-text-color-regular);
+              }
+
+              ul {
+                margin: 0;
+                padding-left: 20px;
+                font-size: 12px;
+                line-height: 1.6;
+                color: var(--el-text-color-regular);
+
+                li {
+                  margin: 4px 0;
+                }
+              }
+            }
+          }
         }
       }
     }

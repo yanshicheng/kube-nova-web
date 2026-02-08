@@ -143,9 +143,7 @@
       ElMessage.success('删除成功')
       refreshData()
     } catch (error) {
-      if (error !== 'cancel') {
-        ElMessage.error('删除失败')
-      }
+      // 用户取消操作
     }
   }
 
@@ -189,9 +187,6 @@
       const response = await searchAlertGroupsApi(params)
       data.value = response.items || []
       pagination.value.total = response.total || 0
-    } catch (error) {
-      console.error('获取告警组列表失败:', error)
-      ElMessage.error('查询失败')
     } finally {
       loading.value = false
     }

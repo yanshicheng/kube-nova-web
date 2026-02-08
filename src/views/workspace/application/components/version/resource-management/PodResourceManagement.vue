@@ -11,6 +11,7 @@
             :cluster="cluster"
             :workspace="workspace"
             :refresh-trigger="refreshTriggers.pods"
+            @refresh="handleSuccess"
           />
         </ElTabPane>
 
@@ -61,7 +62,6 @@
 
   const isInitialized = ref(false)
 
-  // ========== 🔥 修改：每次切换都触发刷新 ==========
   const handleTabChange = (tabName: string) => {
     const tab = tabName as keyof typeof loadedTabs.value
 
@@ -71,7 +71,6 @@
     } else {
     }
 
-    // 🔥 关键改动：无论是否首次加载，都触发刷新
     nextTick(() => {
       if (tab in refreshTriggers.value) {
         refreshTriggers.value[tab]++
@@ -93,7 +92,6 @@
   )
 
   onMounted(() => {
-
     // 首次显示时自动触发当前 tab 的加载
     const tab = activeTab.value as keyof typeof loadedTabs.value
     if (!loadedTabs.value[tab]) {

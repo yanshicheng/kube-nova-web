@@ -83,9 +83,6 @@
         isEditMode.value = true // 如果没有认证信息，直接进入编辑模式
       }
       isFirstLoad.value = false
-    } catch (error) {
-      hasExistingAuth.value = false
-      isEditMode.value = true
     } finally {
       loading.value = false
     }
@@ -161,7 +158,6 @@
         insecureSkipVerify: authForm.insecureSkipVerify
       })
       ElMessage.success('连接测试成功')
-    } catch (error) {
     } finally {
       testLoading.value = false
     }
@@ -186,7 +182,6 @@
       isEditMode.value = false
       hasExistingAuth.value = true
       await fetchAuthInfo()
-    } catch (error) {
     } finally {
       saveLoading.value = false
     }

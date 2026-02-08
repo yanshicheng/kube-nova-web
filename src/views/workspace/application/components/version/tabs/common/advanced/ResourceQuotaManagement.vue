@@ -1,40 +1,74 @@
 <template>
   <div class="resource-quota-management">
-    <!-- 容器选择 -->
-    <div class="container-selector">
-      <label>选择容器：</label>
-      <ElSelect
-        v-model="selectedContainer"
-        placeholder="请选择容器"
-        style="width: 240px"
-        @change="handleContainerChange"
-      >
-        <ElOption
-          v-for="container in containers"
-          :key="container.containerName"
-          :label="container.containerName"
-          :value="container.containerName"
+    <!-- 顶部操作栏 -->
+    <div class="toolbar">
+      <div class="container-selector">
+        <span class="selector-label">容器：</span>
+        <ElSelect
+          v-model="selectedContainer"
+          placeholder="选择容器"
+          style="width: 220px"
+          :loading="loading"
+          @change="handleContainerChange"
         >
-          <div class="container-option">
-            <span>{{ container.containerName }}</span>
-            <ElTag v-if="hasQuota(container)" size="small" type="success">已配置</ElTag>
-            <ElTag v-else size="small" type="info">未配置</ElTag>
-          </div>
-        </ElOption>
-      </ElSelect>
+          <ElOptionGroup v-if="initContainers.length > 0" label="Init 容器">
+            <ElOption
+              v-for="container in initContainers"
+              :key="container.containerName"
+              :label="container.containerName"
+              :value="container.containerName"
+            >
+              <div class="container-option">
+                <span>{{ container.containerName }}</span>
+                <ElTag size="small" type="warning">Init</ElTag>
+              </div>
+            </ElOption>
+          </ElOptionGroup>
+          <ElOptionGroup v-if="mainContainers.length > 0" label="Main 容器">
+            <ElOption
+              v-for="container in mainContainers"
+              :key="container.containerName"
+              :label="container.containerName"
+              :value="container.containerName"
+            >
+              <div class="container-option">
+                <span>{{ container.containerName }}</span>
+                <ElTag size="small" type="primary">Main</ElTag>
+              </div>
+            </ElOption>
+          </ElOptionGroup>
+        </ElSelect>
+        <ElTag
+          v-if="currentContainerType"
+          :type="currentContainerType === 'init' ? 'warning' : 'primary'"
+          size="small"
+        >
+          {{ currentContainerType === 'init' ? 'Init 容器' : 'Main 容器' }}
+        </ElTag>
+      </div>
 
-      <div class="selector-actions" v-if="selectedContainer">
+      <div class="toolbar-actions">
         <ElButton v-if="!editing" type="primary" size="small" @click="startEdit">
           <Edit :size="14" />
           编辑
         </ElButton>
         <template v-else>
-          <ElButton type="primary" size="small" :loading="saving" @click="handleSave">
+          <ElButton type="primary" size="small" :loading="saving" @click="handleSaveAll">
             <Save :size="14" />
             保存
           </ElButton>
-          <ElButton size="small" @click="handleCancel">取消</ElButton>
+          <ElButton size="small" @click="cancelEdit">取消</ElButton>
         </template>
+        <!-- 刷新按钮 -->
+        <ElButton
+          size="small"
+          :loading="loading"
+          :disabled="editing"
+          @click="handleRefresh"
+          title="刷新数据"
+        >
+          <RefreshCw :size="14" />
+        </ElButton>
       </div>
     </div>
 
@@ -43,241 +77,60 @@
 
     <!-- 主内容 -->
     <div v-else-if="selectedContainer" class="config-wrapper">
-      <!-- 资源类型切换 -->
-      <div class="resource-type-selector">
-        <ElRadioGroup v-model="activeResourceType" class="type-radio-group">
-          <ElRadioButton value="cpu">
-            <div class="radio-content">
-              <Cpu :size="16" />
-              <span>CPU 配额</span>
+      <ElTable :data="quotaTableData" border size="small" class="quota-table">
+        <ElTableColumn prop="resource" label="资源类型" width="100" align="center">
+          <template #default="{ row }">
+            <div class="resource-cell">
+              <Cpu v-if="row.type === 'cpu'" :size="15" class="icon-cpu" />
+              <HardDrive v-else :size="15" class="icon-memory" />
+              <span>{{ row.resource }}</span>
             </div>
-          </ElRadioButton>
-          <ElRadioButton value="memory">
-            <div class="radio-content">
-              <HardDrive :size="16" />
-              <span>内存配额</span>
-            </div>
-          </ElRadioButton>
-          <ElRadioButton value="preview">
-            <div class="radio-content">
-              <Eye :size="16" />
-              <span>配额预览</span>
-            </div>
-          </ElRadioButton>
-        </ElRadioGroup>
-      </div>
+          </template>
+        </ElTableColumn>
 
-      <!-- 配置区域 -->
-      <div class="config-content">
-        <!-- CPU 配额 -->
-        <div v-show="activeResourceType === 'cpu'" class="config-section">
-          <div class="resource-config cpu-config">
-            <div class="config-header">
-              <Cpu :size="18" />
-              <h4>CPU 配额配置</h4>
-            </div>
+        <ElTableColumn label="Requests（最小保证）" min-width="200">
+          <template #default="{ row }">
+            <ElInput
+              v-model="row.requests"
+              :placeholder="row.type === 'cpu' ? '如: 100m, 0.5, 1' : '如: 128Mi, 1Gi'"
+              :disabled="!editing"
+              size="small"
+              clearable
+            />
+          </template>
+        </ElTableColumn>
 
-            <div class="config-body">
-              <div class="quota-item">
-                <div class="quota-label">
-                  <CheckCircle :size="16" class="icon-success" />
-                  <span>Requests（最小保证）</span>
-                </div>
-                <ResourceInput
-                  v-model="currentQuota.requests.cpu"
-                  type="cpu"
-                  :min="0"
-                  :disabled="!editing"
-                  placeholder="请输入 CPU Requests"
-                />
-                <div class="quota-tip">
-                  <Info :size="14" />
-                  <span>Pod 调度时保证的最小 CPU 资源</span>
-                </div>
-              </div>
+        <ElTableColumn label="Limits（最大限制）" min-width="200">
+          <template #default="{ row }">
+            <ElInput
+              v-model="row.limits"
+              :placeholder="row.type === 'cpu' ? '如: 200m, 1, 2' : '如: 256Mi, 2Gi'"
+              :disabled="!editing"
+              size="small"
+              clearable
+            />
+          </template>
+        </ElTableColumn>
 
-              <div class="quota-item">
-                <div class="quota-label">
-                  <AlertCircle :size="16" class="icon-warning" />
-                  <span>Limits（最大限制）</span>
-                </div>
-                <ResourceInput
-                  v-model="currentQuota.limits.cpu"
-                  type="cpu"
-                  :min="0"
-                  :disabled="!editing"
-                  placeholder="请输入 CPU Limits"
-                />
-                <div class="quota-tip">
-                  <AlertCircle :size="14" />
-                  <span>容器可使用的最大 CPU 资源，超出会被限流</span>
-                </div>
-              </div>
+        <ElTableColumn v-if="editing" label="操作" width="70" align="center">
+          <template #default="{ row }">
+            <ElButton
+              size="small"
+              text
+              type="danger"
+              :disabled="!row.requests && !row.limits"
+              @click="clearRow(row.type)"
+            >
+              <Trash2 :size="14" />
+            </ElButton>
+          </template>
+        </ElTableColumn>
+      </ElTable>
 
-              <!-- CPU 配额示例 -->
-              <div class="quota-examples" v-if="editing">
-                <div class="examples-title">
-                  <Lightbulb :size="14" />
-                  <span>常用配置参考</span>
-                </div>
-                <div class="examples-grid">
-                  <div class="example-item" @click="applyCpuExample('100m', '200m')">
-                    <div class="example-name">轻量应用</div>
-                    <div class="example-value">100m / 200m</div>
-                  </div>
-                  <div class="example-item" @click="applyCpuExample('500m', '1')">
-                    <div class="example-name">常规应用</div>
-                    <div class="example-value">500m / 1</div>
-                  </div>
-                  <div class="example-item" @click="applyCpuExample('1', '2')">
-                    <div class="example-name">计算密集</div>
-                    <div class="example-value">1 / 2</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 内存配额 -->
-        <div v-show="activeResourceType === 'memory'" class="config-section">
-          <div class="resource-config memory-config">
-            <div class="config-header">
-              <HardDrive :size="18" />
-              <h4>内存配额配置</h4>
-            </div>
-
-            <div class="config-body">
-              <div class="quota-item">
-                <div class="quota-label">
-                  <CheckCircle :size="16" class="icon-success" />
-                  <span>Requests（最小保证）</span>
-                </div>
-                <ResourceInput
-                  v-model="currentQuota.requests.memory"
-                  type="memory"
-                  :min="0"
-                  :disabled="!editing"
-                  placeholder="请输入内存 Requests"
-                />
-                <div class="quota-tip">
-                  <Info :size="14" />
-                  <span>Pod 调度时保证的最小内存资源</span>
-                </div>
-              </div>
-
-              <div class="quota-item">
-                <div class="quota-label">
-                  <AlertTriangle :size="16" class="icon-danger" />
-                  <span>Limits（最大限制）</span>
-                </div>
-                <ResourceInput
-                  v-model="currentQuota.limits.memory"
-                  type="memory"
-                  :min="0"
-                  :disabled="!editing"
-                  placeholder="请输入内存 Limits"
-                />
-                <div class="quota-tip">
-                  <AlertTriangle :size="14" />
-                  <span>容器可使用的最大内存资源，超出会被 OOM Kill</span>
-                </div>
-              </div>
-
-              <!-- 内存配额示例 -->
-              <div class="quota-examples" v-if="editing">
-                <div class="examples-title">
-                  <Lightbulb :size="14" />
-                  <span>常用配置参考</span>
-                </div>
-                <div class="examples-grid">
-                  <div class="example-item" @click="applyMemoryExample('128Mi', '256Mi')">
-                    <div class="example-name">轻量应用</div>
-                    <div class="example-value">128Mi / 256Mi</div>
-                  </div>
-                  <div class="example-item" @click="applyMemoryExample('512Mi', '1Gi')">
-                    <div class="example-name">常规应用</div>
-                    <div class="example-value">512Mi / 1Gi</div>
-                  </div>
-                  <div class="example-item" @click="applyMemoryExample('2Gi', '4Gi')">
-                    <div class="example-name">内存密集</div>
-                    <div class="example-value">2Gi / 4Gi</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 配额预览 -->
-        <div v-show="activeResourceType === 'preview'" class="config-section">
-          <div class="quota-preview-card">
-            <div class="preview-header">
-              <Eye :size="18" />
-              <h4>资源配额预览</h4>
-            </div>
-
-            <div class="preview-content">
-              <!-- CPU 预览 -->
-              <div class="preview-group cpu-group">
-                <div class="group-title">
-                  <Cpu :size="16" />
-                  <span>CPU 配额</span>
-                </div>
-                <div class="preview-items">
-                  <div class="preview-item">
-                    <span class="item-label">Requests</span>
-                    <span class="item-value" :class="{ empty: !currentQuota.requests.cpu }">
-                      {{ currentQuota.requests.cpu || '未设置' }}
-                    </span>
-                  </div>
-                  <div class="preview-item">
-                    <span class="item-label">Limits</span>
-                    <span class="item-value" :class="{ empty: !currentQuota.limits.cpu }">
-                      {{ currentQuota.limits.cpu || '未设置' }}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="preview-divider"></div>
-
-              <!-- 内存预览 -->
-              <div class="preview-group memory-group">
-                <div class="group-title">
-                  <HardDrive :size="16" />
-                  <span>内存配额</span>
-                </div>
-                <div class="preview-items">
-                  <div class="preview-item">
-                    <span class="item-label">Requests</span>
-                    <span class="item-value" :class="{ empty: !currentQuota.requests.memory }">
-                      {{ currentQuota.requests.memory || '未设置' }}
-                    </span>
-                  </div>
-                  <div class="preview-item">
-                    <span class="item-label">Limits</span>
-                    <span class="item-value" :class="{ empty: !currentQuota.limits.memory }">
-                      {{ currentQuota.limits.memory || '未设置' }}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- 配额状态提示 -->
-            <div class="quota-status">
-              <div v-if="isQuotaValid()" class="status-item success">
-                <CheckCircle :size="16" />
-                <span>配额配置有效</span>
-              </div>
-              <div v-else class="status-item warning">
-                <AlertCircle :size="16" />
-                <span>请配置至少一项资源配额</span>
-              </div>
-            </div>
-          </div>
-        </div>
+      <div class="tips">
+        <span><strong>Requests</strong>：调度保证的最小资源</span>
+        <span class="divider">|</span>
+        <span><strong>Limits</strong>：CPU 超限限流，内存超限 OOM Kill</span>
       </div>
     </div>
 
@@ -286,20 +139,9 @@
 </template>
 
 <script setup lang="ts">
-  import { ref, watch, onMounted } from 'vue'
+  import { ref, computed, watch, onMounted } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
-  import {
-    Cpu,
-    HardDrive,
-    Info,
-    Edit,
-    AlertCircle,
-    AlertTriangle,
-    CheckCircle,
-    Eye,
-    Lightbulb,
-    Save
-  } from 'lucide-vue-next'
+  import { Cpu, HardDrive, Edit, Save, Trash2, RefreshCw } from 'lucide-vue-next'
   import {
     getResourceQuotaApi,
     updateResourceQuotaApi,
@@ -307,7 +149,6 @@
     type ContainerResources,
     type ResourceRequirements
   } from '@/api'
-  import ResourceInput from '@/views/workspace/management/subpage/dialog/components/ResourceInput.vue'
 
   interface Props {
     version: OnecProjectVersion
@@ -320,38 +161,43 @@
   const loading = ref(false)
   const saving = ref(false)
   const editing = ref(false)
-  const activeResourceType = ref('cpu')
 
   const containers = ref<ContainerResources[]>([])
   const selectedContainer = ref('')
+  const originalData = ref<ContainerResources[]>([])
 
-  interface QuotaForm {
-    requests: { cpu: string; memory: string }
-    limits: { cpu: string; memory: string }
-  }
+  // 表格数据
+  const cpuRow = ref({ type: 'cpu', resource: 'CPU', requests: '', limits: '' })
+  const memoryRow = ref({ type: 'memory', resource: '内存', requests: '', limits: '' })
+  const quotaTableData = computed(() => [cpuRow.value, memoryRow.value])
 
-  const currentQuota = ref<QuotaForm>({
-    requests: { cpu: '', memory: '' },
-    limits: { cpu: '', memory: '' }
-  })
-
-  const originalQuota = ref<QuotaForm>({
-    requests: { cpu: '', memory: '' },
-    limits: { cpu: '', memory: '' }
+  const initContainers = computed(() => containers.value.filter((c) => c.containerType === 'init'))
+  const mainContainers = computed(() => containers.value.filter((c) => c.containerType === 'main'))
+  const currentContainerType = computed(() => {
+    const container = containers.value.find((c) => c.containerName === selectedContainer.value)
+    return container?.containerType || ''
   })
 
   const loadResourceQuota = async () => {
+    // 🔧 修复：防止重复加载
+    if (loading.value) return
+
     loading.value = true
     try {
       const response = await getResourceQuotaApi(props.version.id)
       containers.value = response.containers || []
 
       if (containers.value.length > 0 && !selectedContainer.value) {
-        selectedContainer.value = containers.value[0].containerName
+        const firstMain = mainContainers.value[0]
+        const firstInit = initContainers.value[0]
+        selectedContainer.value = firstMain?.containerName || firstInit?.containerName || ''
         updateCurrentQuota()
       }
+
+      originalData.value = JSON.parse(JSON.stringify(containers.value))
     } catch (error) {
       console.error('[资源配额] 加载失败:', error)
+      ElMessage.error('加载资源配额配置失败')
     } finally {
       loading.value = false
     }
@@ -360,21 +206,36 @@
   const updateCurrentQuota = () => {
     const container = containers.value.find((c) => c.containerName === selectedContainer.value)
     if (container) {
-      currentQuota.value = {
-        requests: {
-          cpu: container.resources.requests?.cpu || '',
-          memory: container.resources.requests?.memory || ''
-        },
-        limits: {
-          cpu: container.resources.limits?.cpu || '',
-          memory: container.resources.limits?.memory || ''
-        }
-      }
-      originalQuota.value = JSON.parse(JSON.stringify(currentQuota.value))
+      cpuRow.value.requests = container.resources.requests?.cpu || ''
+      cpuRow.value.limits = container.resources.limits?.cpu || ''
+      memoryRow.value.requests = container.resources.requests?.memory || ''
+      memoryRow.value.limits = container.resources.limits?.memory || ''
     }
   }
 
+  const syncCurrentQuota = () => {
+    const container = containers.value.find((c) => c.containerName === selectedContainer.value)
+    if (!container) return
+
+    const resources: ResourceRequirements = {}
+
+    if (cpuRow.value.requests || memoryRow.value.requests) {
+      resources.requests = {}
+      if (cpuRow.value.requests) resources.requests.cpu = cpuRow.value.requests
+      if (memoryRow.value.requests) resources.requests.memory = memoryRow.value.requests
+    }
+
+    if (cpuRow.value.limits || memoryRow.value.limits) {
+      resources.limits = {}
+      if (cpuRow.value.limits) resources.limits.cpu = cpuRow.value.limits
+      if (memoryRow.value.limits) resources.limits.memory = memoryRow.value.limits
+    }
+
+    container.resources = resources
+  }
+
   const handleContainerChange = () => {
+    if (editing.value) syncCurrentQuota()
     updateCurrentQuota()
   }
 
@@ -382,11 +243,34 @@
     editing.value = true
   }
 
-  const handleSave = async () => {
-    if (!selectedContainer.value) return
+  const cancelEdit = () => {
+    containers.value = JSON.parse(JSON.stringify(originalData.value))
+    updateCurrentQuota()
+    editing.value = false
+    ElMessage.info('已取消编辑')
+  }
+
+  /** 刷新数据 */
+  const handleRefresh = async () => {
+    await loadResourceQuota()
+    ElMessage.success('刷新成功')
+  }
+
+  const clearRow = (type: string) => {
+    if (type === 'cpu') {
+      cpuRow.value.requests = ''
+      cpuRow.value.limits = ''
+    } else {
+      memoryRow.value.requests = ''
+      memoryRow.value.limits = ''
+    }
+  }
+
+  const handleSaveAll = async () => {
+    syncCurrentQuota()
 
     try {
-      await ElMessageBox.confirm('确定要保存资源配额配置吗？', '确认保存', {
+      await ElMessageBox.confirm('确定要保存所有容器的资源配额配置吗？', '确认保存', {
         confirmButtonText: '确定',
         cancelButtonText: '取消',
         type: 'warning'
@@ -394,32 +278,15 @@
 
       saving.value = true
 
-      const resources: ResourceRequirements = {}
-
-      if (currentQuota.value.requests.cpu || currentQuota.value.requests.memory) {
-        resources.requests = {}
-        if (currentQuota.value.requests.cpu) {
-          resources.requests.cpu = currentQuota.value.requests.cpu
-        }
-        if (currentQuota.value.requests.memory) {
-          resources.requests.memory = currentQuota.value.requests.memory
-        }
+      const requestData = {
+        containers: containers.value.map((container) => ({
+          containerName: container.containerName,
+          containerType: container.containerType,
+          resources: container.resources
+        }))
       }
 
-      if (currentQuota.value.limits.cpu || currentQuota.value.limits.memory) {
-        resources.limits = {}
-        if (currentQuota.value.limits.cpu) {
-          resources.limits.cpu = currentQuota.value.limits.cpu
-        }
-        if (currentQuota.value.limits.memory) {
-          resources.limits.memory = currentQuota.value.limits.memory
-        }
-      }
-
-      await updateResourceQuotaApi(props.version.id, {
-        containerName: selectedContainer.value,
-        resources
-      })
+      await updateResourceQuotaApi(props.version.id, requestData)
 
       ElMessage.success('资源配额保存成功')
       editing.value = false
@@ -428,47 +295,11 @@
     } catch (error: any) {
       if (error !== 'cancel') {
         console.error('[资源配额] 保存失败:', error)
+        ElMessage.error('保存失败：' + (error.message || '未知错误'))
       }
     } finally {
       saving.value = false
     }
-  }
-
-  const handleCancel = () => {
-    editing.value = false
-    currentQuota.value = JSON.parse(JSON.stringify(originalQuota.value))
-  }
-
-  const hasQuota = (container: ContainerResources) => {
-    return !!(
-      container.resources.requests?.cpu ||
-      container.resources.requests?.memory ||
-      container.resources.limits?.cpu ||
-      container.resources.limits?.memory
-    )
-  }
-
-  const isQuotaValid = () => {
-    return !!(
-      currentQuota.value.requests.cpu ||
-      currentQuota.value.requests.memory ||
-      currentQuota.value.limits.cpu ||
-      currentQuota.value.limits.memory
-    )
-  }
-
-  const applyCpuExample = (requests: string, limits: string) => {
-    if (!editing.value) return
-    currentQuota.value.requests.cpu = requests
-    currentQuota.value.limits.cpu = limits
-    ElMessage.success('已应用配置示例')
-  }
-
-  const applyMemoryExample = (requests: string, limits: string) => {
-    if (!editing.value) return
-    currentQuota.value.requests.memory = requests
-    currentQuota.value.limits.memory = limits
-    ElMessage.success('已应用配置示例')
   }
 
   watch(
@@ -489,11 +320,8 @@
     editing,
     hasUnsavedChanges: () => {
       if (!editing.value) return false
-
-      const current = JSON.stringify(currentQuota.value)
-      const original = JSON.stringify(originalQuota.value)
-
-      return current !== original
+      syncCurrentQuota()
+      return JSON.stringify(containers.value) !== JSON.stringify(originalData.value)
     }
   })
 </script>
@@ -503,32 +331,27 @@
     height: 100%;
     display: flex;
     flex-direction: column;
+    background: #fff;
 
-    .container-selector {
+    .toolbar {
       display: flex;
       align-items: center;
-      gap: 12px;
-      padding: 16px 20px;
-      background: #fff;
-      border-bottom: 1px solid var(--el-border-color);
-      flex-shrink: 0;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--el-border-color-lighter);
 
-      label {
-        font-weight: 500;
-        color: #606266;
-        font-size: 14px;
-        flex-shrink: 0;
-      }
-
-      .container-option {
+      .container-selector {
         display: flex;
-        justify-content: space-between;
         align-items: center;
-        width: 100%;
+        gap: 10px;
+
+        .selector-label {
+          font-size: 13px;
+          color: #606266;
+        }
       }
 
-      .selector-actions {
-        margin-left: auto;
+      .toolbar-actions {
         display: flex;
         gap: 8px;
 
@@ -540,296 +363,63 @@
       }
     }
 
+    .container-option {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+    }
+
     .loading-wrapper {
       flex: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      min-height: 150px;
     }
 
     .config-wrapper {
       flex: 1;
+      padding: 16px;
       overflow-y: auto;
-      padding: 20px;
 
-      .resource-type-selector {
-        margin-bottom: 16px;
-
-        .type-radio-group {
-          width: 100%;
+      .quota-table {
+        .resource-cell {
           display: flex;
-          gap: 8px;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          font-weight: 500;
+          font-size: 13px;
 
-          :deep(.el-radio-button) {
-            flex: 1;
-
-            .el-radio-button__inner {
-              width: 100%;
-              padding: 12px 20px;
-              border-radius: 8px;
-              border: 2px solid #e4e7ed;
-
-              &:hover {
-                border-color: #409eff;
-                color: #409eff;
-              }
-            }
-
-            &.is-active .el-radio-button__inner {
-              background: #409eff;
-              border-color: #409eff;
-              color: white;
-              font-weight: 600;
-            }
+          .icon-cpu {
+            color: #0ea5e9;
           }
 
-          .radio-content {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
+          .icon-memory {
+            color: #22c55e;
           }
         }
       }
 
-      .config-content {
-        .config-section {
-          min-height: 300px;
+      .tips {
+        margin-top: 12px;
+        padding: 8px 12px;
+        background: #f5f7fa;
+        border-radius: 4px;
+        font-size: 12px;
+        color: #606266;
 
-          .resource-config {
-            padding: 20px;
-            border-radius: 8px;
+        strong {
+          color: #303133;
+        }
 
-            &.cpu-config {
-              background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
-              border: 2px solid #0ea5e9;
-            }
-
-            &.memory-config {
-              background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
-              border: 2px solid #22c55e;
-            }
-
-            .config-header {
-              display: flex;
-              align-items: center;
-              gap: 10px;
-              margin-bottom: 20px;
-              padding-bottom: 12px;
-              border-bottom: 2px solid rgba(0, 0, 0, 0.06);
-
-              h4 {
-                margin: 0;
-                font-size: 16px;
-                font-weight: 600;
-                color: #303133;
-              }
-            }
-
-            .config-body {
-              .quota-item {
-                margin-bottom: 24px;
-
-                &:last-of-type {
-                  margin-bottom: 20px;
-                }
-
-                .quota-label {
-                  display: flex;
-                  align-items: center;
-                  gap: 6px;
-                  margin-bottom: 8px;
-                  font-size: 14px;
-                  font-weight: 500;
-                  color: #606266;
-
-                  .icon-success {
-                    color: #22c55e;
-                  }
-
-                  .icon-warning {
-                    color: #f59e0b;
-                  }
-
-                  .icon-danger {
-                    color: #ef4444;
-                  }
-                }
-
-                .quota-tip {
-                  display: flex;
-                  align-items: center;
-                  gap: 6px;
-                  margin-top: 6px;
-                  font-size: 12px;
-                  color: #909399;
-                  line-height: 1.5;
-                }
-              }
-
-              .quota-examples {
-                padding: 16px;
-                background: white;
-                border-radius: 6px;
-                border: 1px solid #e4e7ed;
-
-                .examples-title {
-                  display: flex;
-                  align-items: center;
-                  gap: 6px;
-                  margin-bottom: 12px;
-                  font-size: 13px;
-                  font-weight: 500;
-                  color: #606266;
-                }
-
-                .examples-grid {
-                  display: grid;
-                  grid-template-columns: repeat(3, 1fr);
-                  gap: 8px;
-
-                  .example-item {
-                    padding: 10px;
-                    background: #f5f7fa;
-                    border: 1px solid #e4e7ed;
-                    border-radius: 4px;
-                    cursor: pointer;
-                    transition: all 0.2s;
-                    text-align: center;
-
-                    &:hover {
-                      border-color: #409eff;
-                      background: #ecf5ff;
-                    }
-
-                    .example-name {
-                      font-size: 12px;
-                      color: #909399;
-                      margin-bottom: 4px;
-                    }
-
-                    .example-value {
-                      font-size: 13px;
-                      font-weight: 600;
-                      color: #303133;
-                      font-family: 'Monaco', monospace;
-                    }
-                  }
-                }
-              }
-            }
-          }
-
-          .quota-preview-card {
-            padding: 20px;
-            background: linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%);
-            border: 2px solid #a855f7;
-            border-radius: 8px;
-
-            .preview-header {
-              display: flex;
-              align-items: center;
-              gap: 10px;
-              margin-bottom: 20px;
-              padding-bottom: 12px;
-              border-bottom: 2px solid rgba(168, 85, 247, 0.2);
-
-              h4 {
-                margin: 0;
-                font-size: 16px;
-                font-weight: 600;
-                color: #7c3aed;
-              }
-            }
-
-            .preview-content {
-              display: flex;
-              gap: 20px;
-              margin-bottom: 20px;
-
-              .preview-group {
-                flex: 1;
-
-                .group-title {
-                  display: flex;
-                  align-items: center;
-                  gap: 6px;
-                  margin-bottom: 12px;
-                  font-size: 14px;
-                  font-weight: 600;
-                  color: #606266;
-                }
-
-                .preview-items {
-                  display: flex;
-                  flex-direction: column;
-                  gap: 8px;
-
-                  .preview-item {
-                    display: flex;
-                    justify-content: space-between;
-                    padding: 10px 14px;
-                    background: white;
-                    border-radius: 6px;
-                    border: 1px solid rgba(0, 0, 0, 0.06);
-
-                    .item-label {
-                      font-size: 13px;
-                      color: #6b7280;
-                      font-weight: 500;
-                    }
-
-                    .item-value {
-                      font-size: 13px;
-                      color: #1f2937;
-                      font-family: 'Monaco', monospace;
-                      font-weight: 600;
-
-                      &.empty {
-                        color: #9ca3af;
-                        font-style: italic;
-                      }
-                    }
-                  }
-                }
-              }
-
-              .preview-divider {
-                width: 2px;
-                background: linear-gradient(
-                  to bottom,
-                  transparent,
-                  rgba(168, 85, 247, 0.3),
-                  transparent
-                );
-                border-radius: 2px;
-              }
-            }
-
-            .quota-status {
-              padding: 12px;
-              background: white;
-              border-radius: 6px;
-
-              .status-item {
-                display: flex;
-                align-items: center;
-                gap: 8px;
-                font-size: 13px;
-                font-weight: 500;
-
-                &.success {
-                  color: #22c55e;
-                }
-
-                &.warning {
-                  color: #f59e0b;
-                }
-              }
-            }
-          }
+        .divider {
+          color: #dcdfe6;
+          margin: 0 8px;
         }
       }
+    }
+
+    :deep(.el-empty) {
+      padding: 40px 0;
     }
   }
 </style>

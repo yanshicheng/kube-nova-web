@@ -1,148 +1,171 @@
 <template>
   <ElDialog
     v-model="visible"
-    title=""
-    width="85%"
-    top="5vh"
+    title="菜单权限配置"
+    width="1000px"
+    top="6vh"
     :close-on-click-modal="false"
     :close-on-press-escape="false"
     @close="handleClose"
-    class="menu-permission-dialog"
+    class="menu-perm-dialog"
   >
-    <!-- 头部 -->
-    <template #header>
-      <div class="dialog-header">
-        <IconMenu class="header-icon" />
-        <div class="header-info">
-          <h2>菜单权限配置 - 卡片视图</h2>
-          <p
-            >为角色 <span class="role-name">{{ roleData?.name }}</span> 分配菜单权限</p
+    <div class="perm-header">
+      <div class="perm-header__left">
+        <span class="label">所属平台：</span>
+        <ElSelect
+          v-model="selectedPlatformId"
+          placeholder="请选择平台"
+          style="width: 240px"
+          :loading="platformLoading"
+          @change="handlePlatformChange"
+        >
+          <ElOption
+            v-for="item in platformList"
+            :key="item.id"
+            :label="item.platformName"
+            :value="item.id"
+            :disabled="item.isEnable !== 1"
           >
-        </div>
+            <span style="float: left">{{ item.platformName }}</span>
+            <ElTag
+              v-if="item.isDefault === 1"
+              size="small"
+              type="info"
+              effect="plain"
+              style="float: right; margin-top: 6px"
+              >默认</ElTag
+            >
+          </ElOption>
+        </ElSelect>
       </div>
-    </template>
 
-    <!-- 工具栏 -->
-    <div class="toolbar">
-      <div class="toolbar-left">
+      <div class="perm-header__right">
         <ElInput
           v-model="searchText"
-          placeholder="搜索菜单名称..."
+          placeholder="筛选菜单..."
           :prefix-icon="Search"
           clearable
-          class="search-input"
-          @input="handleSearch"
+          style="width: 220px"
         />
-        <ElTag type="info" effect="plain" size="large">
-          ✓ 已选 <strong>{{ selectedCount }}</strong> 项
-        </ElTag>
-      </div>
-      <div class="toolbar-right">
-        <ElButton @click="expandAll" :disabled="loading" text>
-          📂 {{ allExpanded ? '全部收起' : '全部展开' }}
-        </ElButton>
-        <ElButton @click="selectAll" :disabled="loading" text>
-          ☑️ {{ allSelected ? '取消全选' : '全选' }}
-        </ElButton>
       </div>
     </div>
 
-    <!-- 卡片容器 -->
-    <div class="cards-container" v-loading="loading">
-      <div v-for="group in filteredGroups" :key="group.id" class="permission-card">
-        <!-- 卡片头部 -->
-        <div class="card-header" @click="toggleCard(group)">
-          <div class="card-header-left">
-            <ElCheckbox
-              v-model="group.checked"
-              :indeterminate="group.indeterminate"
-              @click.stop
-              @change="handleGroupCheck(group)"
-            />
-            <span class="card-icon">📁</span>
-            <span class="card-title">{{ group.title }}</span>
-          </div>
-          <span class="card-count">
-            已选 <span class="count-num">{{ group.checkedCount }}</span> /
-            {{ group.totalCount }}
-          </span>
-          <ElIcon :class="['collapse-icon', { collapsed: !group.expanded }]">
-            <ArrowDown />
-          </ElIcon>
+    <div class="perm-container" v-loading="loading">
+      <div v-if="!selectedPlatformId" class="perm-empty">
+        <div class="empty-content">
+          <ElIcon :size="40" color="#dcdfe6"><icon-menu /></ElIcon>
+          <p>请先选择上方平台进行配置</p>
         </div>
+      </div>
 
-        <!-- 卡片内容 -->
-        <div v-show="group.expanded" class="card-content">
-          <div
-            v-for="item in group.items"
-            :key="item.id"
-            :class="['permission-item', { checked: item.checked }]"
-            @click="toggleItem(item)"
-          >
-            <ElCheckbox v-model="item.checked" @click.stop @change="handleItemCheck(item, group)" />
-            <span class="item-icon">{{ getItemIcon(item.menuType) }}</span>
-            <div class="item-info">
-              <div class="item-name">{{ item.title }}</div>
-              <div class="item-meta">
-                <ElTag
-                  size="small"
-                  :type="getMenuTypeTag(item.menuType).type"
-                  effect="plain"
-                  class="item-tag"
-                >
-                  {{ getMenuTypeTag(item.menuType).text }}
-                </ElTag>
-                <span v-if="item.childCount > 0" class="item-desc">
-                  包含 {{ item.childCount }} 个子项
-                </span>
+      <template v-else>
+        <div class="perm-sider">
+          <div class="perm-sider__header">
+            <span class="title">一级导航</span>
+            <ElCheckbox
+              v-model="allSelected"
+              :indeterminate="isIndeterminateAll"
+              @change="handleSelectAll"
+              label="全选"
+              size="small"
+            />
+          </div>
+          <ElScrollbar wrap-class="perm-sider__scroll">
+            <div class="perm-nav-list">
+              <div
+                v-for="group in filteredGroups"
+                :key="group.id"
+                class="perm-nav-item"
+                :class="{ 'is-active': activeGroupId === group.id }"
+                @click="activeGroupId = group.id"
+              >
+                <div class="perm-nav-item__inner">
+                  <ElCheckbox
+                    v-model="group.checked"
+                    :indeterminate="group.indeterminate"
+                    @click.stop
+                    @change="handleGroupCheck(group)"
+                  />
+                  <span class="title" :title="group.title">{{ group.title }}</span>
+                  <span class="count" v-if="group.checkedCount > 0">
+                    {{ group.checkedCount }}
+                  </span>
+                </div>
               </div>
             </div>
+            <div v-if="filteredGroups.length === 0" class="no-data-text"> 暂无匹配菜单 </div>
+          </ElScrollbar>
+        </div>
+
+        <div class="perm-content">
+          <div class="perm-content__header" v-if="currentActiveGroup">
+            <div class="title-area">
+              <span class="parent-name">{{ currentActiveGroup.title }}</span>
+              <span class="divider">/</span>
+              <span class="sub-text">权限明细</span>
+            </div>
+            <div class="stat-area">
+              <ElTag type="info" size="small" effect="plain">
+                已选 {{ currentActiveGroup.checkedCount }} /
+                {{ currentActiveGroup.totalCount - 1 }} 项
+              </ElTag>
+            </div>
+          </div>
+
+          <div class="perm-content__body">
+            <ElScrollbar>
+              <div class="grid-wrapper" v-if="currentActiveGroup">
+                <div class="perm-grid">
+                  <div
+                    v-for="item in currentActiveGroup.items"
+                    :key="item.id"
+                    class="perm-card"
+                    :class="{ 'is-checked': item.checked }"
+                    @click="toggleItemCheck(item, currentActiveGroup)"
+                  >
+                    <div class="card-checkbox">
+                      <ElCheckbox
+                        v-model="item.checked"
+                        @click.stop
+                        @change="handleItemCheck(item, currentActiveGroup)"
+                      />
+                    </div>
+                    <div class="card-info">
+                      <div class="card-title">{{ item.title }}</div>
+                      <div class="card-tags" v-if="getMenuTypeText(item.menuType)">
+                        <ElTag size="small" :type="getMenuTypeTag(item.menuType)" effect="plain">
+                          {{ getMenuTypeText(item.menuType) }}
+                        </ElTag>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div v-if="currentActiveGroup.items.length === 0" class="empty-sub">
+                  该目录下没有配置子菜单或按钮权限
+                </div>
+              </div>
+            </ElScrollbar>
           </div>
         </div>
-      </div>
+      </template>
     </div>
 
-    <!-- 底部统计 -->
-    <div class="stats-bar">
-      <div class="stat-item">
-        <span class="stat-icon">📂</span>
-        <span
-          >目录: <span class="stat-value">{{ typeStats.dir }}</span></span
-        >
-      </div>
-      <div class="stat-item">
-        <span class="stat-icon">📋</span>
-        <span
-          >菜单: <span class="stat-value">{{ typeStats.menu }}</span></span
-        >
-      </div>
-      <div class="stat-item">
-        <span class="stat-icon">🔘</span>
-        <span
-          >按钮: <span class="stat-value">{{ typeStats.button }}</span></span
-        >
-      </div>
-      <div class="stat-item">
-        <span class="stat-icon">📁</span>
-        <span
-          >分组: <span class="stat-value">{{ groups.length }}</span></span
-        >
-      </div>
-    </div>
-
-    <!-- 底部操作 -->
     <template #footer>
-      <div class="dialog-footer">
-        <div class="footer-info">
-          <ElIcon :size="14" color="#409eff">
-            <InfoFilled />
-          </ElIcon>
-          <span>权限变更将在保存后立即生效</span>
+      <div class="perm-footer">
+        <div class="status-bar">
+          <template v-if="roleData">
+            当前配置角色：<span class="highlight">{{ roleData.name }}</span>
+          </template>
+          <span class="separator" v-if="roleData">|</span>
+          <span
+            >总计已选：<span class="count">{{ selectedCount }}</span> 项权限</span
+          >
         </div>
-        <div class="footer-actions">
-          <ElButton @click="handleCancel" :disabled="submitLoading">取消</ElButton>
-          <ElButton type="primary" @click="handleSubmit" :loading="submitLoading">
-            {{ submitLoading ? '保存中...' : '💾 保存权限' }}
+        <div class="actions">
+          <ElButton @click="handleCancel">取消</ElButton>
+          <ElButton type="primary" :loading="submitLoading" @click="handleSubmit">
+            保存配置
           </ElButton>
         </div>
       </div>
@@ -152,8 +175,8 @@
 
 <script setup lang="ts">
   import { ref, computed, watch } from 'vue'
-  import { ElMessage, ElMessageBox } from 'element-plus'
-  import { Search, ArrowDown, InfoFilled } from '@element-plus/icons-vue'
+  import { ElMessage } from 'element-plus'
+  import { Search, Menu as IconMenu } from '@element-plus/icons-vue'
   import {
     getSysMenuSimpleTreeApi,
     bindRoleMenuApi,
@@ -161,31 +184,12 @@
     type MenuSysMenuSimpleTreeNode,
     type RoleSysRole
   } from '@/api/portal'
+  import { searchPlatformApi, type PlatformSysPlatform } from '@/api/portal/platform'
 
-  // 自定义图标
-  const IconMenu = {
-    render() {
-      return h(
-        'svg',
-        {
-          viewBox: '0 0 24 24',
-          width: '20',
-          height: '20',
-          fill: 'currentColor'
-        },
-        [
-          h('path', {
-            d: 'M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z'
-          })
-        ]
-      )
-    }
-  }
-
+  // --- 类型定义 ---
   interface ExtendedMenuItem extends MenuSysMenuSimpleTreeNode {
     checked?: boolean
-    childCount?: number
-    menuType?: number
+    menuType?: number | string // 兼容后端可能返回字符串
   }
 
   interface PermissionGroup {
@@ -193,7 +197,6 @@
     title: string
     checked: boolean
     indeterminate: boolean
-    expanded: boolean
     items: ExtendedMenuItem[]
     checkedCount: number
     totalCount: number
@@ -207,360 +210,264 @@
   const props = defineProps<Props>()
   const emit = defineEmits(['update:modelValue', 'success'])
 
-  // 状态
+  // --- 状态变量 ---
   const visible = computed({
     get: () => props.modelValue,
     set: (val) => emit('update:modelValue', val)
   })
 
+  const platformLoading = ref(false)
   const loading = ref(false)
   const submitLoading = ref(false)
+  const platformList = ref<PlatformSysPlatform[]>([])
+  const selectedPlatformId = ref<number | null>(null)
   const searchText = ref('')
-  const allExpanded = ref(true)
-  const treeData = ref<ExtendedMenuItem[]>([])
+  const activeGroupId = ref<number | null>(null)
   const groups = ref<PermissionGroup[]>([])
   const allNodes = ref<Map<number, ExtendedMenuItem>>(new Map())
   const checkedIds = ref<Set<number>>(new Set())
 
-  // 过滤后的分组
+  // --- 计算属性 ---
   const filteredGroups = computed(() => {
-    if (!searchText.value) {
-      return groups.value
-    }
+    if (!searchText.value) return groups.value
     const keyword = searchText.value.toLowerCase()
-    return groups.value
-      .map((group) => ({
-        ...group,
-        items: group.items.filter((item) => item.title?.toLowerCase().includes(keyword))
-      }))
-      .filter((group) => group.items.length > 0)
+    return groups.value.filter((group) => {
+      const groupMatch = group.title.toLowerCase().includes(keyword)
+      const childMatch = group.items.some((item) => item.title?.toLowerCase().includes(keyword))
+      return groupMatch || childMatch
+    })
   })
 
-  // 已选数量
+  const currentActiveGroup = computed(() => {
+    if (!activeGroupId.value) return null
+    return groups.value.find((g) => g.id === activeGroupId.value) || null
+  })
+
   const selectedCount = computed(() => checkedIds.value.size)
 
-  // 是否全选
-  const allSelected = computed(() => {
-    const totalCount = allNodes.value.size
-    return totalCount > 0 && checkedIds.value.size === totalCount
+  const allSelected = computed({
+    get: () => allNodes.value.size > 0 && checkedIds.value.size === allNodes.value.size,
+    set: () => {}
   })
 
-  // 类型统计
-  const typeStats = computed(() => {
-    const stats = { dir: 0, menu: 0, button: 0 }
-    checkedIds.value.forEach((id) => {
-      const node = allNodes.value.get(id)
-      if (node) {
-        switch (node.menuType) {
-          case 1:
-            stats.dir++
-            break
-          case 2:
-            stats.menu++
-            break
-          case 3:
-            stats.button++
-            break
-        }
-      }
-    })
-    return stats
+  const isIndeterminateAll = computed(() => {
+    return checkedIds.value.size > 0 && checkedIds.value.size < allNodes.value.size
   })
 
-  // 监听弹窗显示
+  // --- 监听与初始化 ---
   watch(visible, async (val) => {
     if (val && props.roleData) {
-      await initData()
+      await initPlatformList()
     }
   })
 
-  // 初始化数据
-  const initData = async () => {
+  watch(searchText, () => {
+    if (filteredGroups.value.length > 0) {
+      const exists = filteredGroups.value.find((g) => g.id === activeGroupId.value)
+      if (!exists) {
+        activeGroupId.value = filteredGroups.value[0].id
+      }
+    }
+  })
+
+  const initPlatformList = async () => {
+    platformLoading.value = true
     try {
-      loading.value = true
+      const res = await searchPlatformApi({ page: 1, pageSize: 100 })
+      platformList.value = res.items || []
 
-      // 获取菜单树
-      const menuRes = await getSysMenuSimpleTreeApi({ status: 1 })
-      const rawData = menuRes || []
+      if (!selectedPlatformId.value && platformList.value.length > 0) {
+        const def =
+          platformList.value.find((p) => p.isDefault === 1 && p.isEnable === 1) ||
+          platformList.value[0]
+        if (def && def.isEnable === 1) {
+          selectedPlatformId.value = def.id
+          await loadMenuData()
+        }
+      }
+    } finally {
+      platformLoading.value = false
+    }
+  }
 
-      // 处理树数据
-      treeData.value = processTreeData(rawData)
+  const handlePlatformChange = () => {
+    loadMenuData()
+  }
 
-      // 构建分组
-      buildGroups()
+  // --- 核心逻辑 ---
+  const loadMenuData = async () => {
+    if (!selectedPlatformId.value) return
 
-      // 获取角色已有的菜单权限
-      const roleMenuRes = await getRoleMenuApi(props.roleData!.id)
-      const checkedMenuIds = roleMenuRes || []
+    loading.value = true
+    checkedIds.value.clear()
+    allNodes.value.clear()
+    activeGroupId.value = null
 
-      // 设置选中状态
-      checkedIds.value = new Set(checkedMenuIds)
-      updateCheckedState()
-      updateGroupStates()
-    } catch (error) {
-      console.error('加载数据失败:', error)
-      ElMessage.error('加载数据失败')
+    try {
+      const [treeRes, roleIdsRes] = await Promise.all([
+        getSysMenuSimpleTreeApi({ platformId: selectedPlatformId.value, status: 1 }),
+        getRoleMenuApi(props.roleData!.id)
+      ])
+
+      processData(treeRes || [])
+
+      const serverIds = roleIdsRes || []
+      serverIds.forEach((id) => {
+        if (allNodes.value.has(id)) checkedIds.value.add(id)
+      })
+
+      syncState()
+
+      if (groups.value.length > 0) {
+        activeGroupId.value = groups.value[0].id
+      }
     } finally {
       loading.value = false
     }
   }
 
-  // 处理树数据
-  const processTreeData = (nodes: MenuSysMenuSimpleTreeNode[]): ExtendedMenuItem[] => {
-    return nodes.map((node) => {
-      const extended: ExtendedMenuItem = {
-        ...node,
-        checked: false,
-        childCount: 0
+  const processData = (tree: MenuSysMenuSimpleTreeNode[]) => {
+    const tempGroups: PermissionGroup[] = []
+
+    tree.forEach((root) => {
+      const rootExt = { ...root, checked: false }
+      allNodes.value.set(root.id, rootExt)
+
+      const children: ExtendedMenuItem[] = []
+      if (root.children) {
+        flatten(root.children, children)
       }
 
-      // 存储到全局节点映射
-      allNodes.value.set(node.id, extended)
-
-      // 递归处理子节点
-      if (node.children && node.children.length > 0) {
-        extended.children = processTreeData(node.children)
-        extended.childCount = countAllChildren(extended)
-      }
-
-      return extended
-    })
-  }
-
-  // 统计所有子节点数量
-  const countAllChildren = (node: ExtendedMenuItem): number => {
-    let count = 0
-    if (node.children) {
-      count = node.children.length
-      node.children.forEach((child) => {
-        count += countAllChildren(child as ExtendedMenuItem)
-      })
-    }
-    return count
-  }
-
-  // 构建分组
-  const buildGroups = () => {
-    const groupList: PermissionGroup[] = []
-
-    treeData.value.forEach((topNode) => {
-      const allItems: ExtendedMenuItem[] = []
-
-      // 收集该分组下的所有菜单项
-      const collectItems = (node: ExtendedMenuItem) => {
-        allItems.push(node)
-        if (node.children) {
-          node.children.forEach((child) => {
-            collectItems(child as ExtendedMenuItem)
-          })
-        }
-      }
-
-      collectItems(topNode)
-
-      groupList.push({
-        id: topNode.id,
-        title: topNode.title,
+      tempGroups.push({
+        id: root.id,
+        title: root.title,
         checked: false,
         indeterminate: false,
-        expanded: true,
-        items: allItems,
+        items: children,
         checkedCount: 0,
-        totalCount: allItems.length
+        totalCount: children.length + 1
       })
     })
 
-    groups.value = groupList
+    groups.value = tempGroups
   }
 
-  // 更新选中状态
-  const updateCheckedState = () => {
+  const flatten = (nodes: MenuSysMenuSimpleTreeNode[], res: ExtendedMenuItem[]) => {
+    nodes.forEach((node) => {
+      const ext = { ...node, checked: false }
+      allNodes.value.set(node.id, ext)
+      res.push(ext)
+      if (node.children) flatten(node.children, res)
+    })
+  }
+
+  const syncState = () => {
     allNodes.value.forEach((node) => {
       node.checked = checkedIds.value.has(node.id)
     })
-  }
 
-  // 更新分组状态
-  const updateGroupStates = () => {
     groups.value.forEach((group) => {
-      const checkedCount = group.items.filter((item) => item.checked).length
-      group.checkedCount = checkedCount
+      let count = 0
+      if (checkedIds.value.has(group.id)) count++
+      group.items.forEach((child) => {
+        if (checkedIds.value.has(child.id)) count++
+      })
 
-      if (checkedCount === 0) {
-        group.checked = false
-        group.indeterminate = false
-      } else if (checkedCount === group.totalCount) {
-        group.checked = true
-        group.indeterminate = false
-      } else {
-        group.checked = false
-        group.indeterminate = true
-      }
+      group.checkedCount = count
+      group.checked = count === group.totalCount
+      group.indeterminate = count > 0 && count < group.totalCount
     })
   }
 
-  // 处理分组选中
+  // --- 事件处理 ---
+  const handleSelectAll = (val: boolean) => {
+    if (val) {
+      allNodes.value.forEach((n) => checkedIds.value.add(n.id))
+    } else {
+      checkedIds.value.clear()
+    }
+    syncState()
+  }
+
   const handleGroupCheck = (group: PermissionGroup) => {
-    const checked = group.checked
+    const target = group.checked
+    if (target) checkedIds.value.add(group.id)
+    else checkedIds.value.delete(group.id)
+
     group.items.forEach((item) => {
-      item.checked = checked
-      if (checked) {
-        checkedIds.value.add(item.id)
-      } else {
-        checkedIds.value.delete(item.id)
-      }
+      if (target) checkedIds.value.add(item.id)
+      else checkedIds.value.delete(item.id)
     })
-    updateGroupStates()
+    syncState()
   }
 
-  // 处理项选中
+  const toggleItemCheck = (item: ExtendedMenuItem, group: PermissionGroup) => {
+    item.checked = !item.checked
+    handleItemCheck(item, group)
+  }
+
   const handleItemCheck = (item: ExtendedMenuItem, group: PermissionGroup) => {
     if (item.checked) {
       checkedIds.value.add(item.id)
-      // 如果有子节点，同时选中
-      if (item.children) {
-        selectAllChildren(item, true)
+      if (!checkedIds.value.has(group.id)) {
+        checkedIds.value.add(group.id)
       }
     } else {
       checkedIds.value.delete(item.id)
-      // 如果有子节点，同时取消
-      if (item.children) {
-        selectAllChildren(item, false)
-      }
     }
-    updateCheckedState()
-    updateGroupStates()
+    syncState()
   }
 
-  // 递归选中/取消所有子项
-  const selectAllChildren = (node: ExtendedMenuItem, checked: boolean) => {
-    if (node.children) {
-      node.children.forEach((child) => {
-        const childNode = child as ExtendedMenuItem
-        childNode.checked = checked
-        if (checked) {
-          checkedIds.value.add(childNode.id)
-        } else {
-          checkedIds.value.delete(childNode.id)
-        }
-        if (childNode.children) {
-          selectAllChildren(childNode, checked)
-        }
-      })
-    }
-  }
-
-  // 切换项
-  const toggleItem = (item: ExtendedMenuItem) => {
-    // 点击项本身不会触发选中，只有点击checkbox才会
-  }
-
-  // 切换卡片展开
-  const toggleCard = (group: PermissionGroup) => {
-    group.expanded = !group.expanded
-  }
-
-  // 全部展开/收起
-  const expandAll = () => {
-    allExpanded.value = !allExpanded.value
-    groups.value.forEach((group) => {
-      group.expanded = allExpanded.value
-    })
-  }
-
-  // 全选/取消全选
-  const selectAll = () => {
-    const checked = !allSelected.value
-    allNodes.value.forEach((node) => {
-      node.checked = checked
-      if (checked) {
-        checkedIds.value.add(node.id)
-      } else {
-        checkedIds.value.delete(node.id)
-      }
-    })
-    updateGroupStates()
-  }
-
-  // 搜索
-  const handleSearch = () => {
-    // 搜索时自动展开所有卡片
-    if (searchText.value) {
-      groups.value.forEach((group) => {
-        group.expanded = true
-      })
-    }
-  }
-
-  // 获取菜单类型图标
-  const getItemIcon = (menuType?: number) => {
-    switch (menuType) {
+  // --- 辅助方法 (修复未知标签问题) ---
+  const getMenuTypeTag = (type?: number | string) => {
+    const t = Number(type) // 强制转数字
+    switch (t) {
       case 1:
-        return '📂'
+        return ''
       case 2:
-        return '📋'
+        return 'primary'
       case 3:
-        return '🔘'
+        return 'info'
       default:
-        return '📄'
+        return ''
     }
   }
 
-  // 获取菜单类型标签
-  const getMenuTypeTag = (menuType?: number) => {
-    switch (menuType) {
+  const getMenuTypeText = (type?: number | string) => {
+    const t = Number(type) // 强制转数字
+    switch (t) {
       case 1:
-        return { text: '目录', type: 'primary' }
+        return '目录'
       case 2:
-        return { text: '菜单', type: 'success' }
+        return '菜单'
       case 3:
-        return { text: '按钮', type: 'warning' }
+        return '按钮'
       default:
-        return { text: '未知', type: 'info' }
+        return null // 返回null以在模板中通过v-if隐藏
     }
   }
 
-  // 关闭
-  const handleClose = () => {
-    if (submitLoading.value) return
-    searchText.value = ''
-  }
-
-  // 取消
   const handleCancel = () => {
     visible.value = false
   }
 
-  // 提交
+  const handleClose = () => {
+    searchText.value = ''
+  }
+
   const handleSubmit = async () => {
+    if (!selectedPlatformId.value) return ElMessage.warning('未选择平台')
+    submitLoading.value = true
     try {
-      await ElMessageBox.confirm(
-        `确定要为角色"${props.roleData?.name}"更新菜单权限吗？`,
-        '确认操作',
-        {
-          confirmButtonText: '确定',
-          cancelButtonText: '取消',
-          type: 'warning'
-        }
-      )
-
-      submitLoading.value = true
-
-      const allIds = Array.from(checkedIds.value)
-
       await bindRoleMenuApi({
         roleId: props.roleData!.id,
-        menuIds: allIds
+        menuIds: Array.from(checkedIds.value)
       })
-
-      ElMessage.success('菜单权限保存成功')
+      ElMessage.success('保存成功')
       emit('success')
       visible.value = false
-    } catch (error: any) {
-      if (error !== 'cancel') {
-        console.error('保存失败:', error)
-        ElMessage.error('保存失败')
-      }
+    } catch (e) {
+      console.error(e)
     } finally {
       submitLoading.value = false
     }
@@ -568,259 +475,280 @@
 </script>
 
 <style lang="scss" scoped>
-  .menu-permission-dialog {
-    :deep(.el-dialog__header) {
-      padding: 0;
-      margin-right: 0;
-    }
+  /* 变量定义 */
+  $border-color: #e4e7ed;
+  $bg-active: #ecf5ff;
+  $bg-hover: #f5f7fa;
+  $text-primary: #303133;
+  $text-regular: #606266;
+  $text-secondary: #909399;
+  $primary-color: #409eff;
 
+  /* 对话框全局覆写 */
+  .menu-perm-dialog {
     :deep(.el-dialog__body) {
       padding: 0;
     }
-
-    :deep(.el-dialog__footer) {
-      padding: 0;
-    }
   }
 
-  .dialog-header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 20px 24px;
-    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-    color: white;
-
-    .header-icon {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 40px;
-      height: 40px;
-      background: rgba(255, 255, 255, 0.2);
-      border-radius: 8px;
-    }
-
-    .header-info {
-      h2 {
-        margin: 0;
-        font-size: 18px;
-        font-weight: 600;
-      }
-
-      p {
-        margin: 4px 0 0;
-        font-size: 14px;
-        opacity: 0.9;
-
-        .role-name {
-          font-weight: 600;
-        }
-      }
-    }
-  }
-
-  .toolbar {
-    padding: 16px 20px;
-    background: white;
-    border-bottom: 1px solid #e5e7eb;
+  /* 顶部操作栏 */
+  .perm-header {
+    padding: 0 20px 16px;
     display: flex;
     justify-content: space-between;
     align-items: center;
+    border-bottom: 1px solid $border-color;
 
-    .toolbar-left {
+    &__left {
       display: flex;
-      gap: 12px;
       align-items: center;
-
-      .search-input {
-        width: 240px;
-      }
-    }
-
-    .toolbar-right {
-      display: flex;
-      gap: 12px;
-    }
-  }
-
-  .cards-container {
-    padding: 20px;
-    height: 500px;
-    overflow-y: auto;
-    background: #fafbfc;
-
-    .permission-card {
-      background: white;
-      border-radius: 8px;
-      margin-bottom: 16px;
-      border: 1px solid #e5e7eb;
-      overflow: hidden;
-      transition: all 0.3s;
-
-      &:hover {
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-      }
-
-      .card-header {
-        padding: 14px 18px;
-        background: linear-gradient(to right, #f5f7fa, white);
-        border-bottom: 1px solid #e5e7eb;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        cursor: pointer;
-        user-select: none;
-        transition: background 0.2s;
-
-        &:hover {
-          background: linear-gradient(to right, #ecf5ff, white);
-        }
-
-        .card-header-left {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          flex: 1;
-
-          .card-icon {
-            font-size: 20px;
-          }
-
-          .card-title {
-            font-size: 15px;
-            font-weight: 600;
-            color: #303133;
-          }
-        }
-
-        .card-count {
-          margin-right: 12px;
-          font-size: 12px;
-          color: #909399;
-
-          .count-num {
-            color: #409eff;
-            font-weight: 600;
-          }
-        }
-
-        .collapse-icon {
-          font-size: 14px;
-          color: #909399;
-          transition: transform 0.3s;
-
-          &.collapsed {
-            transform: rotate(-90deg);
-          }
-        }
-      }
-
-      .card-content {
-        padding: 12px 18px;
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-        gap: 12px;
-
-        .permission-item {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          padding: 10px 12px;
-          background: #fafbfc;
-          border-radius: 6px;
-          border: 1px solid #e5e7eb;
-          transition: all 0.2s;
-          cursor: pointer;
-
-          &:hover {
-            background: #ecf5ff;
-            border-color: #b3d8ff;
-          }
-
-          &.checked {
-            background: #ecf5ff;
-            border-color: #409eff;
-          }
-
-          .item-icon {
-            font-size: 16px;
-          }
-
-          .item-info {
-            flex: 1;
-            min-width: 0;
-
-            .item-name {
-              font-size: 13px;
-              color: #303133;
-              margin-bottom: 4px;
-              font-weight: 500;
-            }
-
-            .item-meta {
-              display: flex;
-              gap: 8px;
-              align-items: center;
-
-              .item-tag {
-                font-size: 11px;
-              }
-
-              .item-desc {
-                font-size: 11px;
-                color: #909399;
-              }
-            }
-          }
-        }
+      .label {
+        font-size: 14px;
+        color: $text-regular;
+        margin-right: 8px;
       }
     }
   }
 
-  .stats-bar {
-    padding: 16px 20px;
-    background: #f5f7fa;
-    border-top: 1px solid #e5e7eb;
+  /* 主容器 */
+  .perm-container {
     display: flex;
-    gap: 24px;
+    height: 520px;
+    border-bottom: 1px solid $border-color;
+    overflow: hidden;
+    align-items: stretch; /* 强制子元素高度铺满 */
+  }
 
-    .stat-item {
+  /* 左侧 Sider */
+  .perm-sider {
+    width: 240px;
+    border-right: 1px solid $border-color;
+    display: flex;
+    flex-direction: column;
+    background-color: #fff;
+    flex-shrink: 0;
+
+    &__header {
+      padding: 12px 16px;
+      border-bottom: 1px solid $border-color;
+      background-color: $bg-hover;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+      .title {
+        font-weight: 600;
+        color: $text-primary;
+        font-size: 14px;
+      }
+    }
+  }
+
+  .perm-nav-list {
+    padding: 8px 0;
+  }
+
+  .perm-nav-item {
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+
+    &:hover {
+      background-color: $bg-hover;
+    }
+
+    &.is-active {
+      background-color: $bg-active;
+      &::after {
+        content: '';
+        position: absolute;
+        right: 0;
+        top: 0;
+        bottom: 0;
+        width: 3px;
+        background-color: $primary-color;
+      }
+      .title {
+        color: $primary-color;
+        font-weight: 500;
+      }
+    }
+
+    &__inner {
+      padding: 10px 16px;
       display: flex;
       align-items: center;
       gap: 8px;
-      font-size: 13px;
-      color: #606266;
 
-      .stat-icon {
-        font-size: 16px;
+      .title {
+        flex: 1;
+        font-size: 14px;
+        color: $text-regular;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
-
-      .stat-value {
-        color: #409eff;
-        font-weight: 600;
-        font-size: 16px;
+      .count {
+        font-size: 12px;
+        color: $primary-color;
+        background: rgba($primary-color, 0.1);
+        padding: 2px 6px;
+        border-radius: 10px;
       }
     }
   }
 
-  .dialog-footer {
+  /* 右侧 Content - 修复核心 */
+  .perm-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column; /* 垂直排列 */
+    background-color: #fff;
+    overflow: hidden;
+    justify-content: flex-start !important; /* 强制内容靠上 */
+
+    &__header {
+      padding: 12px 20px;
+      border-bottom: 1px solid $border-color;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background-color: #fff;
+      flex-shrink: 0; /* 防止被压缩 */
+
+      .title-area {
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        .parent-name {
+          font-weight: 600;
+          color: $text-primary;
+        }
+        .divider {
+          margin: 0 6px;
+          color: $text-secondary;
+        }
+        .sub-text {
+          color: $text-secondary;
+        }
+      }
+    }
+
+    &__body {
+      flex: 1;
+      overflow: hidden;
+      /* 这里不加 padding，由 grid-wrapper 加 */
+      position: relative;
+    }
+  }
+
+  .grid-wrapper {
+    padding: 20px;
+  }
+
+  .perm-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+  }
+
+  .perm-card {
+    border: 1px solid $border-color;
+    border-radius: 4px;
+    padding: 12px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+    background-color: #fff;
+    /* 确保高度自适应，不要被 stretch */
+    height: auto;
+    align-self: start;
+
+    &:hover {
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+      border-color: #c0c4cc;
+    }
+    &.is-checked {
+      background-color: $bg-active;
+      border-color: #d9ecff;
+      .card-title {
+        color: $primary-color;
+      }
+    }
+
+    .card-info {
+      flex: 1;
+      overflow: hidden;
+      .card-title {
+        font-size: 14px;
+        color: $text-primary;
+        margin-bottom: 6px;
+        line-height: 1.4;
+      }
+      .card-tags {
+        display: flex;
+        gap: 4px;
+      }
+    }
+  }
+
+  /* 空状态 */
+  .perm-empty {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #fff;
+    .empty-content {
+      text-align: center;
+      color: $text-secondary;
+      p {
+        margin-top: 12px;
+        font-size: 14px;
+      }
+    }
+  }
+
+  .no-data-text,
+  .empty-sub {
+    text-align: center;
+    padding: 20px;
+    color: $text-secondary;
+    font-size: 13px;
+  }
+  .empty-sub {
+    padding-top: 40px;
+  }
+
+  /* 底部 */
+  .perm-footer {
     display: flex;
     justify-content: space-between;
     align-items: center;
     padding: 16px 20px;
-    background: #fafbfc;
-    border-top: 1px solid #e5e7eb;
+    border-top: 1px solid $border-color;
 
-    .footer-info {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      color: #909399;
+    .status-bar {
       font-size: 13px;
+      color: $text-regular;
+      .highlight {
+        color: $text-primary;
+        font-weight: 600;
+      }
+      .separator {
+        margin: 0 10px;
+        color: $border-color;
+      }
+      .count {
+        color: $primary-color;
+        font-weight: bold;
+        font-size: 15px;
+        margin: 0 2px;
+      }
     }
-
-    .footer-actions {
+    .actions {
       display: flex;
       gap: 12px;
     }

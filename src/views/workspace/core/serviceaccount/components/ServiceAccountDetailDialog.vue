@@ -147,16 +147,7 @@
 
 <script setup lang="ts">
   import { ref, watch } from 'vue'
-  import {
-    Info,
-    ShieldCheck,
-    Clock,
-    Key,
-    ImageIcon,
-    Tag,
-    FileText,
-    Code2
-  } from 'lucide-vue-next'
+  import { Info, ShieldCheck, Clock, Key, ImageIcon, Tag, FileText, Code2 } from 'lucide-vue-next'
   import {
     getServiceAccountDescribeApi,
     type ServiceAccountDescribe,
@@ -253,10 +244,9 @@
   .detail-section {
     margin-bottom: 24px;
     padding: 20px;
-    background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
-    border-radius: 10px;
+    background: #fafafa;
+    border-radius: 4px;
     border: 1px solid #e4e7ed;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 
     &:last-child {
       margin-bottom: 0;
@@ -321,14 +311,13 @@
     .secret-card {
       padding: 14px;
       background: white;
-      border-radius: 8px;
+      border-radius: 4px;
       border: 1px solid #e4e7ed;
       border-left: 3px solid #67c23a;
-      transition: all 0.3s;
+      transition: all 0.2s;
 
       &:hover {
         border-color: #67c23a;
-        box-shadow: 0 2px 8px rgba(103, 194, 58, 0.15);
       }
 
       &.image-pull {
@@ -336,7 +325,6 @@
 
         &:hover {
           border-color: #f56c6c;
-          box-shadow: 0 2px 8px rgba(245, 108, 108, 0.15);
         }
 
         .icon {
@@ -387,14 +375,13 @@
       gap: 8px;
       padding: 12px 14px;
       background: white;
-      border-radius: 8px;
+      border-radius: 4px;
       border: 1px solid #e4e7ed;
       border-left: 3px solid #67c23a;
-      transition: all 0.3s;
+      transition: all 0.2s;
 
       &:hover {
         border-color: #67c23a;
-        box-shadow: 0 2px 8px rgba(103, 194, 58, 0.15);
       }
 
       .tag-key {
@@ -427,15 +414,14 @@
 
     .annotation-item {
       background: white;
-      border-radius: 8px;
+      border-radius: 4px;
       border: 1px solid #e4e7ed;
       border-left: 3px solid #e6a23c;
       overflow: hidden;
-      transition: all 0.3s;
+      transition: all 0.2s;
 
       &:hover {
         border-color: #e6a23c;
-        box-shadow: 0 2px 8px rgba(230, 162, 60, 0.15);
       }
 
       .annotation-key {

@@ -336,8 +336,8 @@ export function formatCompactNumber(num?: number, decimals: number = 1): string 
  * @returns 格式化后的字符串，如 "1.50 cores"
  */
 export function formatCores(cores?: number, decimals: number = 2): string {
-  if (!cores || cores === 0) return '0 cores'
-  return `${cores.toFixed(decimals)} cores`
+  if (!cores || cores === 0) return '0 c'
+  return `${cores.toFixed(decimals)} c`
 }
 
 /**

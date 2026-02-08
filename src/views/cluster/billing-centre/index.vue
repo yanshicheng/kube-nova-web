@@ -1,63 +1,110 @@
 <template>
-  <div class="billing-statement-page art-full-height">
+  <div class="billing-statement-page">
     <!-- 搜索栏 -->
     <StatementSearch v-model="searchForm" @search="handleSearch" @reset="resetSearchParams" />
 
-    <!-- 统计卡片 -->
+    <!-- 统计卡片 - 优化为更紧凑的单行布局 -->
     <div class="stats-cards">
       <div class="stat-card">
-        <div class="stat-label">账单总数</div>
-        <div class="stat-value">{{ formatNumber(summary.totalCount) }}</div>
+        <div class="stat-icon total-icon">
+          <el-icon><Document /></el-icon>
+        </div>
+        <div class="stat-content">
+          <div class="stat-label">账单总数</div>
+          <div class="stat-value">{{ formatNumber(summary.totalCount) }}</div>
+        </div>
       </div>
       <div class="stat-card highlight-purple">
-        <div class="stat-label">总费用</div>
-        <div class="stat-value">{{ formatCurrency(summary.totalAmount) }}</div>
+        <div class="stat-icon purple-icon">
+          <el-icon><Money /></el-icon>
+        </div>
+        <div class="stat-content">
+          <div class="stat-label">总费用</div>
+          <div class="stat-value">{{ formatCurrency(summary.totalAmount) }}</div>
+        </div>
       </div>
       <div class="stat-card highlight-blue">
-        <div class="stat-label">CPU费用</div>
-        <div class="stat-value">{{ formatCurrency(summary.cpuCost) }}</div>
+        <div class="stat-icon blue-icon">
+          <el-icon><Cpu /></el-icon>
+        </div>
+        <div class="stat-content">
+          <div class="stat-label">CPU费用</div>
+          <div class="stat-value">{{ formatCurrency(summary.cpuCost) }}</div>
+        </div>
       </div>
       <div class="stat-card highlight-green">
-        <div class="stat-label">内存费用</div>
-        <div class="stat-value">{{ formatCurrency(summary.memoryCost) }}</div>
+        <div class="stat-icon green-icon">
+          <el-icon><Histogram /></el-icon>
+        </div>
+        <div class="stat-content">
+          <div class="stat-label">内存费用</div>
+          <div class="stat-value">{{ formatCurrency(summary.memoryCost) }}</div>
+        </div>
       </div>
       <div class="stat-card highlight-orange">
-        <div class="stat-label">存储费用</div>
-        <div class="stat-value">{{ formatCurrency(summary.storageCost) }}</div>
+        <div class="stat-icon orange-icon">
+          <el-icon><Files /></el-icon>
+        </div>
+        <div class="stat-content">
+          <div class="stat-label">存储费用</div>
+          <div class="stat-value">{{ formatCurrency(summary.storageCost) }}</div>
+        </div>
       </div>
       <div class="stat-card highlight-violet">
-        <div class="stat-label">GPU费用</div>
-        <div class="stat-value">{{ formatCurrency(summary.gpuCost) }}</div>
+        <div class="stat-icon violet-icon">
+          <el-icon><VideoCamera /></el-icon>
+        </div>
+        <div class="stat-content">
+          <div class="stat-label">GPU费用</div>
+          <div class="stat-value">{{ formatCurrency(summary.gpuCost) }}</div>
+        </div>
       </div>
       <div class="stat-card highlight-cyan">
-        <div class="stat-label">Pod费用</div>
-        <div class="stat-value">{{ formatCurrency(summary.podCost) }}</div>
+        <div class="stat-icon cyan-icon">
+          <el-icon><Box /></el-icon>
+        </div>
+        <div class="stat-content">
+          <div class="stat-label">Pod费用</div>
+          <div class="stat-value">{{ formatCurrency(summary.podCost) }}</div>
+        </div>
       </div>
       <div class="stat-card highlight-pink">
-        <div class="stat-label">管理费</div>
-        <div class="stat-value">{{ formatCurrency(summary.managementFee) }}</div>
+        <div class="stat-icon pink-icon">
+          <el-icon><Management /></el-icon>
+        </div>
+        <div class="stat-content">
+          <div class="stat-label">管理费</div>
+          <div class="stat-value">{{ formatCurrency(summary.managementFee) }}</div>
+        </div>
       </div>
     </div>
 
-    <ElCard class="art-table-card" shadow="never">
+    <!-- 表格卡片 - 使用flex:1撑满剩余空间 -->
+    <ElCard class="table-card" shadow="never">
       <!-- 表格头部 -->
       <div class="table-header">
-        <div class="table-title">账单明细</div>
+        <div class="table-title">
+          <span class="title-text">账单明细</span>
+          <span class="title-badge">{{ formatNumber(total) }} 条</span>
+        </div>
         <div class="table-actions">
-          <ElButton type="primary" plain @click="handleExport">
-            <ElIcon class="mr-1"><Download /></ElIcon>
-            导出Excel
+          <ElButton type="primary" plain :loading="exportLoading" @click="handleExport">
+            <ElIcon v-if="!exportLoading" class="mr-1"><Download /></ElIcon>
+            {{ exportLoading ? '导出中...' : '导出Excel' }}
           </ElButton>
         </div>
       </div>
 
-      <!-- 数据表格 -->
-      <ArtTable
-        :loading="loading"
-        :data="data"
-        :columns="columns"
-        @sort-change="handleSortChange"
-      />
+      <!-- 数据表格 - 设置固定高度，自动滚动 -->
+      <div class="table-container">
+        <ArtTable
+          :loading="loading"
+          :data="data"
+          :columns="columns"
+          :height="tableHeight"
+          @sort-change="handleSortChange"
+        />
+      </div>
 
       <!-- 分页 -->
       <div class="pagination-wrapper">
@@ -80,24 +127,48 @@
 </template>
 
 <script setup lang="ts">
-  import { ref, reactive, onMounted } from 'vue'
+  import { ref, reactive, onMounted, onUnmounted, computed } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
-  import { Download } from '@element-plus/icons-vue'
   import {
+    Download,
+    Document,
+    Money,
+    Cpu,
+    Histogram,
+    Files,
+    VideoCamera,
+    Box,
+    Management
+  } from '@element-plus/icons-vue'
+  import {
+    exportBillingStatementApi,
     searchBillingStatementApi,
     deleteBillingStatementApi,
     type BillingStatement,
     type BillingStatementSummary,
-    type BillingStatementSearchRequest
+    type BillingStatementSearchRequest,
+    type BillingStatementExportRequest
   } from '@/api/manager/billing'
   import StatementSearch from './modules/statement-search.vue'
   import StatementDetail from './modules/statement-detail.vue'
   import { useStatementTableConfig } from './modules/table-config'
 
   defineOptions({ name: 'BillingStatement' })
+  const exportLoading = ref(false)
 
   // 表格配置
   const { loading, deleteLoadingMap, createTableColumns } = useStatementTableConfig()
+
+  // 动态计算表格高度 - 这是关键！
+  const tableHeight = ref(400)
+
+  const calculateTableHeight = () => {
+    // 获取视口高度，减去顶部导航、搜索栏、统计卡片、分页等高度
+    const viewportHeight = window.innerHeight
+    // 顶部导航约 60px，搜索栏约 80px，统计卡片约 70px，表格头部约 50px，分页约 60px，padding约 40px
+    const reservedHeight = 60 + 80 + 70 + 50 + 60 + 40
+    tableHeight.value = Math.max(300, viewportHeight - reservedHeight)
+  }
 
   // 数据
   const data = ref<BillingStatement[]>([])
@@ -116,7 +187,7 @@
   // 分页
   const pagination = reactive({
     page: 1,
-    pageSize: 10
+    pageSize: 20 // 默认改为20条，显示更多数据
   })
 
   // 排序
@@ -176,7 +247,7 @@
       getData()
     } catch (error: any) {
       if (error !== 'cancel') {
-        console.error('删除失败:', error)
+        deleteLoadingMap.value[row.id] = false
       }
     } finally {
       deleteLoadingMap.value[row.id] = false
@@ -191,8 +262,8 @@
 
   // 获取数据
   const getData = async () => {
+    loading.value = true
     try {
-      loading.value = true
       const params: BillingStatementSearchRequest = {
         ...searchParams.value,
         page: pagination.page,
@@ -213,8 +284,6 @@
         podCost: 0,
         managementFee: 0
       }
-    } catch (error) {
-      console.error('获取账单列表失败:', error)
     } finally {
       loading.value = false
     }
@@ -258,123 +327,237 @@
   }
 
   // 导出Excel
-  const handleExport = () => {
-    ElMessage.info('功能正在开发中，敬请期待...')
+  const handleExport = async () => {
+    try {
+      await ElMessageBox.confirm('确定要导出当前筛选条件下的账单数据吗？', '导出确认', {
+        confirmButtonText: '确定导出',
+        cancelButtonText: '取消',
+        type: 'info'
+      })
+
+      exportLoading.value = true
+
+      const params: BillingStatementExportRequest = {
+        ...searchParams.value,
+        orderField: sortParams.orderField,
+        isAsc: sortParams.isAsc
+      }
+
+      const response = await exportBillingStatementApi(params)
+
+      const blob = new Blob([response], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      })
+      const url = window.URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      const fileName = `账单明细_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.xlsx`
+      link.download = fileName
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      window.URL.revokeObjectURL(url)
+
+      ElMessage.success('导出成功')
+    } catch (error: any) {
+      if (error !== 'cancel') {
+        exportLoading.value = false
+      }
+    } finally {
+      exportLoading.value = false
+    }
   }
 
   // 初始化
   onMounted(() => {
+    calculateTableHeight()
+    window.addEventListener('resize', calculateTableHeight)
     getData()
+  })
+
+  onUnmounted(() => {
+    window.removeEventListener('resize', calculateTableHeight)
   })
 </script>
 
 <style lang="scss" scoped>
   .billing-statement-page {
-    padding: 0 0 15px 0;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 0 0 12px 0;
+    box-sizing: border-box;
   }
 
+  /* ========== 统计卡片 - 紧凑单行布局 ========== */
   .stats-cards {
-    display: grid;
-    grid-template-columns: repeat(8, 1fr);
-    gap: 12px;
-    margin: 12px 0;
+    display: flex;
+    gap: 10px;
+    margin: 10px 0;
+    flex-shrink: 0; /* 防止被压缩 */
   }
 
   .stat-card {
+    flex: 1;
+    min-width: 0; /* 允许收缩 */
     background: #fff;
     border-radius: 8px;
-    padding: 16px 20px;
+    padding: 12px 14px;
     border: 1px solid #e4e7ed;
+    display: flex;
+    align-items: center;
+    gap: 10px;
     transition: all 0.3s;
 
     &:hover {
-      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      transform: translateY(-1px);
     }
 
-    .stat-label {
-      font-size: 13px;
-      color: #909399;
-      margin-bottom: 8px;
-    }
+    .stat-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
 
-    .stat-value {
-      font-size: 20px;
-      font-weight: 600;
-      color: #303133;
-    }
-
-    &.highlight-purple {
-      .stat-value {
-        color: #722ed1;
+      .el-icon {
+        font-size: 18px;
+        color: #fff;
       }
     }
 
-    &.highlight-blue {
+    .stat-content {
+      flex: 1;
+      min-width: 0;
+
+      .stat-label {
+        font-size: 12px;
+        color: #909399;
+        margin-bottom: 2px;
+        white-space: nowrap;
+      }
+
       .stat-value {
-        color: #1890ff;
+        font-size: 16px;
+        font-weight: 600;
+        color: #303133;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
     }
 
-    &.highlight-green {
-      .stat-value {
-        color: #52c41a;
-      }
+    /* 图标背景色 */
+    .total-icon {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+    .purple-icon {
+      background: linear-gradient(135deg, #722ed1 0%, #9254de 100%);
+    }
+    .blue-icon {
+      background: linear-gradient(135deg, #1890ff 0%, #40a9ff 100%);
+    }
+    .green-icon {
+      background: linear-gradient(135deg, #52c41a 0%, #73d13d 100%);
+    }
+    .orange-icon {
+      background: linear-gradient(135deg, #fa8c16 0%, #ffa940 100%);
+    }
+    .violet-icon {
+      background: linear-gradient(135deg, #9254de 0%, #b37feb 100%);
+    }
+    .cyan-icon {
+      background: linear-gradient(135deg, #13c2c2 0%, #36cfc9 100%);
+    }
+    .pink-icon {
+      background: linear-gradient(135deg, #eb2f96 0%, #f759ab 100%);
     }
 
-    &.highlight-orange {
-      .stat-value {
-        color: #fa8c16;
-      }
+    /* 数值高亮色 */
+    &.highlight-purple .stat-value {
+      color: #722ed1;
     }
-
-    &.highlight-violet {
-      .stat-value {
-        color: #9254de;
-      }
+    &.highlight-blue .stat-value {
+      color: #1890ff;
     }
-
-    &.highlight-cyan {
-      .stat-value {
-        color: #13c2c2;
-      }
+    &.highlight-green .stat-value {
+      color: #52c41a;
     }
-
-    &.highlight-pink {
-      .stat-value {
-        color: #eb2f96;
-      }
+    &.highlight-orange .stat-value {
+      color: #fa8c16;
+    }
+    &.highlight-violet .stat-value {
+      color: #9254de;
+    }
+    &.highlight-cyan .stat-value {
+      color: #13c2c2;
+    }
+    &.highlight-pink .stat-value {
+      color: #eb2f96;
     }
   }
 
-  .art-table-card {
-    margin-top: 0;
+  /* ========== 表格卡片 - 自适应填充 ========== */
+  .table-card {
+    flex: 1; /* 关键：撑满剩余空间 */
+    display: flex;
+    flex-direction: column;
+    min-height: 0; /* 允许收缩 */
+
+    :deep(.el-card__body) {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      min-height: 0;
+    }
   }
 
   .table-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 16px;
+    margin-bottom: 12px;
+    flex-shrink: 0;
 
     .table-title {
-      font-size: 16px;
-      font-weight: 600;
-      color: #303133;
-    }
-
-    .table-actions {
       display: flex;
+      align-items: center;
       gap: 8px;
+
+      .title-text {
+        font-size: 16px;
+        font-weight: 600;
+        color: #303133;
+      }
+
+      .title-badge {
+        font-size: 12px;
+        color: #909399;
+        background: #f4f4f5;
+        padding: 2px 8px;
+        border-radius: 10px;
+      }
     }
+  }
+
+  .table-container {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
   }
 
   .pagination-wrapper {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-top: 16px;
-    padding-top: 16px;
+    margin-top: 12px;
+    padding-top: 12px;
     border-top: 1px solid #ebeef5;
+    flex-shrink: 0;
 
     .total-text {
       font-size: 13px;
@@ -386,21 +569,26 @@
     margin-right: 4px;
   }
 
+  /* ========== 响应式布局 ========== */
   @media (max-width: 1600px) {
     .stats-cards {
-      grid-template-columns: repeat(4, 1fr);
+      flex-wrap: wrap;
+
+      .stat-card {
+        flex: 0 0 calc(25% - 8px);
+      }
     }
   }
 
   @media (max-width: 1200px) {
-    .stats-cards {
-      grid-template-columns: repeat(4, 1fr);
+    .stats-cards .stat-card {
+      flex: 0 0 calc(25% - 8px);
     }
   }
 
   @media (max-width: 768px) {
-    .stats-cards {
-      grid-template-columns: repeat(2, 1fr);
+    .stats-cards .stat-card {
+      flex: 0 0 calc(50% - 5px);
     }
   }
 </style>

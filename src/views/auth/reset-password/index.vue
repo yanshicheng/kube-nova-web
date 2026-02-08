@@ -22,7 +22,6 @@
                 class="custom-height"
                 v-model.trim="formData.username"
                 placeholder="请输入用户名"
-                :disabled="true"
               />
             </ElFormItem>
 
@@ -73,9 +72,7 @@
             </div>
 
             <div style="margin-top: 15px">
-              <ElButton class="w-full custom-height" plain @click="toLogin">
-                返回登录
-              </ElButton>
+              <ElButton class="w-full custom-height" plain @click="toLogin"> 返回登录 </ElButton>
             </div>
           </ElForm>
         </div>
@@ -163,9 +160,7 @@
       { required: true, message: '请输入当前密码', trigger: 'blur' },
       { min: PASSWORD_MIN_LENGTH, message: '密码长度不能少于6位', trigger: 'blur' }
     ],
-    newPassword: [
-      { required: true, validator: validateNewPassword, trigger: 'blur' }
-    ],
+    newPassword: [{ required: true, validator: validateNewPassword, trigger: 'blur' }],
     confirmPassword: [{ required: true, validator: validateConfirmPassword, trigger: 'blur' }]
   }
 

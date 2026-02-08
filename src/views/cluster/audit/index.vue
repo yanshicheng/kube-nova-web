@@ -185,8 +185,8 @@
 
   // 获取数据
   const getData = async () => {
+    loading.value = true
     try {
-      loading.value = true
       const params = {
         page: pagination.current,
         pageSize: pagination.size,
@@ -196,8 +196,6 @@
       const response = await searchProjectAuditLogApi(params)
       data.value = response.items || []
       pagination.total = response.total || 0
-    } catch (error) {
-      console.error('获取审计日志失败:', error)
     } finally {
       loading.value = false
     }
@@ -247,12 +245,11 @@
 
   // 删除单条
   async function handleDelete(row: ProjectAuditLog) {
+    deleteLoadingMap.value[row.id] = true
     try {
-      deleteLoadingMap.value[row.id] = true
       await deleteProjectAuditLogApi(row.id)
       ElMessage.success('删除成功')
       refreshData()
-    } catch (error) {
     } finally {
       deleteLoadingMap.value[row.id] = false
     }
@@ -288,6 +285,7 @@
       refreshData()
     } catch (error: any) {
       if (error !== 'cancel') {
+        batchDeleting.value = false
       }
     } finally {
       batchDeleting.value = false
@@ -321,6 +319,7 @@
       refreshData()
     } catch (error: any) {
       if (error !== 'cancel') {
+        cleanLoading.value = false
       }
     } finally {
       cleanLoading.value = false

@@ -90,7 +90,6 @@ axiosInstance.interceptors.request.use(
 
 axiosInstance.interceptors.response.use(
   (response: AxiosResponse<BaseResponse>) => {
-    // ✅ 处理 blob 响应
     if (response.config.responseType === 'blob') {
       return response
     }
@@ -139,7 +138,6 @@ axiosInstance.interceptors.response.use(
       const status = error.response.status
       const responseData = error.response.data
 
-      // ✅ 处理 blob 错误响应
       if (error.config?.responseType === 'blob' && responseData instanceof Blob) {
         try {
           const text = await responseData.text()
@@ -265,7 +263,7 @@ async function handleTokenError(code: number, message?: string): Promise<void> {
 
   const isUserLoggedIn = !!(userStore.accessToken && userStore.info)
   const currentRoute = router.currentRoute.value
-  const isPublicPage = ['Login', 'Register', 'ForgotPassword'].includes(currentRoute.name as string)
+  const isPublicPage = ['Login', 'Register', 'ForgetPassword', 'ResetPassword'].includes(currentRoute.name as string)
 
   if (!isUserLoggedIn) {
     console.log('用户未登录，清理本地状态并跳转')
@@ -316,7 +314,7 @@ function handleUnauthorizedError(message?: string): never {
   const error = createHttpError(message || '未授权，请重新登录', BUSINESS_CODE.UNAUTHORIZED)
   const userStore = useUserStore()
   const currentRoute = router.currentRoute.value
-  const isPublicPage = ['Login', 'Register', 'ForgotPassword'].includes(currentRoute.name as string)
+  const isPublicPage = ['Login', 'Register', 'ForgetPassword', 'ResetPassword'].includes(currentRoute.name as string)
   const isUserLoggedIn = !!(userStore.accessToken && userStore.info)
 
   if (!isUserLoggedIn || isPublicPage) {
@@ -413,7 +411,6 @@ async function request<T = any>(config: ExtendedAxiosRequestConfig): Promise<T> 
   try {
     const res = await axiosInstance.request<BaseResponse<T>>(config)
 
-    // ✅ 处理 blob 响应
     if (config.responseType === 'blob') {
       return res.data as T
     }

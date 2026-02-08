@@ -61,7 +61,7 @@
             <div class="flex-cb mt-2 text-sm">
               <ElCheckbox v-model="formData.rememberPassword">记住密码</ElCheckbox>
               <RouterLink class="text-theme" :to="{ name: 'ForgetPassword' }">
-                忘记密码？
+                找回密码
               </RouterLink>
             </div>
 
@@ -637,6 +637,7 @@
 
       const { userId, username: userName, nickName, uuid, roles, token } = loginResponse
 
+      // 保存 Token 和基本用户信息
       userStore.setToken(token.accessToken, token.refreshToken)
       userStore.setLoginStatus(true)
 
@@ -650,24 +651,11 @@
 
       await nextTick()
 
-      try {
-        const userInfo = await getUserInfoApi()
-        userStore.setUserInfo({
-          userId: userInfo.id,
-          userName: userInfo.username,
-          nickName: userInfo.nickname,
-          avatar: userInfo.avatar,
-          email: userInfo.email,
-          phone: userInfo.phone,
-          status: userInfo.status
-        })
-      } catch {
-        console.warn('获取用户详细信息失败')
-      }
-
+      // 清理工作标签页
       userStore.checkAndClearWorktabs()
       showLoginSuccessNotice()
 
+      // 跳转到目标页面，让路由守卫处理平台选择和菜单加载
       const redirect = route.query.redirect as string
       await router.push(redirect || '/')
     } catch (error) {

@@ -312,7 +312,11 @@
 
   const { columns } = createTableColumns()
 
+  // 🔧 修复：添加防重复加载检查
   const loadCanaries = async () => {
+    // 防止重复加载
+    if (loading.value) return
+
     if (!props.workspace) return
 
     loading.value = true
@@ -451,10 +455,12 @@
     }
   }
 
+  // 🔧 修复：watch 添加条件判断，避免初始化时触发
   watch(
     () => props.refreshTrigger,
-    (newVal) => {
-      if (newVal > 0) {
+    (newVal, oldVal) => {
+      // 只有当 refreshTrigger 真正变化且大于 0 时才加载
+      if (newVal > 0 && newVal !== oldVal) {
         loadCanaries()
       }
     }

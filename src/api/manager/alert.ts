@@ -677,7 +677,6 @@ export async function batchExportAlertRulesApi(params: BatchExportAlertRulesRequ
   })
 }
 
-
 /**
  * 导出全部告警规则（返回压缩包）
  */

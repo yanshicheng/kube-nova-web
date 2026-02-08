@@ -15,12 +15,21 @@
     <div class="container-selector">
       <label>选择容器：</label>
       <ElSelect v-model="selectedContainer" placeholder="选择容器">
+        <!-- 使用 containers props 而不是从 volumeMounts 中提取 -->
         <ElOption
-          v-for="mount in volumeMountsValue"
-          :key="mount.containerName"
-          :label="mount.containerName"
-          :value="mount.containerName"
-        />
+          v-for="containerName in containerList"
+          :key="containerName"
+          :label="containerName"
+          :value="containerName"
+        >
+          <div class="container-option">
+            <span>{{ containerName }}</span>
+            <ElTag v-if="getContainerMountsCount(containerName) > 0" size="small" type="success">
+              {{ getContainerMountsCount(containerName) }} 个挂载
+            </ElTag>
+            <ElTag v-else size="small" type="info">无挂载</ElTag>
+          </div>
+        </ElOption>
       </ElSelect>
     </div>
 
@@ -39,13 +48,13 @@
         <div class="mount-fields">
           <div class="form-item">
             <label>卷名</label>
-            <ElSelect v-model="mount.name" :disabled="!editing">
-              <ElOption
-                v-for="vol in volumes"
-                :key="vol.name"
-                :label="vol.name"
-                :value="vol.name"
-              />
+            <ElSelect v-model="mount.name" :disabled="!editing" placeholder="选择存储卷">
+              <ElOption v-for="vol in volumes" :key="vol.name" :label="vol.name" :value="vol.name">
+                <div class="volume-option">
+                  <span>{{ vol.name }}</span>
+                  <ElTag size="small" type="info">{{ vol.type }}</ElTag>
+                </div>
+              </ElOption>
             </ElSelect>
           </div>
           <div class="form-item">
@@ -79,39 +88,92 @@
   import { FolderOpen, Plus, Trash2 } from 'lucide-vue-next'
   import type { VolumeConfig, VolumeMountConfig } from '@/api'
 
+  // ==================== Props ====================
   interface Props {
     editing: boolean
     volumes: VolumeConfig[]
+    containers: string[] // 新增：接收所有容器列表
   }
 
   const props = defineProps<Props>()
 
-  const volumeMountsValue = defineModel<VolumeMountConfig[]>('volumeMounts', { default: [] })
+  // ==================== Model ====================
+  const volumeMountsValue = defineModel<VolumeMountConfig[]>('volumeMounts', { default: () => [] })
 
+  // ==================== 状态 ====================
   const selectedContainer = ref('')
 
+  // ==================== 计算属性 ====================
+
+  /**
+   * 容器列表：优先使用 props.containers，否则从 volumeMounts 中提取
+   */
+  const containerList = computed(() => {
+    // 如果父组件传递了容器列表，使用它
+    if (props.containers && props.containers.length > 0) {
+      return props.containers
+    }
+    // 否则从 volumeMounts 中提取（兜底方案）
+    return volumeMountsValue.value.map((vm) => vm.containerName)
+  })
+
+  /**
+   * 当前选中容器的挂载配置
+   */
   const currentContainerMounts = computed(() => {
+    if (!selectedContainer.value) return []
     const container = volumeMountsValue.value.find(
       (vm) => vm.containerName === selectedContainer.value
     )
     return container?.mounts || []
   })
 
-  const addMount = () => {
-    const container = volumeMountsValue.value.find(
-      (vm) => vm.containerName === selectedContainer.value
-    )
-    if (container) {
-      if (!container.mounts) container.mounts = []
-      container.mounts.push({
-        name: '',
-        mountPath: '',
-        subPath: '',
-        readOnly: false
-      })
-    }
+  // ==================== 方法 ====================
+
+  /**
+   * 获取指定容器的挂载点数量
+   */
+  const getContainerMountsCount = (containerName: string): number => {
+    const container = volumeMountsValue.value.find((vm) => vm.containerName === containerName)
+    return container?.mounts?.length || 0
   }
 
+  /**
+   * 确保容器在 volumeMounts 中有对应条目
+   */
+  const ensureContainerExists = (containerName: string): VolumeMountConfig => {
+    let container = volumeMountsValue.value.find((vm) => vm.containerName === containerName)
+    if (!container) {
+      container = {
+        containerName,
+        mounts: []
+      }
+      volumeMountsValue.value.push(container)
+    }
+    if (!container.mounts) {
+      container.mounts = []
+    }
+    return container
+  }
+
+  /**
+   * 添加挂载点
+   */
+  const addMount = () => {
+    if (!selectedContainer.value) return
+
+    const container = ensureContainerExists(selectedContainer.value)
+    container.mounts.push({
+      name: '',
+      mountPath: '',
+      subPath: '',
+      readOnly: false
+    })
+  }
+
+  /**
+   * 删除挂载点
+   */
   const removeMount = (index: number) => {
     const container = volumeMountsValue.value.find(
       (vm) => vm.containerName === selectedContainer.value
@@ -121,21 +183,51 @@
     }
   }
 
-  // 🔥 监听数据变化，自动选择第一个容器
+  // ==================== 生命周期 ====================
+
+  /**
+   * 监听容器列表变化，自动选择第一个容器
+   */
   watch(
-    () => volumeMountsValue.value,
+    containerList,
     (newVal) => {
       if (newVal && newVal.length > 0 && !selectedContainer.value) {
-        selectedContainer.value = newVal[0].containerName
+        selectedContainer.value = newVal[0]
+      }
+      // 如果当前选中的容器不在列表中，重置选择
+      if (selectedContainer.value && !newVal.includes(selectedContainer.value)) {
+        selectedContainer.value = newVal.length > 0 ? newVal[0] : ''
       }
     },
-    { immediate: true, deep: true }
+    { immediate: true }
   )
 
-  // 🔥 组件挂载时自动选择第一个容器
+  /**
+   * 监听 volumeMounts 变化，确保所有容器都有对应条目
+   */
+  watch(
+    () => props.containers,
+    (newContainers) => {
+      if (!newContainers || newContainers.length === 0) return
+
+      // 确保每个容器都在 volumeMounts 中
+      newContainers.forEach((containerName) => {
+        const exists = volumeMountsValue.value.some((vm) => vm.containerName === containerName)
+        if (!exists) {
+          volumeMountsValue.value.push({
+            containerName,
+            mounts: []
+          })
+        }
+      })
+    },
+    { immediate: true }
+  )
+
   onMounted(() => {
-    if (volumeMountsValue.value && volumeMountsValue.value.length > 0 && !selectedContainer.value) {
-      selectedContainer.value = volumeMountsValue.value[0].containerName
+    // 初始化时，如果有容器列表但没有选中容器，选择第一个
+    if (containerList.value.length > 0 && !selectedContainer.value) {
+      selectedContainer.value = containerList.value[0]
     }
   })
 </script>
@@ -181,12 +273,24 @@
         font-size: 14px;
         font-weight: 500;
         color: #606266;
+        flex-shrink: 0;
       }
 
       :deep(.el-select) {
         flex: 1;
-        max-width: 300px;
+        max-width: 400px;
       }
+
+      .container-option {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        width: 100%;
+      }
+    }
+
+    .empty-mounts {
+      padding: 40px 0;
     }
 
     .mounts-list {
@@ -196,6 +300,11 @@
         border: 1px solid #e4e7ed;
         border-radius: 6px;
         margin-bottom: 12px;
+        transition: all 0.2s;
+
+        &:hover {
+          border-color: #409eff;
+        }
 
         &:last-child {
           margin-bottom: 0;
@@ -214,6 +323,13 @@
               font-size: 13px;
               font-weight: 500;
               color: #606266;
+            }
+
+            .volume-option {
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              width: 100%;
             }
           }
 

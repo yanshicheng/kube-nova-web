@@ -706,7 +706,9 @@ export function isNamespaceHealthy(metrics: NamespaceMetrics): boolean {
  * 判断 Namespace 是否超配额
  */
 export function isNamespaceOverQuota(quota: NamespaceQuotaMetrics): boolean {
-  return quota.cpu.usagePercent > 90 || quota.memory.usagePercent > 90 || quota.pods.usagePercent > 90
+  return (
+    quota.cpu.usagePercent > 90 || quota.memory.usagePercent > 90 || quota.pods.usagePercent > 90
+  )
 }
 
 /**

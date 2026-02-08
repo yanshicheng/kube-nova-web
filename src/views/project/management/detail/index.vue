@@ -37,13 +37,13 @@
                 {{ projectInfo.name }}
               </ElDescriptionsItem>
               <ElDescriptionsItem label="项目标识">
-                <ElTag type="primary" effect="plain">{{ projectInfo.uuid }}</ElTag>
+                <ElTag type="primary" effect="plain" size="small">{{ projectInfo.uuid }}</ElTag>
               </ElDescriptionsItem>
               <ElDescriptionsItem label="项目描述" :span="2">
                 {{ projectInfo.description || '暂无描述' }}
               </ElDescriptionsItem>
               <ElDescriptionsItem label="系统项目">
-                <ElTag :type="projectInfo.isSystem ? 'warning' : 'success'">
+                <ElTag :type="projectInfo.isSystem ? 'warning' : 'success'" size="small">
                   {{ projectInfo.isSystem ? '是' : '否' }}
                 </ElTag>
               </ElDescriptionsItem>
@@ -123,156 +123,185 @@
                 <ElEmpty description="暂未分配集群资源" />
               </div>
 
-              <ElRow v-else :gutter="16">
-                <ElCol v-for="resource in resourceList" :key="resource.id" :span="12">
-                  <div class="resource-card">
-                    <div class="resource-header">
-                      <div class="resource-title">
-                        <Monitor :size="20" class="cluster-icon" />
-                        <span>{{ resource.clusterName }}</span>
-                        <ElTag type="success" size="small">{{ resource.clusterUuid }}</ElTag>
-                      </div>
-                      <ElDropdown @command="(cmd) => handleResourceCommand(cmd, resource)">
-                        <ElButton link type="primary" size="small">
-                          <MoreHorizontal :size="16" />
-                        </ElButton>
-                        <template #dropdown>
-                          <ElDropdownMenu>
-                            <ElDropdownItem command="edit">
-                              <Edit :size="14" style="margin-right: 8px" />
-                              编辑配额
-                            </ElDropdownItem>
-                            <ElDropdownItem command="sync">
-                              <RefreshCw :size="14" style="margin-right: 8px" />
-                              同步状态
-                            </ElDropdownItem>
-                            <ElDropdownItem command="delete" divided>
-                              <Trash2 :size="14" style="margin-right: 8px" />
-                              删除配额
-                            </ElDropdownItem>
-                          </ElDropdownMenu>
-                        </template>
-                      </ElDropdown>
+              <div v-else class="resource-grid">
+                <div v-for="resource in resourceList" :key="resource.id" class="resource-card">
+                  <div class="resource-header">
+                    <div class="resource-title">
+                      <Monitor :size="16" class="cluster-icon" />
+                      <ElTooltip
+                        :content="resource.clusterName"
+                        placement="top"
+                        :disabled="resource.clusterName?.length < 30"
+                      >
+                        <span class="cluster-name">{{ resource.clusterName }}</span>
+                      </ElTooltip>
                     </div>
+                    <ElDropdown @command="(cmd) => handleResourceCommand(cmd, resource)">
+                      <ElButton link type="primary" size="small" class="more-btn">
+                        <MoreHorizontal :size="14" />
+                      </ElButton>
+                      <template #dropdown>
+                        <ElDropdownMenu>
+                          <ElDropdownItem command="edit">
+                            <Edit :size="12" style="margin-right: 6px" />
+                            编辑配额
+                          </ElDropdownItem>
+                          <ElDropdownItem command="sync">
+                            <RefreshCw :size="12" style="margin-right: 6px" />
+                            同步状态
+                          </ElDropdownItem>
+                          <ElDropdownItem command="delete" divided>
+                            <Trash2 :size="12" style="margin-right: 6px" />
+                            删除配额
+                          </ElDropdownItem>
+                        </ElDropdownMenu>
+                      </template>
+                    </ElDropdown>
+                  </div>
 
-                    <div class="resource-content">
-                      <div class="resource-item">
-                        <div class="label-row">
-                          <span class="label">CPU</span>
-                          <span class="value">
-                            {{ formatCpuSize(resource.cpuAllocated) }} /
-                            {{ formatCpuSize(resource.cpuLimit) }}
-                          </span>
-                        </div>
+                  <div class="resource-content">
+                    <div class="resource-item">
+                      <div class="label-row">
+                        <span class="label">CPU</span>
+                        <span class="value">
+                          {{ formatCpuSize(resource.cpuAllocated) }} /
+                          {{ formatCpuSize(resource.cpuLimit) }}
+                        </span>
+                      </div>
+                      <div class="progress-row">
                         <ElProgress
                           :percentage="getUsagePercentage(resource.cpuAllocated, resource.cpuLimit)"
-                          :stroke-width="8"
+                          :stroke-width="6"
+                          :show-text="false"
                           :color="getProgressColor(resource.cpuAllocated, resource.cpuLimit)"
                         />
-                        <div class="resource-detail" v-if="resource.cpuOvercommitRatio > 1">
-                          <span class="overcommit"
-                            >超分比例: {{ resource.cpuOvercommitRatio }}x</span
-                          >
-                          <span class="capacity"
-                            >容量: {{ formatCpuSize(resource.cpuCapacity) }}</span
-                          >
-                        </div>
+                        <span class="percentage"
+                          >{{ getUsagePercentage(resource.cpuAllocated, resource.cpuLimit) }}%</span
+                        >
                       </div>
+                      <div class="resource-detail" v-if="resource.cpuOvercommitRatio > 1">
+                        <span class="overcommit">超分: {{ resource.cpuOvercommitRatio }}x</span>
+                        <span class="capacity"
+                          >容量: {{ formatCpuSize(resource.cpuCapacity) }}</span
+                        >
+                      </div>
+                    </div>
 
-                      <div class="resource-item">
-                        <div class="label-row">
-                          <span class="label">内存</span>
-                          <span class="value">
-                            {{ formatMemorySize(resource.memAllocated) }} /
-                            {{ formatMemorySize(resource.memLimit) }}
-                          </span>
-                        </div>
+                    <div class="resource-item">
+                      <div class="label-row">
+                        <span class="label">内存</span>
+                        <span class="value">
+                          {{ formatMemorySize(resource.memAllocated) }} /
+                          {{ formatMemorySize(resource.memLimit) }}
+                        </span>
+                      </div>
+                      <div class="progress-row">
                         <ElProgress
                           :percentage="getUsagePercentage(resource.memAllocated, resource.memLimit)"
-                          :stroke-width="8"
+                          :stroke-width="6"
+                          :show-text="false"
                           :color="getProgressColor(resource.memAllocated, resource.memLimit)"
                         />
-                        <div class="resource-detail" v-if="resource.memOvercommitRatio > 1">
-                          <span class="overcommit"
-                            >超分比例: {{ resource.memOvercommitRatio }}x</span
-                          >
-                          <span class="capacity"
-                            >容量: {{ formatMemorySize(resource.memCapacity) }}</span
-                          >
-                        </div>
+                        <span class="percentage"
+                          >{{ getUsagePercentage(resource.memAllocated, resource.memLimit) }}%</span
+                        >
                       </div>
+                      <div class="resource-detail" v-if="resource.memOvercommitRatio > 1">
+                        <span class="overcommit">超分: {{ resource.memOvercommitRatio }}x</span>
+                        <span class="capacity"
+                          >容量: {{ formatMemorySize(resource.memCapacity) }}</span
+                        >
+                      </div>
+                    </div>
 
-                      <div class="resource-item">
-                        <div class="label-row">
-                          <span class="label">存储</span>
-                          <span class="value">
-                            {{ formatStorageSize(resource.storageAllocated) }} /
-                            {{ formatStorageSize(resource.storageLimit) }}
-                          </span>
-                        </div>
+                    <div class="resource-item">
+                      <div class="label-row">
+                        <span class="label">存储</span>
+                        <span class="value">
+                          {{ formatStorageSize(resource.storageAllocated) }} /
+                          {{ formatStorageSize(resource.storageLimit) }}
+                        </span>
+                      </div>
+                      <div class="progress-row">
                         <ElProgress
                           :percentage="
                             getUsagePercentage(resource.storageAllocated, resource.storageLimit)
                           "
-                          :stroke-width="8"
+                          :stroke-width="6"
+                          :show-text="false"
                           :color="
                             getProgressColor(resource.storageAllocated, resource.storageLimit)
                           "
                         />
+                        <span class="percentage"
+                          >{{
+                            getUsagePercentage(resource.storageAllocated, resource.storageLimit)
+                          }}%</span
+                        >
                       </div>
+                    </div>
 
-                      <div
-                        class="resource-item"
-                        v-if="parseResourceString(resource.gpuLimit || '0') > 0"
-                      >
-                        <div class="label-row">
-                          <span class="label">GPU</span>
-                          <span class="value">
-                            {{ parseResourceString(resource.gpuAllocated || '0') }} /
-                            {{ parseResourceString(resource.gpuLimit || '0') }} 个
-                          </span>
-                        </div>
+                    <div
+                      class="resource-item"
+                      v-if="parseResourceString(resource.gpuLimit || '0') > 0"
+                    >
+                      <div class="label-row">
+                        <span class="label">GPU</span>
+                        <span class="value">
+                          {{ parseResourceString(resource.gpuAllocated || '0') }} /
+                          {{ parseResourceString(resource.gpuLimit || '0') }} 个
+                        </span>
+                      </div>
+                      <div class="progress-row">
                         <ElProgress
                           :percentage="getUsagePercentage(resource.gpuAllocated, resource.gpuLimit)"
-                          :stroke-width="8"
+                          :stroke-width="6"
+                          :show-text="false"
                           :color="getProgressColor(resource.gpuAllocated, resource.gpuLimit)"
                         />
-                        <div class="resource-detail" v-if="resource.gpuOvercommitRatio > 1">
-                          <span class="overcommit"
-                            >超分比例: {{ resource.gpuOvercommitRatio }}x</span
-                          >
-                          <span class="capacity"
-                            >容量: {{ parseResourceString(resource.gpuCapacity || '0') }} 个</span
-                          >
-                        </div>
+                        <span class="percentage"
+                          >{{ getUsagePercentage(resource.gpuAllocated, resource.gpuLimit) }}%</span
+                        >
                       </div>
+                      <div class="resource-detail" v-if="resource.gpuOvercommitRatio > 1">
+                        <span class="overcommit">超分: {{ resource.gpuOvercommitRatio }}x</span>
+                        <span class="capacity"
+                          >容量: {{ parseResourceString(resource.gpuCapacity || '0') }} 个</span
+                        >
+                      </div>
+                    </div>
 
-                      <div class="resource-item">
-                        <div class="label-row">
-                          <span class="label">Pods</span>
-                          <span class="value"
-                            >{{ resource.podsAllocated }} / {{ resource.podsLimit }} 个</span
-                          >
-                        </div>
+                    <div class="resource-item">
+                      <div class="label-row">
+                        <span class="label">Pods</span>
+                        <span class="value"
+                          >{{ resource.podsAllocated }} / {{ resource.podsLimit }} 个</span
+                        >
+                      </div>
+                      <div class="progress-row">
                         <ElProgress
                           :percentage="
                             getUsagePercentage(resource.podsAllocated, resource.podsLimit)
                           "
-                          :stroke-width="8"
+                          :stroke-width="6"
+                          :show-text="false"
                           :color="getProgressColor(resource.podsAllocated, resource.podsLimit)"
                         />
+                        <span class="percentage"
+                          >{{
+                            getUsagePercentage(resource.podsAllocated, resource.podsLimit)
+                          }}%</span
+                        >
                       </div>
                     </div>
-
-                    <div class="resource-footer">
-                      <span class="update-time">
-                        <Clock :size="14" />
-                        更新于 {{ formatDate(resource.updatedAt) }}
-                      </span>
-                    </div>
                   </div>
-                </ElCol>
-              </ElRow>
+
+                  <div class="resource-footer">
+                    <Clock :size="12" />
+                    <span>{{ formatDate(resource.updatedAt) }}</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </ElCard>
         </ElTabPane>
@@ -290,7 +319,7 @@
               <ElTableColumn prop="name" label="名称" min-width="150" />
               <ElTableColumn prop="namespace" label="命名空间" width="150">
                 <template #default="{ row }">
-                  <ElTag>{{ row.namespace }}</ElTag>
+                  <ElTag size="small">{{ row.namespace }}</ElTag>
                 </template>
               </ElTableColumn>
               <ElTableColumn prop="clusterName" label="所属集群" width="150" />
@@ -307,7 +336,7 @@
               </ElTableColumn>
               <ElTableColumn label="状态" width="100">
                 <template #default="{ row }">
-                  <ElTag :type="row.status === 1 ? 'success' : 'danger'">
+                  <ElTag :type="row.status === 1 ? 'success' : 'danger'" size="small">
                     {{ row.status === 1 ? '正常' : '异常' }}
                   </ElTag>
                 </template>
@@ -411,7 +440,6 @@
       const response = await getProjectApi(projectId.value)
       projectInfo.value = response
     } catch (error) {
-      console.error('获取项目详情失败:', error)
     } finally {
       loading.value = false
     }
@@ -447,7 +475,6 @@
         memberList.value = []
       }
     } catch (error) {
-      console.error('获取项目成员失败:', error)
       memberList.value = []
     } finally {
       memberLoading.value = false
@@ -463,7 +490,6 @@
       })
       resourceList.value = response || []
     } catch (error) {
-      console.error('获取资源配额失败:', error)
       resourceList.value = []
     } finally {
       resourceLoading.value = false
@@ -489,7 +515,6 @@
 
       workspaceList.value = allWorkspaces
     } catch (error) {
-      console.error('获取工作空间失败:', error)
       workspaceList.value = []
     } finally {
       workspaceLoading.value = false
@@ -527,7 +552,6 @@
       memberDialogVisible.value = false
       getProjectMembers()
     } catch (error: any) {
-      console.error('分配成员失败:', error)
     } finally {
       memberSubmitLoading.value = false
     }
@@ -591,7 +615,6 @@
       ElMessage.success('同步成功')
       getProjectResources()
     } catch (error: any) {
-      console.error('同步失败:', error)
     } finally {
       resourceLoading.value = false
     }
@@ -654,8 +677,8 @@
 
           h2 {
             margin: 0;
-            font-size: 24px;
-            font-weight: 500;
+            font-size: 20px;
+            font-weight: 600;
           }
         }
       }
@@ -685,95 +708,147 @@
             padding: 40px 0;
           }
 
+          .resource-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+
+            @media (max-width: 1400px) {
+              grid-template-columns: repeat(2, 1fr);
+            }
+
+            @media (max-width: 900px) {
+              grid-template-columns: 1fr;
+            }
+          }
+
           .resource-card {
             border: 1px solid var(--el-border-color-lighter);
-            border-radius: 12px;
-            padding: 20px;
-            margin-bottom: 16px;
-            transition: all 0.3s;
-            background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+            border-radius: 8px;
+            padding: 14px 16px;
+            background: #fff;
+            transition: all 0.2s ease;
 
             &:hover {
-              box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-              transform: translateY(-2px);
+              box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+              border-color: var(--el-color-primary-light-5);
             }
 
             .resource-header {
               display: flex;
               justify-content: space-between;
               align-items: center;
-              margin-bottom: 20px;
-              padding-bottom: 16px;
-              border-bottom: 2px solid var(--el-border-color-lighter);
+              margin-bottom: 14px;
+              padding-bottom: 10px;
+              border-bottom: 1px solid var(--el-border-color-lighter);
 
               .resource-title {
                 display: flex;
                 align-items: center;
-                gap: 12px;
-                font-size: 16px;
-                font-weight: 600;
+                gap: 8px;
+                min-width: 0;
+                flex: 1;
+                overflow: hidden;
 
                 .cluster-icon {
                   color: var(--el-color-primary);
+                  flex-shrink: 0;
                 }
+
+                .cluster-name {
+                  font-size: 14px;
+                  font-weight: 600;
+                  color: var(--el-text-color-primary);
+                  overflow: hidden;
+                  text-overflow: ellipsis;
+                  white-space: nowrap;
+                }
+              }
+
+              .more-btn {
+                flex-shrink: 0;
+                padding: 4px;
+                margin-left: 8px;
               }
             }
 
             .resource-content {
+              display: flex;
+              flex-direction: column;
+              gap: 10px;
+
               .resource-item {
-                margin-bottom: 16px;
-
-                &:last-child {
-                  margin-bottom: 0;
-                }
-
                 .label-row {
                   display: flex;
                   justify-content: space-between;
                   align-items: center;
-                  margin-bottom: 8px;
+                  margin-bottom: 4px;
 
                   .label {
-                    font-size: 14px;
+                    font-size: 12px;
                     color: var(--el-text-color-regular);
                     font-weight: 500;
                   }
 
                   .value {
-                    font-size: 13px;
+                    font-size: 12px;
                     color: var(--el-text-color-secondary);
+                    font-family: 'Monaco', 'Menlo', monospace;
+                  }
+                }
+
+                .progress-row {
+                  display: flex;
+                  align-items: center;
+                  gap: 8px;
+
+                  .el-progress {
+                    flex: 1;
+
+                    :deep(.el-progress-bar__outer) {
+                      border-radius: 3px;
+                    }
+
+                    :deep(.el-progress-bar__inner) {
+                      border-radius: 3px;
+                    }
+                  }
+
+                  .percentage {
+                    font-size: 11px;
+                    color: var(--el-text-color-secondary);
+                    min-width: 32px;
+                    text-align: right;
+                    font-family: 'Monaco', 'Menlo', monospace;
                   }
                 }
 
                 .resource-detail {
                   display: flex;
                   justify-content: space-between;
-                  margin-top: 6px;
-                  font-size: 12px;
+                  margin-top: 2px;
+                  font-size: 11px;
 
                   .overcommit {
                     color: var(--el-color-warning);
                   }
 
                   .capacity {
-                    color: var(--el-text-color-secondary);
+                    color: var(--el-text-color-placeholder);
                   }
                 }
               }
             }
 
             .resource-footer {
-              margin-top: 16px;
-              padding-top: 12px;
-              border-top: 1px solid var(--el-border-color-lighter);
-
-              .update-time {
-                display: flex;
-                align-items: center;
-                gap: 6px;
-                font-size: 12px;
-                color: var(--el-text-color-secondary);
-              }
+              margin-top: 12px;
+              padding-top: 10px;
+              border-top: 1px dashed var(--el-border-color-lighter);
+              display: flex;
+              align-items: center;
+              gap: 4px;
+              font-size: 11px;
+              color: var(--el-text-color-placeholder);
             }
           }
         }

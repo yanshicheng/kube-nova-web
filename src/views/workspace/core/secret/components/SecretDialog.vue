@@ -10,56 +10,65 @@
     @closed="handleClosed"
   >
     <!-- 模式切换 -->
-    <div class="mode-switch">
-      <ElRadioGroup v-model="editMode" size="default">
+    <div class="unified-mode-switch">
+      <ElRadioGroup v-model="editMode" size="small">
         <ElRadioButton value="form">
           <div class="radio-content">
-            <FileEdit :size="16" />
+            <FileEdit :size="13" />
             <span>表单模式</span>
           </div>
         </ElRadioButton>
         <ElRadioButton value="yaml">
           <div class="radio-content">
-            <Code :size="16" />
+            <Code :size="13" />
             <span>YAML 模式</span>
           </div>
         </ElRadioButton>
       </ElRadioGroup>
     </div>
 
+    <!-- 加载状态 -->
+    <div v-if="dataLoading" class="unified-loading">
+      <ElIcon class="is-loading" :size="32">
+        <Loader2 />
+      </ElIcon>
+      <div class="loading-text">正在加载 Secret 配置...</div>
+    </div>
+
     <!-- 表单模式 -->
-    <div v-show="editMode === 'form'" class="form-content">
+    <div v-else-if="editMode === 'form'" class="secret-form-container">
       <ElForm
         ref="formRef"
         :model="formData"
         :rules="rules"
-        label-width="100px"
-        label-position="top"
+        label-width="120px"
+        label-position="right"
+        class="secret-form"
       >
-        <!-- 基本信息 -->
-        <div class="form-section">
-          <div class="section-header">
-            <Info :size="16" />
-            <span>基本信息</span>
-          </div>
-
-          <ElRow :gutter="20">
-            <ElCol :span="8">
+        <ElCollapse v-model="activeNames" class="form-collapse">
+          <!-- 基本信息 -->
+          <ElCollapseItem name="basic" class="collapse-section-item">
+            <template #title>
+              <div class="collapse-title">
+                <ElIcon class="title-icon"><InfoFilled /></ElIcon>
+                <span>基本信息</span>
+              </div>
+            </template>
+            <div class="collapse-content">
               <ElFormItem label="名称" prop="name">
                 <ElInput
                   v-model="formData.name"
                   placeholder="请输入 Secret 名称"
                   :disabled="dialogType === 'edit'"
-                  :prefix-icon="FileText"
+                  maxlength="63"
+                  show-word-limit
                 />
               </ElFormItem>
-            </ElCol>
-            <ElCol :span="8">
+
               <ElFormItem label="命名空间">
-                <ElInput :value="workspace?.namespace" disabled :prefix-icon="Box" />
+                <ElInput :value="workspace?.namespace" disabled />
               </ElFormItem>
-            </ElCol>
-            <ElCol :span="8">
+
               <ElFormItem label="类型" prop="type">
                 <ElSelect
                   v-model="formData.type"
@@ -68,280 +77,412 @@
                   style="width: 100%"
                   @change="handleTypeChange"
                 >
-                  <ElOption label="Opaque" value="Opaque" />
+                  <ElOption label="Opaque（通用）" value="Opaque" />
                   <ElOption label="TLS 证书" value="kubernetes.io/tls" />
                   <ElOption label="Docker 配置" value="kubernetes.io/dockerconfigjson" />
                   <ElOption label="Basic Auth" value="kubernetes.io/basic-auth" />
                   <ElOption label="SSH Auth" value="kubernetes.io/ssh-auth" />
                 </ElSelect>
               </ElFormItem>
-            </ElCol>
-          </ElRow>
-        </div>
-
-        <!-- 标签 -->
-        <div class="form-section">
-          <div class="section-header">
-            <Tag :size="16" />
-            <span>标签（Labels）</span>
-            <span class="section-desc">用于标识和组织资源</span>
-          </div>
-
-          <div class="key-value-list">
-            <div v-for="(item, index) in formData.labels" :key="index" class="key-value-item">
-              <ElInput
-                v-model="item.key"
-                placeholder="键（Key）"
-                class="key-input"
-                :prefix-icon="Key"
-              />
-              <span class="separator">=</span>
-              <ElInput v-model="item.value" placeholder="值（Value）" class="value-input" />
-              <ElButton type="danger" :icon="Trash2" circle @click="removeLabel(index)" />
             </div>
-            <ElButton type="primary" :icon="Plus" plain @click="addLabel"> 添加标签 </ElButton>
-          </div>
-        </div>
+          </ElCollapseItem>
 
-        <!-- Opaque 类型 - 自定义键值对 -->
-        <div v-if="formData.type === 'Opaque'" class="form-section">
-          <div class="section-header">
-            <Lock :size="16" />
-            <span>敏感数据</span>
-            <span class="section-required">*</span>
-            <span class="section-desc">至少添加一个数据项</span>
-          </div>
-
-          <ElAlert type="warning" :closable="false" show-icon style="margin-bottom: 20px">
+          <!-- 数据配置 - Opaque 类型 -->
+          <ElCollapseItem
+            v-if="formData.type === 'Opaque'"
+            name="data"
+            class="collapse-section-item"
+          >
             <template #title>
-              {{
-                dialogType === 'add'
-                  ? '数据将自动进行 Base64 编码存储'
-                  : '编辑时默认显示 Base64 编码，点击眼睛图标可查看明文'
-              }}
+              <div class="collapse-title">
+                <ElIcon class="title-icon"><Lock /></ElIcon>
+                <span>敏感数据</span>
+              </div>
             </template>
-          </ElAlert>
+            <div class="collapse-content">
+              <ElAlert type="warning" :closable="false" show-icon style="margin-bottom: 16px">
+                <template #title>
+                  支持明文和 Base64
+                  两种输入模式。可以为每个数据项单独选择输入模式，提交时会根据目标字段自动处理编码。
+                </template>
+              </ElAlert>
 
-          <div class="data-list">
-            <div v-for="(item, index) in formData.data" :key="index" class="data-item">
-              <div class="data-header">
-                <ElInput
-                  v-model="item.key"
-                  placeholder="键（Key）"
-                  class="data-key-input"
-                  :prefix-icon="Key"
-                />
-                <ElButton
-                  type="danger"
-                  :icon="Trash2"
-                  circle
-                  size="small"
-                  @click="removeData(index)"
-                />
+              <div class="data-list">
+                <ElCollapse v-model="activeDataItems" accordion>
+                  <ElCollapseItem
+                    v-for="(item, index) in formData.data"
+                    :key="index"
+                    :name="index"
+                    class="data-collapse-item"
+                  >
+                    <template #title>
+                      <div class="collapse-title">
+                        <div class="title-left">
+                          <Key :size="14" />
+                          <span class="data-key">{{ item.key || `数据项 ${index + 1}` }}</span>
+                          <ElTag
+                            v-if="item.inputMode"
+                            size="small"
+                            :type="item.inputMode === 'plain' ? 'success' : 'warning'"
+                          >
+                            {{ item.inputMode === 'plain' ? '明文' : 'Base64' }}
+                          </ElTag>
+                          <ElTag v-if="item.dataSource" size="small" type="info">
+                            {{ item.dataSource === 'data' ? 'data' : 'stringData' }}
+                          </ElTag>
+                          <ElTag v-if="item.value" size="small">
+                            {{ item.value.length }} 字符
+                          </ElTag>
+                        </div>
+                        <ElButton
+                          type="danger"
+                          :icon="Trash2"
+                          circle
+                          size="small"
+                          @click.stop="removeData(index)"
+                        />
+                      </div>
+                    </template>
+
+                    <div class="data-item-content">
+                      <ElFormItem label="键（Key）" :prop="`data.${index}.key`">
+                        <ElInput
+                          v-model="item.key"
+                          placeholder="例如: password"
+                          maxlength="253"
+                          show-word-limit
+                        />
+                      </ElFormItem>
+
+                      <!-- 统一的值输入：支持明文和 Base64 输入 -->
+                      <ElFormItem label="值（Value）">
+                        <div class="data-value-wrapper">
+                          <ElInput
+                            v-model="item.value"
+                            type="textarea"
+                            :placeholder="
+                              item.inputMode === 'plain' ? '明文内容' : 'Base64 编码内容'
+                            "
+                            :rows="6"
+                            :autosize="{ minRows: 6, maxRows: 15 }"
+                            class="data-value-textarea"
+                          />
+                          <div class="input-mode-toggle">
+                            <ElButton
+                              :type="item.inputMode === 'plain' ? 'primary' : ''"
+                              size="small"
+                              @click="toggleInputMode(index, 'plain')"
+                              :title="'明文输入模式'"
+                            >
+                              明文
+                            </ElButton>
+                            <ElButton
+                              :type="item.inputMode === 'base64' ? 'primary' : ''"
+                              size="small"
+                              @click="toggleInputMode(index, 'base64')"
+                              :title="'Base64 输入模式'"
+                            >
+                              Base64
+                            </ElButton>
+                          </div>
+                        </div>
+                        <div class="value-info">
+                          <span>当前长度: {{ item.value?.length || 0 }} 字符</span>
+                          <span
+                            v-if="item.inputMode === 'plain'"
+                            style="margin-left: 12px; color: #67c23a"
+                          >
+                            • 明文输入
+                          </span>
+                          <span v-else style="margin-left: 12px; color: #e6a23c">
+                            • Base64 输入
+                          </span>
+                          <span
+                            v-if="item.dataSource === 'data'"
+                            style="margin-left: 12px; color: #909399"
+                          >
+                            (提交到 data 字段)
+                          </span>
+                          <span
+                            v-else-if="item.dataSource === 'stringData'"
+                            style="margin-left: 12px; color: #909399"
+                          >
+                            (提交到 stringData 字段)
+                          </span>
+                        </div>
+                      </ElFormItem>
+                    </div>
+                  </ElCollapseItem>
+                </ElCollapse>
               </div>
 
-              <!-- 创建模式：直接输入明文 -->
-              <template v-if="dialogType === 'add'">
-                <ElInput
-                  v-model="item.value"
-                  type="textarea"
-                  :rows="5"
-                  placeholder="值（Value）- 明文输入"
-                  class="data-value-input"
-                />
-              </template>
+              <ElButton type="primary" :icon="Plus" plain @click="addData" style="width: 100%">
+                添加数据项
+              </ElButton>
+            </div>
+          </ElCollapseItem>
 
-              <!-- 编辑模式：显示 base64，可通过眼睛图标切换查看明文 -->
-              <template v-else>
-                <div class="data-value-wrapper">
+          <!-- TLS 证书类型 -->
+          <ElCollapseItem
+            v-else-if="formData.type === 'kubernetes.io/tls'"
+            name="tls"
+            class="collapse-section-item"
+          >
+            <template #title>
+              <div class="collapse-title">
+                <ElIcon class="title-icon"><KeyIcon /></ElIcon>
+                <span>TLS 证书</span>
+              </div>
+            </template>
+            <div class="collapse-content">
+              <ElAlert type="info" :closable="false" show-icon style="margin-bottom: 20px">
+                <template #title>
+                  TLS Secret 包含 tls.crt（证书）和 tls.key（私钥）两个必需字段
+                </template>
+              </ElAlert>
+
+              <ElFormItem label="证书 (tls.crt)" required>
+                <div class="input-with-visibility">
                   <ElInput
-                    :model-value="dataDisplayValues[index] || item.value"
-                    :type="dataVisibility[index] ? 'textarea' : 'text'"
-                    :rows="dataVisibility[index] ? 5 : 1"
-                    :placeholder="dataVisibility[index] ? '明文内容' : 'Base64 编码内容'"
-                    class="data-value-input"
-                    readonly
+                    v-model="formData.tlsCrt"
+                    type="textarea"
+                    :rows="15"
+                    placeholder="请粘贴 PEM 格式的证书内容"
+                    :class="{ 'password-mode': !tlsCrtVisible }"
                   />
                   <ElButton
-                    :icon="dataVisibility[index] ? Eye : EyeOff"
+                    :icon="tlsCrtVisible ? Eye : EyeOff"
                     circle
                     size="small"
-                    @click="toggleDataVisibility(index)"
-                    class="visibility-btn"
-                    :title="dataVisibility[index] ? '切换为 Base64' : '切换为明文'"
+                    @click="tlsCrtVisible = !tlsCrtVisible"
+                    class="visibility-toggle-btn"
                   />
                 </div>
-              </template>
+              </ElFormItem>
+
+              <ElFormItem label="私钥 (tls.key)" required>
+                <div class="input-with-visibility">
+                  <ElInput
+                    v-model="formData.tlsKey"
+                    type="textarea"
+                    :rows="15"
+                    placeholder="请粘贴 PEM 格式的私钥内容"
+                    :class="{ 'password-mode': !tlsKeyVisible }"
+                  />
+                  <ElButton
+                    :icon="tlsKeyVisible ? Eye : EyeOff"
+                    circle
+                    size="small"
+                    @click="tlsKeyVisible = !tlsKeyVisible"
+                    class="visibility-toggle-btn"
+                  />
+                </div>
+              </ElFormItem>
             </div>
-            <ElButton type="primary" :icon="Plus" plain @click="addData"> 添加数据项 </ElButton>
-          </div>
-        </div>
+          </ElCollapseItem>
 
-        <!-- TLS 证书类型 -->
-        <div v-else-if="formData.type === 'kubernetes.io/tls'" class="form-section">
-          <div class="section-header">
-            <ShieldCheck :size="16" />
-            <span>TLS 证书</span>
-            <span class="section-required">*</span>
-          </div>
-
-          <ElAlert type="info" :closable="false" show-icon style="margin-bottom: 20px">
+          <!-- Docker 配置类型 -->
+          <ElCollapseItem
+            v-else-if="formData.type === 'kubernetes.io/dockerconfigjson'"
+            name="docker"
+            class="collapse-section-item"
+          >
             <template #title>
-              TLS Secret 包含 tls.crt（证书）和 tls.key（私钥）两个必需字段
+              <div class="collapse-title">
+                <ElIcon class="title-icon"><BoxIcon /></ElIcon>
+                <span>Docker 配置</span>
+              </div>
             </template>
-          </ElAlert>
+            <div class="collapse-content">
+              <ElAlert type="info" :closable="false" show-icon style="margin-bottom: 20px">
+                <template #title>
+                  用于拉取私有镜像仓库的镜像，包含 .dockerconfigjson 字段
+                </template>
+              </ElAlert>
 
-          <ElFormItem label="证书 (tls.crt)" required>
-            <div class="input-with-visibility">
-              <ElInput
-                v-model="formData.tlsCrt"
-                type="textarea"
-                :rows="15"
-                placeholder="请粘贴 PEM 格式的证书内容"
-                :class="{ 'password-mode': !tlsCrtVisible }"
-              />
-              <ElButton
-                :icon="tlsCrtVisible ? Eye : EyeOff"
-                circle
-                size="small"
-                @click="tlsCrtVisible = !tlsCrtVisible"
-                class="visibility-toggle-btn"
-              />
+              <ElFormItem label="镜像仓库地址" required>
+                <ElInput v-model="formData.dockerServer" placeholder="例如: docker.io" />
+              </ElFormItem>
+
+              <ElFormItem label="用户名" required>
+                <ElInput v-model="formData.dockerUsername" placeholder="请输入用户名" />
+              </ElFormItem>
+
+              <ElFormItem label="密码" required>
+                <div class="input-with-visibility">
+                  <ElInput
+                    v-model="formData.dockerPassword"
+                    :type="dockerPasswordVisible ? 'text' : 'password'"
+                    placeholder="请输入密码"
+                  />
+                  <ElButton
+                    :icon="dockerPasswordVisible ? Eye : EyeOff"
+                    circle
+                    size="small"
+                    @click="dockerPasswordVisible = !dockerPasswordVisible"
+                    class="visibility-toggle-btn"
+                  />
+                </div>
+              </ElFormItem>
+
+              <ElFormItem label="邮箱">
+                <ElInput v-model="formData.dockerEmail" placeholder="请输入邮箱（可选）" />
+              </ElFormItem>
             </div>
-          </ElFormItem>
+          </ElCollapseItem>
 
-          <ElFormItem label="私钥 (tls.key)" required>
-            <div class="input-with-visibility">
-              <ElInput
-                v-model="formData.tlsKey"
-                type="textarea"
-                :rows="15"
-                placeholder="请粘贴 PEM 格式的私钥内容"
-                :class="{ 'password-mode': !tlsKeyVisible }"
-              />
-              <ElButton
-                :icon="tlsKeyVisible ? Eye : EyeOff"
-                circle
-                size="small"
-                @click="tlsKeyVisible = !tlsKeyVisible"
-                class="visibility-toggle-btn"
-              />
+          <!-- Basic Auth 类型 -->
+          <ElCollapseItem
+            v-else-if="formData.type === 'kubernetes.io/basic-auth'"
+            name="basicauth"
+            class="collapse-section-item"
+          >
+            <template #title>
+              <div class="collapse-title">
+                <ElIcon class="title-icon"><UserIcon /></ElIcon>
+                <span>基础认证</span>
+              </div>
+            </template>
+            <div class="collapse-content">
+              <ElAlert type="info" :closable="false" show-icon style="margin-bottom: 20px">
+                <template #title> 用于 HTTP 基础认证，包含 username 和 password 字段 </template>
+              </ElAlert>
+
+              <ElFormItem label="用户名 (username)" required>
+                <ElInput v-model="formData.basicAuthUsername" placeholder="请输入用户名" />
+              </ElFormItem>
+
+              <ElFormItem label="密码 (password)" required>
+                <div class="input-with-visibility">
+                  <ElInput
+                    v-model="formData.basicAuthPassword"
+                    :type="basicAuthPasswordVisible ? 'text' : 'password'"
+                    placeholder="请输入密码"
+                  />
+                  <ElButton
+                    :icon="basicAuthPasswordVisible ? Eye : EyeOff"
+                    circle
+                    size="small"
+                    @click="basicAuthPasswordVisible = !basicAuthPasswordVisible"
+                    class="visibility-toggle-btn"
+                  />
+                </div>
+              </ElFormItem>
             </div>
-          </ElFormItem>
-        </div>
+          </ElCollapseItem>
 
-        <!-- Docker 配置类型 -->
-        <div v-else-if="formData.type === 'kubernetes.io/dockerconfigjson'" class="form-section">
-          <div class="section-header">
-            <Database :size="16" />
-            <span>Docker 配置</span>
-            <span class="section-required">*</span>
-          </div>
+          <!-- SSH Auth 类型 -->
+          <ElCollapseItem
+            v-else-if="formData.type === 'kubernetes.io/ssh-auth'"
+            name="ssh"
+            class="collapse-section-item"
+          >
+            <template #title>
+              <div class="collapse-title">
+                <ElIcon class="title-icon"><ConnectionIcon /></ElIcon>
+                <span>SSH 认证</span>
+              </div>
+            </template>
+            <div class="collapse-content">
+              <ElAlert type="info" :closable="false" show-icon style="margin-bottom: 20px">
+                <template #title> 用于 SSH 认证，包含 ssh-privatekey 字段 </template>
+              </ElAlert>
 
-          <ElAlert type="info" :closable="false" show-icon style="margin-bottom: 20px">
-            <template #title> 用于拉取私有镜像仓库的镜像，包含 .dockerconfigjson 字段 </template>
-          </ElAlert>
-
-          <ElFormItem label="镜像仓库地址" required>
-            <ElInput v-model="formData.dockerServer" placeholder="例如: docker.io" />
-          </ElFormItem>
-
-          <ElFormItem label="用户名" required>
-            <ElInput v-model="formData.dockerUsername" placeholder="请输入用户名" />
-          </ElFormItem>
-
-          <ElFormItem label="密码" required>
-            <div class="input-with-visibility">
-              <ElInput
-                v-model="formData.dockerPassword"
-                :type="dockerPasswordVisible ? 'text' : 'password'"
-                placeholder="请输入密码"
-              />
-              <ElButton
-                :icon="dockerPasswordVisible ? Eye : EyeOff"
-                circle
-                size="small"
-                @click="dockerPasswordVisible = !dockerPasswordVisible"
-                class="visibility-toggle-btn"
-              />
+              <ElFormItem label="SSH 私钥 (ssh-privatekey)" required>
+                <div class="input-with-visibility">
+                  <ElInput
+                    v-model="formData.sshPrivateKey"
+                    type="textarea"
+                    :rows="18"
+                    placeholder="请粘贴 SSH 私钥内容"
+                    :class="{ 'password-mode': !sshPrivateKeyVisible }"
+                  />
+                  <ElButton
+                    :icon="sshPrivateKeyVisible ? Eye : EyeOff"
+                    circle
+                    size="small"
+                    @click="sshPrivateKeyVisible = !sshPrivateKeyVisible"
+                    class="visibility-toggle-btn"
+                  />
+                </div>
+              </ElFormItem>
             </div>
-          </ElFormItem>
+          </ElCollapseItem>
 
-          <ElFormItem label="邮箱">
-            <ElInput v-model="formData.dockerEmail" placeholder="请输入邮箱（可选）" />
-          </ElFormItem>
-        </div>
+          <!-- 标签和注解（可选） -->
+          <ElCollapseItem name="metadata" class="collapse-section-item">
+            <template #title>
+              <div class="collapse-title">
+                <ElIcon class="title-icon"><PriceTag /></ElIcon>
+                <span>标签和注解（可选）</span>
+              </div>
+            </template>
+            <div class="collapse-content">
+              <ElFormItem label="标签 (Labels)">
+                <ElTable :data="formData.labels" border style="width: 100%">
+                  <ElTableColumn label="标签名" width="200">
+                    <template #default="{ row }">
+                      <ElInput v-model="row.key" placeholder="标签名" maxlength="63" />
+                    </template>
+                  </ElTableColumn>
+                  <ElTableColumn label="标签值">
+                    <template #default="{ row }">
+                      <ElInput v-model="row.value" placeholder="标签值" maxlength="63" />
+                    </template>
+                  </ElTableColumn>
+                  <ElTableColumn label="操作" width="60" align="center">
+                    <template #default="{ $index }">
+                      <ElButton type="danger" link @click="removeLabel($index)">删除</ElButton>
+                    </template>
+                  </ElTableColumn>
+                </ElTable>
+                <ElButton
+                  type="primary"
+                  @click="addLabel"
+                  plain
+                  size="small"
+                  style="margin-top: 8px"
+                >
+                  添加标签
+                </ElButton>
+              </ElFormItem>
 
-        <!-- Basic Auth 类型 -->
-        <div v-else-if="formData.type === 'kubernetes.io/basic-auth'" class="form-section">
-          <div class="section-header">
-            <UserCheck :size="16" />
-            <span>基础认证</span>
-            <span class="section-required">*</span>
-          </div>
-
-          <ElAlert type="info" :closable="false" show-icon style="margin-bottom: 20px">
-            <template #title> 用于 HTTP 基础认证，包含 username 和 password 字段 </template>
-          </ElAlert>
-
-          <ElFormItem label="用户名 (username)" required>
-            <ElInput v-model="formData.basicAuthUsername" placeholder="请输入用户名" />
-          </ElFormItem>
-
-          <ElFormItem label="密码 (password)" required>
-            <div class="input-with-visibility">
-              <ElInput
-                v-model="formData.basicAuthPassword"
-                :type="basicAuthPasswordVisible ? 'text' : 'password'"
-                placeholder="请输入密码"
-              />
-              <ElButton
-                :icon="basicAuthPasswordVisible ? Eye : EyeOff"
-                circle
-                size="small"
-                @click="basicAuthPasswordVisible = !basicAuthPasswordVisible"
-                class="visibility-toggle-btn"
-              />
+              <ElFormItem label="注解 (Annotations)">
+                <ElTable :data="formData.annotations" border style="width: 100%">
+                  <ElTableColumn label="注解名" width="200">
+                    <template #default="{ row }">
+                      <ElInput v-model="row.key" placeholder="注解名" maxlength="253" />
+                    </template>
+                  </ElTableColumn>
+                  <ElTableColumn label="注解值">
+                    <template #default="{ row }">
+                      <ElInput v-model="row.value" placeholder="注解值" maxlength="253" />
+                    </template>
+                  </ElTableColumn>
+                  <ElTableColumn label="操作" width="60" align="center">
+                    <template #default="{ $index }">
+                      <ElButton type="danger" link @click="removeAnnotation($index)">删除</ElButton>
+                    </template>
+                  </ElTableColumn>
+                </ElTable>
+                <ElButton
+                  type="primary"
+                  @click="addAnnotation"
+                  plain
+                  size="small"
+                  style="margin-top: 8px"
+                >
+                  添加注解
+                </ElButton>
+              </ElFormItem>
             </div>
-          </ElFormItem>
-        </div>
-
-        <!-- SSH Auth 类型 -->
-        <div v-else-if="formData.type === 'kubernetes.io/ssh-auth'" class="form-section">
-          <div class="section-header">
-            <Terminal :size="16" />
-            <span>SSH 认证</span>
-            <span class="section-required">*</span>
-          </div>
-
-          <ElAlert type="info" :closable="false" show-icon style="margin-bottom: 20px">
-            <template #title> 用于 SSH 认证，包含 ssh-privatekey 字段 </template>
-          </ElAlert>
-
-          <ElFormItem label="SSH 私钥 (ssh-privatekey)" required>
-            <div class="input-with-visibility">
-              <ElInput
-                v-model="formData.sshPrivateKey"
-                type="textarea"
-                :rows="18"
-                placeholder="请粘贴 SSH 私钥内容"
-                :class="{ 'password-mode': !sshPrivateKeyVisible }"
-              />
-              <ElButton
-                :icon="sshPrivateKeyVisible ? Eye : EyeOff"
-                circle
-                size="small"
-                @click="sshPrivateKeyVisible = !sshPrivateKeyVisible"
-                class="visibility-toggle-btn"
-              />
-            </div>
-          </ElFormItem>
-        </div>
+          </ElCollapseItem>
+        </ElCollapse>
       </ElForm>
     </div>
 
     <!-- YAML 模式 -->
-    <div v-show="editMode === 'yaml'" class="yaml-content">
+    <div v-else class="unified-yaml-container">
       <YamlEditor
         v-model="yamlContent"
         :filename="`${formData.name || 'secret'}.yaml`"
@@ -352,9 +493,9 @@
     </div>
 
     <template #footer>
-      <div class="dialog-footer">
-        <ElButton @click="handleCancel" :disabled="submitting" size="large"> 取消 </ElButton>
-        <ElButton type="primary" @click="handleSubmit" :loading="submitting" size="large">
+      <div class="unified-dialog-footer">
+        <ElButton @click="handleCancel" :disabled="submitting"> 取消 </ElButton>
+        <ElButton type="primary" @click="handleSubmit" :loading="submitting">
           {{ dialogType === 'add' ? '创建' : '更新' }}
         </ElButton>
       </div>
@@ -364,7 +505,17 @@
 
 <script setup lang="ts">
   import { ref, computed, watch } from 'vue'
-  import { ElMessage } from 'element-plus'
+  import { ElMessage, ElIcon } from 'element-plus'
+  import {
+    InfoFilled,
+    Lock,
+    PriceTag,
+    Key as KeyIcon,
+    Box as BoxIcon,
+    User as UserIcon,
+    Connection as ConnectionIcon
+  } from '@element-plus/icons-vue'
+  import { Loader2 } from 'lucide-vue-next'
   import type { FormInstance, FormRules } from 'element-plus'
   import {
     Plus,
@@ -375,14 +526,15 @@
     FileText,
     Tag,
     Key,
-    Lock,
-    Box,
     ShieldCheck,
     Database,
     UserCheck,
     Terminal,
     Eye,
-    EyeOff
+    EyeOff,
+    Box,
+    User,
+    Connection
   } from 'lucide-vue-next'
   import * as yaml from 'js-yaml'
   import {
@@ -393,6 +545,7 @@
     type ProjectWorkspace
   } from '@/api'
   import YamlEditor from '@/components/yaml-editor-pro/index.vue'
+  import { createDns1123LabelRules } from '../../utils/k8s-validator'
 
   interface Props {
     modelValue: boolean
@@ -403,13 +556,16 @@
 
   interface KeyValue {
     key: string
-    value: string
+    value: string // 用户看到和编辑的值（可能是明文或 base64）
+    dataSource?: 'data' | 'stringData' // 数据的原始来源，决定提交时放入哪个字段
+    inputMode?: 'plain' | 'base64' // 当前输入模式：plain=明文输入，base64=base64输入
   }
 
   interface FormData {
     name: string
     type: string
     labels: KeyValue[]
+    annotations: KeyValue[]
     data: KeyValue[]
     tlsCrt: string
     tlsKey: string
@@ -437,12 +593,20 @@
   const formRef = ref<FormInstance>()
   const editMode = ref<'form' | 'yaml'>('form')
   const submitting = ref(false)
+  const dataLoading = ref(false)
   const yamlContent = ref('')
+  const activeDataItems = ref<number[]>([0])
+  const activeNames = ref<string[]>([
+    'basic',
+    'data',
+    'tls',
+    'docker',
+    'basicauth',
+    'ssh',
+    'metadata'
+  ])
 
-  // 可见性控制
-  const dataVisibility = ref<Record<number, boolean>>({})
-  const dataDisplayValues = ref<Record<number, string>>({}) // 用于存储显示值（base64或明文）
-  const originalBase64Data = ref<Record<number, string>>({}) // 存储原始 base64 数据
+  // 可见性控制（保留用于其他类型的 Secret）
 
   const tlsCrtVisible = ref(false)
   const tlsKeyVisible = ref(false)
@@ -454,6 +618,7 @@
     name: '',
     type: 'Opaque',
     labels: [],
+    annotations: [],
     data: [],
     tlsCrt: '',
     tlsKey: '',
@@ -467,14 +632,7 @@
   })
 
   const rules: FormRules = {
-    name: [
-      { required: true, message: '请输入 Secret 名称', trigger: 'blur' },
-      {
-        pattern: /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/,
-        message: '名称只能包含小写字母、数字和连字符，且必须以字母或数字开头和结尾',
-        trigger: 'blur'
-      }
-    ],
+    name: createDns1123LabelRules(true, 'Secret 名称'),
     type: [{ required: true, message: '请选择类型', trigger: 'change' }]
   }
 
@@ -484,10 +642,12 @@
     }
   })
 
-  watch(editMode, (newMode) => {
-    if (newMode === 'yaml') {
+  watch(editMode, (newMode, oldMode) => {
+    if (dataLoading.value) return
+
+    if (newMode === 'yaml' && oldMode === 'form') {
       formToYaml()
-    } else {
+    } else if (newMode === 'form' && oldMode === 'yaml') {
       yamlToForm()
     }
   })
@@ -540,6 +700,7 @@
 
   const initFormData = async () => {
     if (props.dialogType === 'edit' && props.secretData) {
+      dataLoading.value = true
       try {
         const detail = await getSecretDetailApi({
           workloadId: props.workspace?.id || 0,
@@ -550,6 +711,7 @@
           name: detail.name,
           type: detail.type,
           labels: objectToArray(detail.labels),
+          annotations: objectToArray(detail.annotations),
           data: [],
           tlsCrt: '',
           tlsKey: '',
@@ -570,16 +732,14 @@
               // 后端可能返回字节数组或 base64 字符串
               const base64Str = byteArrayToBase64(value)
 
-              // 存储原始 base64
-              originalBase64Data.value[index] = base64Str
-              // 默认显示 base64
-              dataDisplayValues.value[index] = base64Str
-              // 默认不显示明文
-              dataVisibility.value[index] = false
+              // 解码为明文显示
+              const plainText = base64ToPlainText(base64Str)
 
               return {
                 key,
-                value: base64Str // 内部存储 base64
+                value: plainText, // 默认显示明文
+                dataSource: 'data' as const, // 来源是 data 字段
+                inputMode: 'plain' as const // 默认明文输入模式
               }
             })
           } else if (detail.type === 'kubernetes.io/tls') {
@@ -632,6 +792,8 @@
         }
       } catch (error) {
         console.error('获取 Secret 详情失败:', error)
+      } finally {
+        dataLoading.value = false
       }
     } else {
       resetFormData()
@@ -646,6 +808,7 @@
       name: '',
       type: 'Opaque',
       labels: [],
+      annotations: [],
       data: [],
       tlsCrt: '',
       tlsKey: '',
@@ -657,9 +820,6 @@
       basicAuthPassword: '',
       sshPrivateKey: ''
     }
-    originalBase64Data.value = {}
-    dataVisibility.value = {}
-    dataDisplayValues.value = {}
   }
 
   const handleTypeChange = () => {
@@ -674,9 +834,6 @@
     formData.value.basicAuthUsername = ''
     formData.value.basicAuthPassword = ''
     formData.value.sshPrivateKey = ''
-    originalBase64Data.value = {}
-    dataVisibility.value = {}
-    dataDisplayValues.value = {}
   }
 
   const objectToArray = (obj?: Record<string, string>): KeyValue[] => {
@@ -698,6 +855,7 @@
 
   const formToYaml = () => {
     const labelsObj = arrayToObject(formData.value.labels)
+    const annotationsObj = arrayToObject(formData.value.annotations)
 
     const secretObj: any = {
       apiVersion: 'v1',
@@ -706,24 +864,47 @@
         name: formData.value.name || 'secret-name',
         namespace: props.workspace?.namespace || 'default'
       },
-      type: formData.value.type,
-      data: {}
+      type: formData.value.type
     }
 
     // 根据类型设置数据
     if (formData.value.type === 'Opaque') {
+      const dataObj: Record<string, string> = {}
+      const stringDataObj: Record<string, string> = {}
+
       formData.value.data.forEach((item) => {
         if (item.key && item.value) {
-          if (props.dialogType === 'add') {
-            // 创建模式：明文转 base64
-            secretObj.data[item.key] = plainTextToBase64(item.value)
+          // 根据 dataSource 决定数据放入哪个字段
+          if (item.dataSource === 'stringData') {
+            // 目标是 stringData（明文存储）
+            if (item.inputMode === 'plain') {
+              // 当前是明文输入，直接使用
+              stringDataObj[item.key] = item.value
+            } else {
+              // 当前是 base64 输入，需要解码为明文
+              stringDataObj[item.key] = base64ToPlainText(item.value)
+            }
           } else {
-            // 编辑模式：item.value 已经是 base64
-            secretObj.data[item.key] = item.value
+            // 目标是 data（base64 存储）
+            if (item.inputMode === 'plain') {
+              // 当前是明文输入，需要编码为 base64
+              dataObj[item.key] = plainTextToBase64(item.value)
+            } else {
+              // 当前是 base64 输入，直接使用
+              dataObj[item.key] = item.value
+            }
           }
         }
       })
+
+      if (Object.keys(dataObj).length > 0) {
+        secretObj.data = dataObj
+      }
+      if (Object.keys(stringDataObj).length > 0) {
+        secretObj.stringData = stringDataObj
+      }
     } else if (formData.value.type === 'kubernetes.io/tls') {
+      secretObj.data = {}
       if (formData.value.tlsCrt)
         secretObj.data['tls.crt'] = plainTextToBase64(formData.value.tlsCrt)
       if (formData.value.tlsKey)
@@ -745,20 +926,27 @@
             }
           }
         }
-        secretObj.data['.dockerconfigjson'] = plainTextToBase64(JSON.stringify(dockerConfig))
+        secretObj.data = {
+          '.dockerconfigjson': plainTextToBase64(JSON.stringify(dockerConfig))
+        }
       }
     } else if (formData.value.type === 'kubernetes.io/basic-auth') {
+      secretObj.data = {}
       if (formData.value.basicAuthUsername)
         secretObj.data['username'] = plainTextToBase64(formData.value.basicAuthUsername)
       if (formData.value.basicAuthPassword)
         secretObj.data['password'] = plainTextToBase64(formData.value.basicAuthPassword)
     } else if (formData.value.type === 'kubernetes.io/ssh-auth') {
+      secretObj.data = {}
       if (formData.value.sshPrivateKey)
         secretObj.data['ssh-privatekey'] = plainTextToBase64(formData.value.sshPrivateKey)
     }
 
     if (Object.keys(labelsObj).length > 0) {
       secretObj.metadata.labels = labelsObj
+    }
+    if (Object.keys(annotationsObj).length > 0) {
+      secretObj.metadata.annotations = annotationsObj
     }
 
     yamlContent.value = yaml.dump(secretObj, { indent: 2 })
@@ -768,20 +956,149 @@
     try {
       const obj: any = yaml.load(yamlContent.value)
 
+      if (!obj || typeof obj !== 'object') {
+        ElMessage.error('YAML 格式不正确')
+        return
+      }
+
+      if (obj.kind !== 'Secret') {
+        ElMessage.error('YAML 类型必须是 Secret')
+        return
+      }
+
       if (props.workspace) {
+        if (!obj.metadata) {
+          obj.metadata = {}
+        }
         obj.metadata.namespace = props.workspace.namespace
       }
 
       formData.value.name = obj.metadata?.name || ''
       formData.value.type = obj.type || 'Opaque'
       formData.value.labels = objectToArray(obj.metadata?.labels)
+      formData.value.annotations = objectToArray(obj.metadata?.annotations)
 
       // 清空所有数据
       handleTypeChange()
 
+      // 根据类型解析 data 和 stringData 字段
+      if (obj.data || obj.stringData) {
+        if (obj.type === 'Opaque') {
+          // Opaque 类型：解析所有键值对
+          const dataEntries: Array<[string, any, 'base64']> = obj.data
+            ? Object.entries(obj.data).map(([k, v]) => [k, v, 'base64' as const])
+            : []
+          const stringDataEntries: Array<[string, any, 'plain']> = obj.stringData
+            ? Object.entries(obj.stringData).map(([k, v]) => [k, v, 'plain' as const])
+            : []
+
+          const allEntries = [...dataEntries, ...stringDataEntries]
+
+          formData.value.data = allEntries.map(([key, value, mode], index) => {
+            if (mode === 'base64') {
+              const base64Str = String(value)
+              // 解码为明文显示
+              const plainText = base64ToPlainText(base64Str)
+
+              return {
+                key,
+                value: plainText, // 默认显示明文
+                dataSource: 'data' as const, // 来自 data 字段
+                inputMode: 'plain' as const // 默认明文输入模式
+              }
+            } else {
+              // stringData 中的明文数据
+              const plainStr = String(value)
+
+              return {
+                key,
+                value: plainStr,
+                dataSource: 'stringData' as const, // 来自 stringData 字段
+                inputMode: 'plain' as const // 默认明文输入模式
+              }
+            }
+          })
+        } else if (obj.type === 'kubernetes.io/tls') {
+          // TLS 类型：支持 data 和 stringData
+          const tlsCrtFromData = obj.data?.['tls.crt']
+          const tlsCrtFromStringData = obj.stringData?.['tls.crt']
+          const tlsKeyFromData = obj.data?.['tls.key']
+          const tlsKeyFromStringData = obj.stringData?.['tls.key']
+
+          if (tlsCrtFromStringData) {
+            formData.value.tlsCrt = String(tlsCrtFromStringData)
+          } else if (tlsCrtFromData) {
+            formData.value.tlsCrt = base64ToPlainText(String(tlsCrtFromData))
+          }
+
+          if (tlsKeyFromStringData) {
+            formData.value.tlsKey = String(tlsKeyFromStringData)
+          } else if (tlsKeyFromData) {
+            formData.value.tlsKey = base64ToPlainText(String(tlsKeyFromData))
+          }
+        } else if (obj.type === 'kubernetes.io/dockerconfigjson') {
+          // Docker 配置类型：支持 data 和 stringData
+          const dockerConfigFromData = obj.data?.['.dockerconfigjson']
+          const dockerConfigFromStringData = obj.stringData?.['.dockerconfigjson']
+
+          let dockerConfigStr = ''
+          if (dockerConfigFromStringData) {
+            dockerConfigStr = String(dockerConfigFromStringData)
+          } else if (dockerConfigFromData) {
+            dockerConfigStr = base64ToPlainText(String(dockerConfigFromData))
+          }
+
+          if (dockerConfigStr) {
+            try {
+              const config = JSON.parse(dockerConfigStr)
+              const firstServer = Object.keys(config.auths || {})[0]
+              if (firstServer && config.auths[firstServer]) {
+                formData.value.dockerServer = firstServer
+                formData.value.dockerUsername = config.auths[firstServer].username || ''
+                formData.value.dockerPassword = config.auths[firstServer].password || ''
+                formData.value.dockerEmail = config.auths[firstServer].email || ''
+              }
+            } catch (error) {
+              console.error('解析 Docker 配置失败:', error)
+              ElMessage.warning('Docker 配置解析失败，请检查格式')
+            }
+          }
+        } else if (obj.type === 'kubernetes.io/basic-auth') {
+          // Basic Auth 类型：支持 data 和 stringData
+          const usernameFromData = obj.data?.['username']
+          const usernameFromStringData = obj.stringData?.['username']
+          const passwordFromData = obj.data?.['password']
+          const passwordFromStringData = obj.stringData?.['password']
+
+          if (usernameFromStringData) {
+            formData.value.basicAuthUsername = String(usernameFromStringData)
+          } else if (usernameFromData) {
+            formData.value.basicAuthUsername = base64ToPlainText(String(usernameFromData))
+          }
+
+          if (passwordFromStringData) {
+            formData.value.basicAuthPassword = String(passwordFromStringData)
+          } else if (passwordFromData) {
+            formData.value.basicAuthPassword = base64ToPlainText(String(passwordFromData))
+          }
+        } else if (obj.type === 'kubernetes.io/ssh-auth') {
+          // SSH Auth 类型：支持 data 和 stringData
+          const sshKeyFromData = obj.data?.['ssh-privatekey']
+          const sshKeyFromStringData = obj.stringData?.['ssh-privatekey']
+
+          if (sshKeyFromStringData) {
+            formData.value.sshPrivateKey = String(sshKeyFromStringData)
+          } else if (sshKeyFromData) {
+            formData.value.sshPrivateKey = base64ToPlainText(String(sshKeyFromData))
+          }
+        }
+      }
+
+      // 同步回 YAML 以确保格式正确
       formToYaml()
     } catch (error) {
       console.error('YAML 解析失败:', error)
+      ElMessage.error('YAML 解析失败，请检查格式')
     }
   }
 
@@ -797,40 +1114,58 @@
     formData.value.labels.splice(index, 1)
   }
 
-  const addData = () => {
-    const newIndex = formData.value.data.length
-    formData.value.data.push({ key: '', value: '' })
+  const addAnnotation = () => {
+    formData.value.annotations.push({ key: '', value: '' })
+  }
 
-    if (props.dialogType === 'edit') {
-      originalBase64Data.value[newIndex] = ''
-      dataVisibility.value[newIndex] = false
-      dataDisplayValues.value[newIndex] = ''
-    }
+  const removeAnnotation = (index: number) => {
+    formData.value.annotations.splice(index, 1)
+  }
+
+  const addData = () => {
+    formData.value.data.push({
+      key: '',
+      value: '',
+      dataSource: 'data', // 新增数据项默认放入 data 字段
+      inputMode: 'plain' // 默认明文输入模式
+    })
   }
 
   const removeData = (index: number) => {
     formData.value.data.splice(index, 1)
-    delete dataVisibility.value[index]
-    delete originalBase64Data.value[index]
-    delete dataDisplayValues.value[index]
   }
 
   /**
-   * 切换 base64/明文 显示
+   * 切换输入模式（明文/Base64）
    */
-  const toggleDataVisibility = (index: number) => {
-    const currentVisibility = dataVisibility.value[index] || false
-    const base64Value = originalBase64Data.value[index]
+  const toggleInputMode = (index: number, mode: 'plain' | 'base64') => {
+    const item = formData.value.data[index]
+    if (!item || item.inputMode === mode) return
 
-    if (!currentVisibility) {
-      // 当前显示 base64，切换为明文
-      const plainText = base64ToPlainText(base64Value)
-      dataDisplayValues.value[index] = plainText
-      dataVisibility.value[index] = true
+    if (mode === 'base64') {
+      // 切换到 Base64 输入模式：将明文编码为 Base64
+      if (item.inputMode === 'plain' && item.value) {
+        try {
+          item.value = plainTextToBase64(item.value)
+        } catch (error) {
+          console.error('编码失败:', error)
+          ElMessage.error('编码失败，请检查输入内容')
+          return
+        }
+      }
+      item.inputMode = 'base64'
     } else {
-      // 当前显示明文，切换回 base64
-      dataDisplayValues.value[index] = base64Value
-      dataVisibility.value[index] = false
+      // 切换到明文输入模式：将 Base64 解码为明文
+      if (item.inputMode === 'base64' && item.value) {
+        try {
+          item.value = base64ToPlainText(item.value)
+        } catch (error) {
+          console.error('解码失败:', error)
+          ElMessage.error('解码失败，输入的内容可能不是有效的 Base64')
+          return
+        }
+      }
+      item.inputMode = 'plain'
     }
   }
 
@@ -843,6 +1178,7 @@
       if (hasEmptyKey) {
         return false
       }
+      // 检查所有数据项的值是否为空
       const hasEmptyValue = formData.value.data.some((item) => !item.value || !item.value.trim())
       if (hasEmptyValue) {
         return false
@@ -883,7 +1219,7 @@
     if (editMode.value === 'form') {
       try {
         await formRef.value?.validate()
-      } catch (error) {
+      } catch {
         return
       }
 
@@ -892,7 +1228,7 @@
       }
     }
 
-    // 构建 YAML 字符串
+    // 构建 YAML 字符串（formToYaml 会根据 encodingMode 自动处理编码）
     formToYaml()
 
     submitting.value = true
@@ -913,8 +1249,6 @@
 
       emit('success')
       visible.value = false
-    } catch (error: any) {
-      console.error('提交失败:', error)
     } finally {
       submitting.value = false
     }
@@ -928,33 +1262,18 @@
     formRef.value?.resetFields()
     resetFormData()
     yamlContent.value = ''
-    dataVisibility.value = {}
-    originalBase64Data.value = {}
-    dataDisplayValues.value = {}
     tlsCrtVisible.value = false
     tlsKeyVisible.value = false
     dockerPasswordVisible.value = false
     basicAuthPasswordVisible.value = false
     sshPrivateKeyVisible.value = false
+    activeNames.value = ['basic', 'data', 'labels', 'annotations']
   }
 </script>
 
 <style lang="scss" scoped>
-  .mode-switch {
-    margin-bottom: 24px;
-    display: flex;
-    justify-content: flex-end;
-
-    .radio-content {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-  }
-
-  .form-content,
-  .yaml-content {
-    max-height: 70vh;
+  .secret-form-container {
+    max-height: 65vh;
     overflow-y: auto;
     padding-right: 8px;
 
@@ -972,171 +1291,174 @@
     }
   }
 
-  .form-section {
-    margin-bottom: 24px;
-    padding: 20px;
-    background: #f5f7fa;
-    border-radius: 8px;
-    border: 1px solid #e4e7ed;
+  .secret-form {
+    :deep(.form-collapse) {
+      border: none;
+      background: transparent;
 
-    &:last-child {
-      margin-bottom: 0;
-    }
+      .el-collapse-item {
+        background: #fff;
+        border: 1px solid #dcdfe6;
+        border-radius: 4px;
+        margin-bottom: 12px;
+        overflow: hidden;
 
-    .section-header {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 16px;
-      padding-bottom: 12px;
-      border-bottom: 2px solid #e4e7ed;
-      font-size: 15px;
-      font-weight: 600;
-      color: #303133;
+        &.is-active {
+          border-color: #409eff;
+        }
 
-      .section-required {
-        color: #f56c6c;
-        font-size: 16px;
+        &:last-child {
+          margin-bottom: 0;
+        }
       }
 
-      .section-desc {
-        margin-left: auto;
-        font-size: 13px;
-        font-weight: 400;
-        color: #909399;
-      }
-    }
+      .el-collapse-item__header {
+        height: 48px;
+        line-height: 48px;
+        background: #f5f7fa;
+        border-bottom: 1px solid #e4e7ed;
+        padding: 0 16px;
+        font-size: 14px;
+        font-weight: 500;
+        color: #303133;
+        transition: all 0.3s;
 
-    :deep(.el-form-item) {
-      margin-bottom: 20px;
+        &:hover {
+          background: #ecf5ff;
+        }
 
-      &:last-child {
-        margin-bottom: 0;
-      }
-    }
+        .el-collapse-item__arrow {
+          margin-right: 8px;
+          color: #909399;
+          transition: transform 0.3s;
+        }
 
-    // 确保所有输入框都是 100% 宽度
-    :deep(.el-input),
-    :deep(.el-textarea),
-    :deep(.el-select) {
-      width: 100%;
-    }
-
-    :deep(.el-input__inner),
-    :deep(.el-textarea__inner) {
-      width: 100% !important;
-    }
-  }
-
-  .key-value-list {
-    .key-value-item {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 12px;
-      padding: 12px;
-      background: white;
-      border-radius: 6px;
-      border: 1px solid #dcdfe6;
-      transition: all 0.3s;
-
-      &:hover {
-        border-color: #67c23a;
-        box-shadow: 0 2px 8px rgba(103, 194, 58, 0.1);
+        &.is-active {
+          .el-collapse-item__arrow {
+            transform: rotate(90deg);
+            color: #409eff;
+          }
+        }
       }
 
-      .key-input {
-        flex: 0 0 300px;
-        width: 300px;
+      .el-collapse-item__wrap {
+        background: #fff;
+        border-bottom: none;
       }
 
-      .separator {
-        flex-shrink: 0;
-        color: #909399;
-        font-weight: 600;
-        font-size: 16px;
-      }
-
-      .value-input {
-        flex: 1;
-        min-width: 0;
-      }
-
-      :deep(.el-input__inner) {
-        width: 100% !important;
+      .el-collapse-item__content {
+        padding: 0;
       }
     }
-  }
 
-  .data-list {
-    .data-item {
-      margin-bottom: 16px;
-      padding: 16px;
-      background: white;
-      border-radius: 6px;
-      border: 1px solid #dcdfe6;
-      transition: all 0.3s;
-
-      &:hover {
-        border-color: #67c23a;
-        box-shadow: 0 2px 8px rgba(103, 194, 58, 0.1);
-      }
-
-      .data-header {
+    .collapse-section-item {
+      .collapse-title {
         display: flex;
         align-items: center;
-        gap: 12px;
-        margin-bottom: 12px;
-
-        .data-key-input {
-          flex: 1;
-        }
-      }
-
-      .data-value-input {
-        width: 100% !important;
-
-        :deep(.el-input__inner) {
-          width: 100% !important;
-        }
-
-        :deep(.el-textarea__inner) {
-          font-family: 'Courier New', Courier, monospace;
-          font-size: 13px;
-          width: 100% !important;
-          min-height: 100px !important;
-        }
-      }
-
-      .data-value-wrapper {
-        display: flex;
-        align-items: flex-start;
-        gap: 8px;
         width: 100%;
 
-        .data-value-input {
+        .title-icon {
+          margin-right: 8px;
+          font-size: 16px;
+          color: #409eff;
+        }
+
+        span {
           flex: 1;
-          width: 100% !important;
+        }
+      }
+    }
 
-          :deep(.el-input__inner) {
-            font-family: 'Courier New', Courier, monospace;
-            font-size: 13px;
-            background: #f5f7fa;
-            width: 100% !important;
+    .collapse-content {
+      padding: 20px 24px;
+    }
+  }
+
+  // 数据列表样式
+  .data-list {
+    margin-bottom: 12px;
+
+    .data-collapse-item {
+      margin-bottom: 8px;
+      background: white;
+      border-radius: 4px;
+      border: 1px solid #dcdfe6;
+
+      :deep(.el-collapse-item__header) {
+        padding: 8px 12px;
+        background: white;
+        border: none;
+        border-radius: 4px;
+
+        &:hover {
+          background: #f5f7fa;
+        }
+      }
+
+      :deep(.el-collapse-item__wrap) {
+        border: none;
+      }
+
+      :deep(.el-collapse-item__content) {
+        padding: 12px;
+        padding-top: 0;
+      }
+
+      .collapse-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        padding-right: 8px;
+
+        .title-left {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex: 1;
+          min-width: 0;
+
+          .data-key {
+            font-weight: 500;
+            color: #303133;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
           }
+        }
+      }
 
+      .data-item-content {
+        .data-value-textarea {
           :deep(.el-textarea__inner) {
             font-family: 'Courier New', Courier, monospace;
             font-size: 13px;
-            background: #f5f7fa;
-            width: 100% !important;
-            min-height: 100px !important;
+            line-height: 1.6;
           }
         }
 
-        .visibility-btn {
-          flex-shrink: 0;
-          margin-top: 0;
+        .value-info {
+          margin-top: 4px;
+          font-size: 12px;
+          color: #909399;
+          text-align: right;
+        }
+
+        .data-value-wrapper {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+          width: 100%;
+
+          .data-value-textarea {
+            flex: 1;
+          }
+
+          .input-mode-toggle {
+            display: flex;
+            gap: 8px;
+            justify-content: flex-end;
+          }
         }
       }
     }
@@ -1152,7 +1474,6 @@
     :deep(.el-input),
     :deep(.el-textarea) {
       flex: 1;
-      width: 100%;
     }
 
     .visibility-toggle-btn {
@@ -1160,27 +1481,10 @@
       margin-top: 4px;
     }
 
-    :deep(.el-textarea__inner) {
-      min-height: 200px !important;
-      width: 100% !important;
-      resize: vertical;
-    }
-
-    :deep(.el-input__inner) {
-      width: 100% !important;
-    }
-
-    // 密码模式：将文本显示为圆点
     :deep(.password-mode .el-textarea__inner) {
       -webkit-text-security: disc;
       font-family: 'Courier New', Courier, monospace;
       letter-spacing: 2px;
     }
-  }
-
-  .dialog-footer {
-    display: flex;
-    gap: 12px;
-    justify-content: flex-end;
   }
 </style>

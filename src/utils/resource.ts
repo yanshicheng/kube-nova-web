@@ -108,10 +108,18 @@ export function parseMemory(str: string | number | undefined | null): ParsedReso
     // 转换为 Bytes，然后让下面的逻辑重新分配最佳单位
     let bytes = 0
     switch (decimalUnit) {
-      case 'K': bytes = value * 1000; break
-      case 'M': bytes = value * 1000 * 1000; break
-      case 'G': bytes = value * 1000 * 1000 * 1000; break
-      case 'T': bytes = value * 1000 * 1000 * 1000 * 1000; break
+      case 'K':
+        bytes = value * 1000
+        break
+      case 'M':
+        bytes = value * 1000 * 1000
+        break
+      case 'G':
+        bytes = value * 1000 * 1000 * 1000
+        break
+      case 'T':
+        bytes = value * 1000 * 1000 * 1000 * 1000
+        break
     }
     // 递归调用自己来格式化 Bytes 为 Ki/Mi/Gi
     return parseMemory(bytes)
@@ -159,10 +167,18 @@ export function getMemoryInBytes(str: string | number | undefined | null): numbe
   let multiplier = 1
 
   switch (parsed.unit) {
-    case 'Ti': multiplier = Math.pow(base, 4); break;
-    case 'Gi': multiplier = Math.pow(base, 3); break;
-    case 'Mi': multiplier = Math.pow(base, 2); break;
-    case 'Ki': multiplier = base; break;
+    case 'Ti':
+      multiplier = Math.pow(base, 4)
+      break
+    case 'Gi':
+      multiplier = Math.pow(base, 3)
+      break
+    case 'Mi':
+      multiplier = Math.pow(base, 2)
+      break
+    case 'Ki':
+      multiplier = base
+      break
   }
 
   return parsed.value * multiplier
@@ -334,8 +350,7 @@ export function normalizeMemory(input: string | number | undefined | null): stri
   const binaryMatch = strValue.match(/^(\d+(?:\.\d+)?)\s*(Ki|Mi|Gi|Ti)$/i)
   if (binaryMatch) {
     const num = trimTrailingZeros(binaryMatch[1])
-    const unit = (binaryMatch[2].charAt(0).toUpperCase() +
-      binaryMatch[2].charAt(1).toLowerCase())
+    const unit = binaryMatch[2].charAt(0).toUpperCase() + binaryMatch[2].charAt(1).toLowerCase()
     return `${num}${unit}`
   }
 
@@ -348,10 +363,18 @@ export function normalizeMemory(input: string | number | undefined | null): stri
     // 直接换单位，不换算！
     let binaryUnit = ''
     switch (decimalUnit) {
-      case 'K': binaryUnit = 'Ki'; break
-      case 'M': binaryUnit = 'Mi'; break
-      case 'G': binaryUnit = 'Gi'; break
-      case 'T': binaryUnit = 'Ti'; break
+      case 'K':
+        binaryUnit = 'Ki'
+        break
+      case 'M':
+        binaryUnit = 'Mi'
+        break
+      case 'G':
+        binaryUnit = 'Gi'
+        break
+      case 'T':
+        binaryUnit = 'Ti'
+        break
     }
 
     return `${num}${binaryUnit}`

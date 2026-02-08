@@ -2,17 +2,18 @@
   <div class="resource-quota-monitor" v-loading="loading">
     <Transition name="fade">
       <div v-if="hasData" class="monitor-card">
+        <!-- 卡片头部 -->
         <div class="card-header">
-          <div class="header-left">
-            <div class="icon-wrapper">
-              <svg viewBox="0 0 24 24" width="24" height="24">
+          <div class="header-info">
+            <div class="icon-badge quota">
+              <svg viewBox="0 0 24 24" width="22" height="22">
                 <path
                   fill="currentColor"
                   d="M19,3H14.82C14.4,1.84 13.3,1 12,1C10.7,1 9.6,1.84 9.18,3H5C3.9,3 3,3.9 3,5V19C3,20.1 3.9,21 5,21H19C20.1,21 21,20.1 21,19V5C21,3.9 20.1,3 19,3M12,3C12.55,3 13,3.45 13,4C13,4.55 12.55,5 12,5C11.45,5 11,4.55 11,4C11,3.45 11.45,3 12,3M7,7H17V5H19V19H5V5H7V7M12,17L17,12L15.59,10.59L12,14.17L9.91,12.09L8.5,13.5L12,17Z"
                 />
               </svg>
             </div>
-            <div class="header-title">
+            <div>
               <h3>资源配额</h3>
               <p>Namespace 配额使用情况</p>
             </div>
@@ -33,10 +34,12 @@
           </div>
         </div>
 
+        <!-- 内容区域 -->
         <div class="content-wrapper">
+          <!-- 主要资源配额卡片 -->
           <div class="quota-grid">
             <!-- CPU 配额 -->
-            <div class="quota-item">
+            <div class="quota-item" :class="getQuotaLevel(quotaData?.cpu?.usagePercent)">
               <div class="quota-header">
                 <div class="quota-icon cpu">
                   <svg viewBox="0 0 24 24" width="20" height="20">
@@ -47,7 +50,39 @@
                   </svg>
                 </div>
                 <span class="quota-name">CPU 配额</span>
+                <div class="quota-status" :class="getQuotaLevel(quotaData?.cpu?.usagePercent)">
+                  <svg
+                    v-if="(quotaData?.cpu?.usagePercent || 0) >= 90"
+                    viewBox="0 0 24 24"
+                    width="14"
+                    height="14"
+                  >
+                    <path
+                      fill="currentColor"
+                      d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"
+                    />
+                  </svg>
+                  <svg
+                    v-else-if="(quotaData?.cpu?.usagePercent || 0) >= 70"
+                    viewBox="0 0 24 24"
+                    width="14"
+                    height="14"
+                  >
+                    <path
+                      fill="currentColor"
+                      d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"
+                    />
+                  </svg>
+                  <svg v-else viewBox="0 0 24 24" width="14" height="14">
+                    <path
+                      fill="currentColor"
+                      d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"
+                    />
+                  </svg>
+                  <span>{{ getQuotaStatusText(quotaData?.cpu?.usagePercent) }}</span>
+                </div>
               </div>
+
               <div class="quota-values">
                 <div class="value-item">
                   <span class="value-label">已使用</span>
@@ -59,28 +94,23 @@
                   <span class="value-number">{{ formatCores(quotaData?.cpu?.hard) }}</span>
                 </div>
               </div>
+
               <div class="quota-progress">
-                <ElProgress
-                  :percentage="quotaData?.cpu?.usagePercent || 0"
-                  :color="getQuotaColor(quotaData?.cpu?.usagePercent)"
-                  :stroke-width="12"
-                  :show-text="false"
-                />
-              </div>
-              <div class="quota-status" :class="getQuotaLevel(quotaData?.cpu?.usagePercent)">
-                <ElIcon v-if="quotaData && quotaData.cpu && quotaData.cpu.usagePercent >= 90"
-                  ><Warning
-                /></ElIcon>
-                <ElIcon v-else-if="quotaData && quotaData.cpu && quotaData.cpu.usagePercent >= 70"
-                  ><InfoFilled
-                /></ElIcon>
-                <ElIcon v-else><CircleCheck /></ElIcon>
-                <span>{{ getQuotaStatusText(quotaData?.cpu?.usagePercent) }}</span>
+                <div class="progress-bar">
+                  <div
+                    class="progress-fill"
+                    :class="getQuotaLevel(quotaData?.cpu?.usagePercent)"
+                    :style="{ width: Math.min(quotaData?.cpu?.usagePercent || 0, 100) + '%' }"
+                  ></div>
+                </div>
+                <span class="progress-text">{{
+                  formatPercentage(quotaData?.cpu?.usagePercent)
+                }}</span>
               </div>
             </div>
 
             <!-- 内存配额 -->
-            <div class="quota-item">
+            <div class="quota-item" :class="getQuotaLevel(quotaData?.memory?.usagePercent)">
               <div class="quota-header">
                 <div class="quota-icon memory">
                   <svg viewBox="0 0 24 24" width="20" height="20">
@@ -91,7 +121,39 @@
                   </svg>
                 </div>
                 <span class="quota-name">内存配额</span>
+                <div class="quota-status" :class="getQuotaLevel(quotaData?.memory?.usagePercent)">
+                  <svg
+                    v-if="(quotaData?.memory?.usagePercent || 0) >= 90"
+                    viewBox="0 0 24 24"
+                    width="14"
+                    height="14"
+                  >
+                    <path
+                      fill="currentColor"
+                      d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"
+                    />
+                  </svg>
+                  <svg
+                    v-else-if="(quotaData?.memory?.usagePercent || 0) >= 70"
+                    viewBox="0 0 24 24"
+                    width="14"
+                    height="14"
+                  >
+                    <path
+                      fill="currentColor"
+                      d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"
+                    />
+                  </svg>
+                  <svg v-else viewBox="0 0 24 24" width="14" height="14">
+                    <path
+                      fill="currentColor"
+                      d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"
+                    />
+                  </svg>
+                  <span>{{ getQuotaStatusText(quotaData?.memory?.usagePercent) }}</span>
+                </div>
               </div>
+
               <div class="quota-values">
                 <div class="value-item">
                   <span class="value-label">已使用</span>
@@ -103,29 +165,23 @@
                   <span class="value-number">{{ formatBytes(quotaData?.memory?.hard) }}</span>
                 </div>
               </div>
+
               <div class="quota-progress">
-                <ElProgress
-                  :percentage="quotaData?.memory?.usagePercent || 0"
-                  :color="getQuotaColor(quotaData?.memory?.usagePercent)"
-                  :stroke-width="12"
-                  :show-text="false"
-                />
-              </div>
-              <div class="quota-status" :class="getQuotaLevel(quotaData?.memory?.usagePercent)">
-                <ElIcon v-if="quotaData && quotaData.memory && quotaData.memory.usagePercent >= 90"
-                  ><Warning
-                /></ElIcon>
-                <ElIcon
-                  v-else-if="quotaData && quotaData.memory && quotaData.memory.usagePercent >= 70"
-                  ><InfoFilled
-                /></ElIcon>
-                <ElIcon v-else><CircleCheck /></ElIcon>
-                <span>{{ getQuotaStatusText(quotaData?.memory?.usagePercent) }}</span>
+                <div class="progress-bar">
+                  <div
+                    class="progress-fill"
+                    :class="getQuotaLevel(quotaData?.memory?.usagePercent)"
+                    :style="{ width: Math.min(quotaData?.memory?.usagePercent || 0, 100) + '%' }"
+                  ></div>
+                </div>
+                <span class="progress-text">{{
+                  formatPercentage(quotaData?.memory?.usagePercent)
+                }}</span>
               </div>
             </div>
 
             <!-- Pods 配额 -->
-            <div class="quota-item">
+            <div class="quota-item" :class="getQuotaLevel(quotaData?.pods?.usagePercent)">
               <div class="quota-header">
                 <div class="quota-icon pods">
                   <svg viewBox="0 0 24 24" width="20" height="20">
@@ -136,7 +192,39 @@
                   </svg>
                 </div>
                 <span class="quota-name">Pods 配额</span>
+                <div class="quota-status" :class="getQuotaLevel(quotaData?.pods?.usagePercent)">
+                  <svg
+                    v-if="(quotaData?.pods?.usagePercent || 0) >= 90"
+                    viewBox="0 0 24 24"
+                    width="14"
+                    height="14"
+                  >
+                    <path
+                      fill="currentColor"
+                      d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"
+                    />
+                  </svg>
+                  <svg
+                    v-else-if="(quotaData?.pods?.usagePercent || 0) >= 70"
+                    viewBox="0 0 24 24"
+                    width="14"
+                    height="14"
+                  >
+                    <path
+                      fill="currentColor"
+                      d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"
+                    />
+                  </svg>
+                  <svg v-else viewBox="0 0 24 24" width="14" height="14">
+                    <path
+                      fill="currentColor"
+                      d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"
+                    />
+                  </svg>
+                  <span>{{ getQuotaStatusText(quotaData?.pods?.usagePercent) }}</span>
+                </div>
               </div>
+
               <div class="quota-values">
                 <div class="value-item">
                   <span class="value-label">已使用</span>
@@ -148,23 +236,18 @@
                   <span class="value-number">{{ quotaData?.pods?.hard || 0 }}</span>
                 </div>
               </div>
+
               <div class="quota-progress">
-                <ElProgress
-                  :percentage="quotaData?.pods?.usagePercent || 0"
-                  :color="getQuotaColor(quotaData?.pods?.usagePercent)"
-                  :stroke-width="12"
-                  :show-text="false"
-                />
-              </div>
-              <div class="quota-status" :class="getQuotaLevel(quotaData?.pods?.usagePercent)">
-                <ElIcon v-if="quotaData && quotaData.pods && quotaData.pods.usagePercent >= 90"
-                  ><Warning
-                /></ElIcon>
-                <ElIcon v-else-if="quotaData && quotaData.pods && quotaData.pods.usagePercent >= 70"
-                  ><InfoFilled
-                /></ElIcon>
-                <ElIcon v-else><CircleCheck /></ElIcon>
-                <span>{{ getQuotaStatusText(quotaData?.pods?.usagePercent) }}</span>
+                <div class="progress-bar">
+                  <div
+                    class="progress-fill"
+                    :class="getQuotaLevel(quotaData?.pods?.usagePercent)"
+                    :style="{ width: Math.min(quotaData?.pods?.usagePercent || 0, 100) + '%' }"
+                  ></div>
+                </div>
+                <span class="progress-text">{{
+                  formatPercentage(quotaData?.pods?.usagePercent)
+                }}</span>
               </div>
             </div>
           </div>
@@ -175,33 +258,58 @@
             class="other-resources"
           >
             <div class="section-header">
-              <h4
-                ><ElIcon><List /></ElIcon> 其他资源配额</h4
-              >
+              <div class="section-icon">
+                <svg viewBox="0 0 24 24" width="18" height="18">
+                  <path
+                    fill="currentColor"
+                    d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"
+                  />
+                </svg>
+              </div>
+              <span class="section-title">其他资源配额</span>
+              <span class="section-count">{{ quotaData.allResources.length }} 项</span>
             </div>
+
             <div class="resources-grid">
               <div
                 v-for="resource in quotaData.allResources"
                 :key="resource.resource"
                 class="resource-item"
               >
-                <div class="resource-info">
+                <div class="resource-header">
                   <span class="resource-name">{{ resource.resource }}</span>
                   <span class="resource-usage">{{ resource.used }} / {{ resource.hard }}</span>
                 </div>
-                <ElProgress
-                  :percentage="resource.percent"
-                  :color="getQuotaColor(resource.percent)"
-                  :stroke-width="8"
-                />
+                <div class="resource-progress">
+                  <div class="progress-bar">
+                    <div
+                      class="progress-fill"
+                      :class="getQuotaLevel(resource.percent)"
+                      :style="{ width: Math.min(resource.percent, 100) + '%' }"
+                    ></div>
+                  </div>
+                  <span class="progress-text" :class="getQuotaLevel(resource.percent)">
+                    {{ resource.percent.toFixed(1) }}%
+                  </span>
+                </div>
               </div>
             </div>
           </div>
         </div>
       </div>
 
+      <!-- 空状态 -->
       <div v-else class="empty-state">
-        <ElEmpty description="暂无资源配额数据" :image-size="150" />
+        <div class="empty-icon">
+          <svg viewBox="0 0 24 24" width="64" height="64">
+            <path
+              fill="currentColor"
+              d="M19,3H14.82C14.4,1.84 13.3,1 12,1C10.7,1 9.6,1.84 9.18,3H5C3.9,3 3,3.9 3,5V19C3,20.1 3.9,21 5,21H19C20.1,21 21,20.1 21,19V5C21,3.9 20.1,3 19,3M12,3C12.55,3 13,3.45 13,4C13,4.55 12.55,5 12,5C11.45,5 11,4.55 11,4C11,3.45 11.45,3 12,3"
+            />
+          </svg>
+        </div>
+        <h3>暂无资源配额数据</h3>
+        <p>等待数据加载中...</p>
       </div>
     </Transition>
   </div>
@@ -209,7 +317,6 @@
 
 <script setup lang="ts">
   import { computed } from 'vue'
-  import { Warning, InfoFilled, CircleCheck, List } from '@element-plus/icons-vue'
   import type { NamespaceQuotaMetrics } from '@/api/console/namespace-monitor'
   import { formatBytes, formatPercentage } from '@/utils/format'
 
@@ -223,16 +330,20 @@
     loading: false
   })
 
+  // 判断是否有数据
   const hasData = computed(() => {
     return !!(props.quotaData && Object.keys(props.quotaData).length > 0)
   })
 
+  // 格式化 CPU 核心数显示
   const formatCores = (cores?: number): string => {
     if (!cores || cores === 0) return '0'
+    // 小于 1 核时显示毫核
     if (cores < 1) return `${(cores * 1000).toFixed(0)}m`
     return `${cores.toFixed(3)}`
   }
 
+  // 获取配额使用级别
   const getQuotaLevel = (percent?: number): string => {
     if (!percent) return 'safe'
     if (percent < 70) return 'safe'
@@ -240,18 +351,13 @@
     return 'critical'
   }
 
+  // 获取配额级别样式类
   const getQuotaLevelClass = (percent?: number): string => {
     const level = getQuotaLevel(percent)
     return `level-${level}`
   }
 
-  const getQuotaColor = (percent?: number): string => {
-    if (!percent) return '#67c23a'
-    if (percent < 70) return '#67c23a'
-    if (percent < 90) return '#e6a23c'
-    return '#f56c6c'
-  }
-
+  // 获取配额状态文本
   const getQuotaStatusText = (percent?: number): string => {
     if (!percent) return '充足'
     if (percent < 70) return '充足'
@@ -261,14 +367,35 @@
 </script>
 
 <style lang="scss" scoped>
+  // 颜色变量定义
+  $primary: #3b82f6;
+  $success: #10b981;
+  $warning: #f59e0b;
+  $danger: #ef4444;
+
+  $gray-50: #f9fafb;
+  $gray-100: #f3f4f6;
+  $gray-200: #e5e7eb;
+  $gray-300: #d1d5db;
+  $gray-400: #9ca3af;
+  $gray-500: #6b7280;
+  $gray-600: #4b5563;
+  $gray-700: #374151;
+  $gray-800: #1f2937;
+
+  $radius: 14px;
+  $radius-sm: 10px;
+  $radius-xs: 6px;
+
   .resource-quota-monitor {
     .monitor-card {
-      background: white;
-      border-radius: 12px;
-      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+      background: #fff;
+      border-radius: $radius;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
       overflow: hidden;
     }
 
+    // 卡片头部样式
     .card-header {
       display: flex;
       justify-content: space-between;
@@ -279,36 +406,36 @@
       flex-wrap: wrap;
       gap: 14px;
 
-      .header-left {
+      .header-info {
         display: flex;
         align-items: center;
-        gap: 12px;
+        gap: 14px;
 
-        .icon-wrapper {
-          width: 36px;
-          height: 36px;
-          border-radius: 10px;
+        .icon-badge {
+          width: 46px;
+          height: 46px;
+          border-radius: $radius-sm;
           display: flex;
           align-items: center;
           justify-content: center;
-          color: white;
-          background: linear-gradient(135deg, #fb923c 0%, #f97316 100%);
-          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+          color: #fff;
+
+          &.quota {
+            background: linear-gradient(135deg, #fb923c, #f97316);
+          }
         }
 
-        .header-title {
-          h3 {
-            margin: 0;
-            font-size: 16px;
-            font-weight: 700;
-            color: #1a202c;
-          }
+        h3 {
+          margin: 0;
+          font-size: 16px;
+          font-weight: 600;
+          color: $gray-800;
+        }
 
-          p {
-            margin: 2px 0 0;
-            font-size: 12px;
-            color: #718096;
-          }
+        p {
+          margin: 2px 0 0;
+          font-size: 12px;
+          color: $gray-500;
         }
       }
 
@@ -322,7 +449,7 @@
           border-radius: 6px;
           display: flex;
           align-items: center;
-          gap: 4px;
+          gap: 6px;
           font-size: 12px;
 
           .label {
@@ -352,182 +479,347 @@
       }
     }
 
+    // 内容区域
     .content-wrapper {
       padding: 20px;
     }
 
+    // 配额网格
     .quota-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 20px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
       margin-bottom: 24px;
 
-      .quota-item {
-        padding: 20px;
-        background: #f9fafb;
-        border-radius: 12px;
-        border: 2px solid #e5e7eb;
-        transition: all 0.3s ease;
+      @media (max-width: 1200px) {
+        grid-template-columns: repeat(2, 1fr);
+      }
 
-        &:hover {
-          border-color: #d1d5db;
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-        }
+      @media (max-width: 768px) {
+        grid-template-columns: 1fr;
+      }
+    }
 
-        .quota-header {
+    // 配额项
+    .quota-item {
+      padding: 20px;
+      background: $gray-50;
+      border-radius: $radius-sm;
+      border: 1px solid $gray-200;
+      transition: all 0.2s ease;
+
+      &:hover {
+        border-color: $gray-300;
+      }
+
+      &.safe {
+        border-left: 4px solid $success;
+      }
+
+      &.warning {
+        border-left: 4px solid $warning;
+        background: linear-gradient(135deg, #fffbeb 0%, $gray-50 100%);
+      }
+
+      &.critical {
+        border-left: 4px solid $danger;
+        background: linear-gradient(135deg, #fef2f2 0%, $gray-50 100%);
+      }
+
+      .quota-header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 16px;
+
+        .quota-icon {
+          width: 36px;
+          height: 36px;
+          border-radius: $radius-xs;
           display: flex;
           align-items: center;
-          gap: 10px;
-          margin-bottom: 16px;
+          justify-content: center;
+          color: #fff;
 
-          .quota-icon {
-            width: 36px;
-            height: 36px;
-            border-radius: 8px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-
-            &.cpu {
-              background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            }
-
-            &.memory {
-              background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-            }
-
-            &.pods {
-              background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
-            }
+          &.cpu {
+            background: linear-gradient(135deg, #667eea, #764ba2);
           }
 
-          .quota-name {
-            font-size: 15px;
-            font-weight: 600;
-            color: #303133;
+          &.memory {
+            background: linear-gradient(135deg, #f093fb, #f5576c);
+          }
+
+          &.pods {
+            background: linear-gradient(135deg, #4facfe, #00f2fe);
           }
         }
 
-        .quota-values {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          margin-bottom: 12px;
-          padding: 12px;
-          background: white;
-          border-radius: 8px;
-
-          .value-item {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-
-            .value-label {
-              font-size: 12px;
-              color: #909399;
-            }
-
-            .value-number {
-              font-size: 18px;
-              font-weight: 700;
-              color: #303133;
-            }
-          }
-
-          .value-divider {
-            font-size: 20px;
-            color: #dcdfe6;
-            font-weight: 300;
-          }
-        }
-
-        .quota-progress {
-          margin-bottom: 12px;
+        .quota-name {
+          font-size: 14px;
+          font-weight: 600;
+          color: $gray-700;
+          flex: 1;
         }
 
         .quota-status {
           display: flex;
           align-items: center;
-          gap: 6px;
-          font-size: 13px;
-          font-weight: 500;
+          gap: 4px;
+          padding: 4px 10px;
+          border-radius: 12px;
+          font-size: 11px;
+          font-weight: 600;
 
           &.safe {
-            color: #67c23a;
+            background: rgba($success, 0.1);
+            color: #059669;
           }
 
           &.warning {
-            color: #e6a23c;
+            background: rgba($warning, 0.1);
+            color: #d97706;
           }
 
           &.critical {
-            color: #f56c6c;
+            background: rgba($danger, 0.1);
+            color: #dc2626;
           }
+        }
+      }
+
+      .quota-values {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 16px;
+        padding: 14px;
+        background: #fff;
+        border-radius: $radius-xs;
+        border: 1px solid $gray-200;
+
+        .value-item {
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+
+          .value-label {
+            font-size: 11px;
+            color: $gray-400;
+          }
+
+          .value-number {
+            font-size: 18px;
+            font-weight: 700;
+            color: $gray-800;
+          }
+        }
+
+        .value-divider {
+          font-size: 20px;
+          color: $gray-300;
+          font-weight: 300;
+        }
+      }
+
+      .quota-progress {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+
+        .progress-bar {
+          flex: 1;
+          height: 8px;
+          background: $gray-200;
+          border-radius: 4px;
+          overflow: hidden;
+
+          .progress-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.4s ease;
+
+            &.safe {
+              background: linear-gradient(90deg, $success, #34d399);
+            }
+
+            &.warning {
+              background: linear-gradient(90deg, $warning, #fbbf24);
+            }
+
+            &.critical {
+              background: linear-gradient(90deg, $danger, #f87171);
+            }
+          }
+        }
+
+        .progress-text {
+          font-size: 13px;
+          font-weight: 600;
+          color: $gray-600;
+          min-width: 50px;
+          text-align: right;
         }
       }
     }
 
+    // 其他资源配额
     .other-resources {
       .section-header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
         margin-bottom: 16px;
         padding-bottom: 12px;
-        border-bottom: 2px solid #e6e9f0;
+        border-bottom: 1px solid $gray-200;
 
-        h4 {
-          margin: 0;
-          font-size: 15px;
-          font-weight: 600;
-          color: #303133;
+        .section-icon {
+          width: 32px;
+          height: 32px;
+          border-radius: $radius-xs;
+          background: linear-gradient(135deg, #e0e7ff, #c7d2fe);
           display: flex;
           align-items: center;
-          gap: 8px;
+          justify-content: center;
+          color: #4c51bf;
+        }
+
+        .section-title {
+          font-size: 14px;
+          font-weight: 600;
+          color: $gray-700;
+        }
+
+        .section-count {
+          margin-left: auto;
+          font-size: 12px;
+          color: $gray-500;
+          background: $gray-100;
+          padding: 4px 10px;
+          border-radius: 12px;
         }
       }
 
       .resources-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-        gap: 16px;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 14px;
 
         .resource-item {
-          padding: 16px;
-          background: #f9fafb;
-          border-radius: 8px;
-          border: 1px solid #e5e7eb;
+          padding: 14px;
+          background: $gray-50;
+          border-radius: $radius-xs;
+          border: 1px solid $gray-200;
+          transition: all 0.2s ease;
 
-          .resource-info {
+          &:hover {
+            border-color: $gray-300;
+          }
+
+          .resource-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 12px;
+            margin-bottom: 10px;
 
             .resource-name {
-              font-size: 14px;
-              font-weight: 500;
-              color: #303133;
+              font-size: 13px;
+              font-weight: 600;
+              color: $gray-700;
             }
 
             .resource-usage {
-              font-size: 13px;
-              color: #606266;
+              font-size: 12px;
+              color: $gray-500;
+              font-weight: 500;
+            }
+          }
+
+          .resource-progress {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+
+            .progress-bar {
+              flex: 1;
+              height: 6px;
+              background: $gray-200;
+              border-radius: 3px;
+              overflow: hidden;
+
+              .progress-fill {
+                height: 100%;
+                border-radius: 3px;
+                transition: width 0.4s ease;
+
+                &.safe {
+                  background: $success;
+                }
+
+                &.warning {
+                  background: $warning;
+                }
+
+                &.critical {
+                  background: $danger;
+                }
+              }
+            }
+
+            .progress-text {
+              font-size: 11px;
               font-weight: 600;
+              min-width: 40px;
+              text-align: right;
+
+              &.safe {
+                color: #059669;
+              }
+
+              &.warning {
+                color: #d97706;
+              }
+
+              &.critical {
+                color: #dc2626;
+              }
             }
           }
         }
       }
     }
 
+    // 空状态
     .empty-state {
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
       min-height: 300px;
-      background: white;
-      border-radius: 12px;
+      background: #fff;
+      border-radius: $radius;
+      padding: 60px 40px;
+
+      .empty-icon {
+        color: $gray-300;
+        margin-bottom: 20px;
+      }
+
+      h3 {
+        margin: 0 0 10px;
+        font-size: 16px;
+        color: $gray-600;
+        font-weight: 500;
+      }
+
+      p {
+        margin: 0;
+        font-size: 13px;
+        color: $gray-400;
+      }
     }
   }
 
+  // 过渡动画
   .fade-enter-active,
   .fade-leave-active {
     transition: opacity 0.3s ease;
@@ -536,17 +828,5 @@
   .fade-enter-from,
   .fade-leave-to {
     opacity: 0;
-  }
-
-  @media (max-width: 768px) {
-    .resource-quota-monitor {
-      .quota-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .other-resources .resources-grid {
-        grid-template-columns: 1fr;
-      }
-    }
   }
 </style>

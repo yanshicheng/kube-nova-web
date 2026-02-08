@@ -29,7 +29,7 @@
       </div>
     </div>
 
-    <ElForm ref="formRef" :model="formData" label-width="200px">
+    <ElForm ref="formRef" :model="formData" label-width="180px">
       <!-- Pod 级别限制 -->
       <div class="form-section">
         <div class="section-header">
@@ -51,33 +51,6 @@
             </ElFormItem>
           </ElCol>
           <ElCol :span="12">
-            <ElFormItem label="Pod 最大内存">
-              <ResourceInput
-                v-model="formData.podMaxMemory"
-                type="memory"
-                :min="0.1"
-                :max="1000"
-                @update:model-value="handleChange"
-              />
-              <div class="form-tip">单个 Pod 可使用的最大内存</div>
-            </ElFormItem>
-          </ElCol>
-        </ElRow>
-
-        <ElRow :gutter="20">
-          <ElCol :span="12">
-            <ElFormItem label="Pod 最大临时存储">
-              <ResourceInput
-                v-model="formData.podMaxEphemeralStorage"
-                type="memory"
-                :min="0.1"
-                :max="1000"
-                @update:model-value="handleChange"
-              />
-              <div class="form-tip">单个 Pod 可使用的最大临时存储</div>
-            </ElFormItem>
-          </ElCol>
-          <ElCol :span="12">
             <ElFormItem label="Pod 最小 CPU">
               <ResourceInput
                 v-model="formData.podMinCpu"
@@ -94,6 +67,18 @@
 
         <ElRow :gutter="20">
           <ElCol :span="12">
+            <ElFormItem label="Pod 最大内存">
+              <ResourceInput
+                v-model="formData.podMaxMemory"
+                type="memory"
+                :min="0.1"
+                :max="1000"
+                @update:model-value="handleChange"
+              />
+              <div class="form-tip">单个 Pod 可使用的最大内存</div>
+            </ElFormItem>
+          </ElCol>
+          <ElCol :span="12">
             <ElFormItem label="Pod 最小内存">
               <ResourceInput
                 v-model="formData.podMinMemory"
@@ -104,6 +89,21 @@
                 @update:model-value="handleChange"
               />
               <div class="form-tip">Pod 必须请求的最小内存</div>
+            </ElFormItem>
+          </ElCol>
+        </ElRow>
+
+        <ElRow :gutter="20">
+          <ElCol :span="12">
+            <ElFormItem label="Pod 最大临时存储">
+              <ResourceInput
+                v-model="formData.podMaxEphemeralStorage"
+                type="memory"
+                :min="0.1"
+                :max="1000"
+                @update:model-value="handleChange"
+              />
+              <div class="form-tip">单个 Pod 可使用的最大临时存储</div>
             </ElFormItem>
           </ElCol>
           <ElCol :span="12">
@@ -143,33 +143,6 @@
             </ElFormItem>
           </ElCol>
           <ElCol :span="12">
-            <ElFormItem label="容器最大内存">
-              <ResourceInput
-                v-model="formData.containerMaxMemory"
-                type="memory"
-                :min="0.1"
-                :max="1000"
-                @update:model-value="handleChange"
-              />
-              <div class="form-tip">单个容器可使用的最大内存</div>
-            </ElFormItem>
-          </ElCol>
-        </ElRow>
-
-        <ElRow :gutter="20">
-          <ElCol :span="12">
-            <ElFormItem label="容器最大临时存储">
-              <ResourceInput
-                v-model="formData.containerMaxEphemeralStorage"
-                type="memory"
-                :min="0.1"
-                :max="1000"
-                @update:model-value="handleChange"
-              />
-              <div class="form-tip">单个容器可使用的最大临时存储</div>
-            </ElFormItem>
-          </ElCol>
-          <ElCol :span="12">
             <ElFormItem label="容器最小 CPU">
               <ResourceInput
                 v-model="formData.containerMinCpu"
@@ -186,6 +159,18 @@
 
         <ElRow :gutter="20">
           <ElCol :span="12">
+            <ElFormItem label="容器最大内存">
+              <ResourceInput
+                v-model="formData.containerMaxMemory"
+                type="memory"
+                :min="0.1"
+                :max="1000"
+                @update:model-value="handleChange"
+              />
+              <div class="form-tip">单个容器可使用的最大内存</div>
+            </ElFormItem>
+          </ElCol>
+          <ElCol :span="12">
             <ElFormItem label="容器最小内存">
               <ResourceInput
                 v-model="formData.containerMinMemory"
@@ -196,6 +181,21 @@
                 @update:model-value="handleChange"
               />
               <div class="form-tip">容器必须请求的最小内存</div>
+            </ElFormItem>
+          </ElCol>
+        </ElRow>
+
+        <ElRow :gutter="20">
+          <ElCol :span="12">
+            <ElFormItem label="容器最大临时存储">
+              <ResourceInput
+                v-model="formData.containerMaxEphemeralStorage"
+                type="memory"
+                :min="0.1"
+                :max="1000"
+                @update:model-value="handleChange"
+              />
+              <div class="form-tip">单个容器可使用的最大临时存储</div>
             </ElFormItem>
           </ElCol>
           <ElCol :span="12">
@@ -235,33 +235,6 @@
             </ElFormItem>
           </ElCol>
           <ElCol :span="12">
-            <ElFormItem label="默认内存限制">
-              <ResourceInput
-                v-model="formData.containerDefaultMemory"
-                type="memory"
-                :min="0.01"
-                :max="100"
-                @update:model-value="handleChange"
-              />
-              <div class="form-tip">未指定时的默认内存 limit</div>
-            </ElFormItem>
-          </ElCol>
-        </ElRow>
-
-        <ElRow :gutter="20">
-          <ElCol :span="12">
-            <ElFormItem label="默认临时存储限制">
-              <ResourceInput
-                v-model="formData.containerDefaultEphemeralStorage"
-                type="memory"
-                :min="0.01"
-                :max="100"
-                @update:model-value="handleChange"
-              />
-              <div class="form-tip">未指定时的默认临时存储 limit</div>
-            </ElFormItem>
-          </ElCol>
-          <ElCol :span="12">
             <ElFormItem label="默认 CPU 请求">
               <ResourceInput
                 v-model="formData.containerDefaultRequestCpu"
@@ -277,6 +250,18 @@
 
         <ElRow :gutter="20">
           <ElCol :span="12">
+            <ElFormItem label="默认内存限制">
+              <ResourceInput
+                v-model="formData.containerDefaultMemory"
+                type="memory"
+                :min="0.01"
+                :max="100"
+                @update:model-value="handleChange"
+              />
+              <div class="form-tip">未指定时的默认内存 limit</div>
+            </ElFormItem>
+          </ElCol>
+          <ElCol :span="12">
             <ElFormItem label="默认内存请求">
               <ResourceInput
                 v-model="formData.containerDefaultRequestMemory"
@@ -286,6 +271,21 @@
                 @update:model-value="handleChange"
               />
               <div class="form-tip">未指定时的默认内存 request</div>
+            </ElFormItem>
+          </ElCol>
+        </ElRow>
+
+        <ElRow :gutter="20">
+          <ElCol :span="12">
+            <ElFormItem label="默认临时存储限制">
+              <ResourceInput
+                v-model="formData.containerDefaultEphemeralStorage"
+                type="memory"
+                :min="0.01"
+                :max="100"
+                @update:model-value="handleChange"
+              />
+              <div class="form-tip">未指定时的默认临时存储 limit</div>
             </ElFormItem>
           </ElCol>
           <ElCol :span="12">
@@ -344,15 +344,15 @@
       config: {
         podMaxCpu: '20',
         podMaxMemory: '60Gi',
-        podMaxEphemeralStorage: '100Gi',
+        podMaxEphemeralStorage: '200Gi',
         podMinCpu: '10m',
-        podMinMemory: '64Mi',
-        podMinEphemeralStorage: '50Mi',
+        podMinMemory: '10Mi',
+        podMinEphemeralStorage: '10Mi',
         containerMaxCpu: '10',
         containerMaxMemory: '35Gi',
         containerMaxEphemeralStorage: '100Gi',
         containerMinCpu: '10m',
-        containerMinMemory: '32Mi',
+        containerMinMemory: '10Mi',
         containerMinEphemeralStorage: '10Mi',
         containerDefaultCpu: '500m',
         containerDefaultMemory: '512Mi',
@@ -367,19 +367,19 @@
       description: '适合一般生产环境，平衡性能与资源，满足大部分业务需求',
       config: {
         podMaxCpu: '30',
-        podMaxMemory: '64Gi',
-        podMaxEphemeralStorage: '200Gi',
+        podMaxMemory: '128Gi',
+        podMaxEphemeralStorage: '2000Gi',
         podMinCpu: '10m',
-        podMinMemory: '128Mi',
-        podMinEphemeralStorage: '100Mi',
+        podMinMemory: '10Mi',
+        podMinEphemeralStorage: '10Mi',
         containerMaxCpu: '20',
         containerMaxMemory: '50Gi',
-        containerMaxEphemeralStorage: '100Gi',
+        containerMaxEphemeralStorage: '200Gi',
         containerMinCpu: '10m',
-        containerMinMemory: '64Mi',
-        containerMinEphemeralStorage: '50Mi',
-        containerDefaultCpu: '1',
-        containerDefaultMemory: '1Gi',
+        containerMinMemory: '10Mi',
+        containerMinEphemeralStorage: '10Mi',
+        containerDefaultCpu: '500m',
+        containerDefaultMemory: '512Mi',
         containerDefaultEphemeralStorage: '1Gi',
         containerDefaultRequestCpu: '500m',
         containerDefaultRequestMemory: '512Mi',
@@ -390,24 +390,24 @@
       name: '大型应用',
       description: '适合高负载生产环境，资源充足，适合大规模应用和高并发场景',
       config: {
-        podMaxCpu: '30',
-        podMaxMemory: '100Gi',
-        podMaxEphemeralStorage: '500Gi',
+        podMaxCpu: '100',
+        podMaxMemory: '256Gi',
+        podMaxEphemeralStorage: '1000Gi',
         podMinCpu: '100m',
         podMinMemory: '256Mi',
         podMinEphemeralStorage: '500Mi',
-        containerMaxCpu: '30',
-        containerMaxMemory: '50Gi',
-        containerMaxEphemeralStorage: '200Gi',
-        containerMinCpu: '100m',
-        containerMinMemory: '128Mi',
-        containerMinEphemeralStorage: '100Mi',
-        containerDefaultCpu: '1',
-        containerDefaultMemory: '1Gi',
-        containerDefaultEphemeralStorage: '10Gi',
-        containerDefaultRequestCpu: '1',
-        containerDefaultRequestMemory: '1Gi',
-        containerDefaultRequestEphemeralStorage: '10Gi'
+        containerMaxCpu: '60',
+        containerMaxMemory: '1280Gi',
+        containerMaxEphemeralStorage: '500Gi',
+        containerMinCpu: '10m',
+        containerMinMemory: '10Mi',
+        containerMinEphemeralStorage: '10Mi',
+        containerDefaultCpu: '500m',
+        containerDefaultMemory: '512Mi',
+        containerDefaultEphemeralStorage: '1Gi',
+        containerDefaultRequestCpu: '500m',
+        containerDefaultRequestMemory: '512Mi',
+        containerDefaultRequestEphemeralStorage: '1Gi'
       }
     },
     custom: {

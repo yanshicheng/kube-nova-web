@@ -55,10 +55,7 @@
               show-word-limit
             >
               <template #suffix>
-                <ElTooltip
-                  content="小写字母、数字、连字符，以字母或数字开头结尾"
-                  placement="top"
-                >
+                <ElTooltip content="小写字母、数字、连字符，以字母或数字开头结尾" placement="top">
                   <HelpCircle :size="13" class="help-icon" />
                 </ElTooltip>
               </template>
@@ -96,9 +93,12 @@
               </ElFormItem>
 
               <ElFormItem label="名称" prop="roleRef.name" required>
-                <ElInput
+                <ResourceAutocomplete
                   v-model="formData.roleRef.name"
-                  placeholder="角色名称"
+                  resource-type="role"
+                  :workspace="workspace"
+                  :role-kind="formData.roleRef.kind"
+                  placeholder="输入或选择角色名称"
                   :disabled="dialogType === 'edit'"
                 />
               </ElFormItem>
@@ -131,11 +131,7 @@
           </div>
 
           <div v-if="formData.subjects.length > 0" class="subjects-list">
-            <div
-              v-for="(subject, index) in formData.subjects"
-              :key="index"
-              class="subject-card"
-            >
+            <div v-for="(subject, index) in formData.subjects" :key="index" class="subject-card">
               <div class="subject-card-header">
                 <span>主体 {{ index + 1 }}</span>
                 <ElButton
@@ -166,7 +162,14 @@
                       <span style="color: #f56c6c">* </span>
                       名称
                     </label>
-                    <ElInput v-model="subject.name" placeholder="主体名称" />
+                    <ResourceAutocomplete
+                      v-if="subject.kind === 'ServiceAccount'"
+                      v-model="subject.name"
+                      resource-type="serviceaccount"
+                      :workspace="workspace"
+                      placeholder="输入或选择 ServiceAccount"
+                    />
+                    <ElInput v-else v-model="subject.name" placeholder="主体名称" />
                   </div>
                 </div>
 
@@ -199,73 +202,85 @@
             </div>
           </div>
 
-          <ElButton type="primary" :icon="Plus" plain @click="addSubject">
-            添加主体
-          </ElButton>
+          <ElButton type="primary" :icon="Plus" plain @click="addSubject"> 添加主体 </ElButton>
         </div>
 
-        <!-- 标签 -->
-        <div class="form-section">
-          <div class="section-header">
-            <div class="header-left">
-              <Tag :size="16" />
-              <span>标签 (Labels)</span>
-              <span class="optional-mark">可选</span>
+        <!-- 标签和注解 -->
+        <ElCollapse v-model="activeCollapse" class="metadata-collapse">
+          <ElCollapseItem name="metadata">
+            <template #title>
+              <div class="collapse-title">
+                <Tag :size="16" />
+                <span>标签和注解</span>
+                <span class="optional-mark">可选</span>
+              </div>
+            </template>
+
+            <!-- 标签 -->
+            <div class="metadata-section">
+              <div class="metadata-header">
+                <span class="metadata-label">标签 (Labels)</span>
+                <ElButton type="primary" :icon="Plus" size="small" text @click="addLabel">
+                  添加
+                </ElButton>
+              </div>
+              <div v-if="formData.labels.length > 0" class="metadata-list">
+                <div v-for="(item, index) in formData.labels" :key="index" class="metadata-row">
+                  <ElInput
+                    v-model="item.key"
+                    placeholder="键"
+                    style="width: 200px"
+                    maxlength="63"
+                  />
+                  <span class="separator">=</span>
+                  <ElInput v-model="item.value" placeholder="值" style="flex: 1" maxlength="63" />
+                  <ElButton
+                    type="danger"
+                    :icon="Trash2"
+                    circle
+                    size="small"
+                    @click="removeLabel(index)"
+                  />
+                </div>
+              </div>
+              <ElEmpty v-else description="暂无标签" :image-size="40" />
             </div>
-          </div>
 
-          <div v-if="formData.labels.length > 0" class="labels-list">
-            <div v-for="(item, index) in formData.labels" :key="index" class="label-row">
-              <ElInput v-model="item.key" placeholder="键" style="width: 200px" maxlength="63" />
-              <span class="separator">=</span>
-              <ElInput v-model="item.value" placeholder="值" style="flex: 1" maxlength="63" />
-              <ElButton
-                type="danger"
-                :icon="Trash2"
-                circle
-                size="small"
-                @click="removeLabel(index)"
-              />
+            <!-- 注解 -->
+            <div class="metadata-section">
+              <div class="metadata-header">
+                <span class="metadata-label">注解 (Annotations)</span>
+                <ElButton type="primary" :icon="Plus" size="small" text @click="addAnnotation">
+                  添加
+                </ElButton>
+              </div>
+              <div v-if="formData.annotations.length > 0" class="metadata-list">
+                <div
+                  v-for="(item, index) in formData.annotations"
+                  :key="index"
+                  class="metadata-row"
+                >
+                  <ElInput
+                    v-model="item.key"
+                    placeholder="键"
+                    style="width: 200px"
+                    maxlength="253"
+                  />
+                  <span class="separator">=</span>
+                  <ElInput v-model="item.value" placeholder="值" style="flex: 1" />
+                  <ElButton
+                    type="danger"
+                    :icon="Trash2"
+                    circle
+                    size="small"
+                    @click="removeAnnotation(index)"
+                  />
+                </div>
+              </div>
+              <ElEmpty v-else description="暂无注解" :image-size="40" />
             </div>
-          </div>
-
-          <ElButton type="primary" :icon="Plus" plain @click="addLabel"> 添加标签 </ElButton>
-        </div>
-
-        <!-- 注解 -->
-        <div class="form-section">
-          <div class="section-header">
-            <div class="header-left">
-              <FileText :size="16" />
-              <span>注解 (Annotations)</span>
-              <span class="optional-mark">可选</span>
-            </div>
-          </div>
-
-          <div v-if="formData.annotations.length > 0" class="annotations-list">
-            <div v-for="(item, index) in formData.annotations" :key="index" class="annotation-row">
-              <ElInput
-                v-model="item.key"
-                placeholder="键"
-                style="width: 240px"
-                maxlength="253"
-              />
-              <span class="separator">=</span>
-              <ElInput v-model="item.value" placeholder="值" style="flex: 1" />
-              <ElButton
-                type="danger"
-                :icon="Trash2"
-                circle
-                size="small"
-                @click="removeAnnotation(index)"
-              />
-            </div>
-          </div>
-
-          <ElButton type="primary" :icon="Plus" plain @click="addAnnotation">
-            添加注解
-          </ElButton>
-        </div>
+          </ElCollapseItem>
+        </ElCollapse>
       </ElForm>
     </div>
 
@@ -300,6 +315,7 @@
     Trash2,
     HelpCircle
   } from 'lucide-vue-next'
+  import ResourceAutocomplete from './ResourceAutocomplete.vue'
   import {
     createRoleBindingApi,
     updateRoleBindingApi,
@@ -310,6 +326,7 @@
     type SubjectInfo
   } from '@/api/workload/core'
   import ArtYamlEditor from '@/components/yaml-editor-pro/index.vue'
+  import { createDns1123LabelRules } from '../../utils/k8s-validator'
 
   interface Props {
     visible: boolean
@@ -334,6 +351,7 @@
   const submitting = ref(false)
   const dataLoading = ref(false)
   const yamlContent = ref('')
+  const activeCollapse = ref<string[]>(['metadata'])
 
   const formData = ref({
     name: '',
@@ -348,14 +366,7 @@
   })
 
   const formRules = {
-    name: [
-      { required: true, message: '请输入 RoleBinding 名称', trigger: 'blur' },
-      {
-        pattern: /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/,
-        message: '名称格式不正确',
-        trigger: 'blur'
-      }
-    ],
+    name: createDns1123LabelRules(true, 'RoleBinding 名称'),
     'roleRef.kind': [{ required: true, message: '请选择角色类型', trigger: 'change' }],
     'roleRef.name': [{ required: true, message: '请输入角色名称', trigger: 'blur' }]
   }
@@ -546,13 +557,15 @@
 
   // 监听编辑模式切换
   watch(editMode, (newMode, oldMode) => {
+    if (dataLoading.value) return
+
     if (newMode === 'yaml' && oldMode === 'form') {
       formToYaml()
     } else if (newMode === 'form' && oldMode === 'yaml') {
       try {
         yamlToForm(yamlContent.value)
         ElMessage.success('已切换到表单模式')
-      } catch (error) {
+      } catch {
         ElMessage.error('YAML 格式错误，无法切换到表单模式')
         nextTick(() => {
           editMode.value = 'yaml'
@@ -585,7 +598,7 @@
     if (editMode.value === 'form') {
       try {
         await formRef.value?.validate()
-      } catch (error) {
+      } catch {
         return
       }
 
@@ -631,8 +644,6 @@
 
       emit('success')
       emit('close')
-    } catch (error: any) {
-      console.error('提交失败:', error)
     } finally {
       submitting.value = false
     }
@@ -662,14 +673,14 @@
 
 <style lang="scss" scoped>
   .mode-switch {
-    margin-bottom: 14px;
+    margin-bottom: 16px;
     display: flex;
     justify-content: flex-end;
 
     .radio-content {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
       font-size: 12px;
     }
   }
@@ -677,10 +688,10 @@
   .form-content {
     max-height: 65vh;
     overflow-y: auto;
-    padding-right: 6px;
+    padding-right: 8px;
 
     &::-webkit-scrollbar {
-      width: 5px;
+      width: 6px;
     }
 
     &::-webkit-scrollbar-thumb {
@@ -690,33 +701,26 @@
   }
 
   .form-section {
-    margin-bottom: 20px;
-    padding: 18px;
-    background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
-    border-radius: 10px;
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    background: #fafafa;
+    border-radius: 4px;
     border: 1px solid #e4e7ed;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-    transition: all 0.3s ease;
-
-    &:hover {
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-      border-color: #d0d3d9;
-    }
 
     .section-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 16px;
-      padding-bottom: 12px;
-      border-bottom: 2px solid #e4e7ed;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #e4e7ed;
 
       .header-left {
         display: flex;
         align-items: center;
         gap: 8px;
         font-size: 14px;
-        font-weight: 600;
+        font-weight: 500;
         color: #303133;
 
         svg {
@@ -730,8 +734,8 @@
         font-weight: 400;
         color: #909399;
         background: #f4f4f5;
-        padding: 2px 8px;
-        border-radius: 10px;
+        padding: 2px 6px;
+        border-radius: 2px;
       }
     }
   }
@@ -747,25 +751,146 @@
   }
 
   .role-ref-card {
-    padding: 14px;
+    padding: 12px;
     background: white;
-    border-radius: 8px;
-    border: 1px solid #e4e7ed;
+    border-radius: 4px;
+    border: 1px solid #dcdfe6;
   }
 
-  .subjects-list,
-  .labels-list,
-  .annotations-list {
+  .subjects-list {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
     margin-bottom: 12px;
+  }
+
+  // 标签和注解折叠面板样式
+  .metadata-collapse {
+    border: none;
+    background: transparent;
+
+    :deep(.el-collapse-item) {
+      background: #fff;
+      border: 1px solid #dcdfe6;
+      border-radius: 4px;
+      overflow: hidden;
+
+      &.is-active {
+        border-color: #409eff;
+      }
+    }
+
+    :deep(.el-collapse-item__header) {
+      height: 48px;
+      line-height: 48px;
+      background: #f5f7fa;
+      border-bottom: 1px solid #e4e7ed;
+      padding: 0 16px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #303133;
+      transition: all 0.3s;
+
+      &:hover {
+        background: #ecf5ff;
+      }
+
+      .el-collapse-item__arrow {
+        margin-right: 8px;
+        color: #909399;
+        transition: transform 0.3s;
+      }
+
+      &.is-active {
+        .el-collapse-item__arrow {
+          transform: rotate(90deg);
+          color: #409eff;
+        }
+      }
+    }
+
+    :deep(.el-collapse-item__wrap) {
+      background: #fff;
+      border-bottom: none;
+    }
+
+    :deep(.el-collapse-item__content) {
+      padding: 16px 20px;
+    }
+
+    .collapse-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+
+      svg {
+        color: #409eff;
+      }
+
+      .optional-mark {
+        margin-left: 4px;
+        font-size: 11px;
+        font-weight: 400;
+        color: #909399;
+        background: #f4f4f5;
+        padding: 2px 6px;
+        border-radius: 2px;
+      }
+    }
+  }
+
+  .metadata-section {
+    margin-bottom: 16px;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+
+    .metadata-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+
+      .metadata-label {
+        font-size: 13px;
+        font-weight: 500;
+        color: #606266;
+      }
+    }
+
+    .metadata-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .metadata-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: #fafafa;
+      border-radius: 4px;
+      border: 1px solid #e4e7ed;
+      transition: border-color 0.2s;
+
+      &:hover {
+        border-color: #409eff;
+      }
+
+      .separator {
+        color: #909399;
+        font-weight: 500;
+        flex-shrink: 0;
+      }
+    }
   }
 
   .subject-card {
     background: white;
-    border-radius: 8px;
-    border: 1px solid #e4e7ed;
+    border-radius: 4px;
+    border: 1px solid #dcdfe6;
     overflow: hidden;
   }
 
@@ -773,15 +898,15 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 10px 14px;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    padding: 8px 12px;
+    background: #667eea;
     color: white;
-    font-weight: 600;
+    font-weight: 500;
     font-size: 13px;
   }
 
   .subject-card-body {
-    padding: 14px;
+    padding: 12px;
   }
 
   .two-columns {
@@ -798,7 +923,7 @@
   .form-item {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
   }
 
   .field-label {
@@ -807,48 +932,42 @@
     gap: 4px;
     font-size: 12px;
     font-weight: 500;
-    color: #495057;
+    color: #606266;
   }
 
   .label-row,
   .annotation-row {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 12px;
+    gap: 8px;
+    padding: 8px 12px;
     background: white;
-    border-radius: 8px;
-    border: 1px solid #e4e7ed;
-    transition: all 0.2s;
+    border-radius: 4px;
+    border: 1px solid #dcdfe6;
+    transition: border-color 0.2s;
 
     &:hover {
-      border-color: #c0c4cc;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+      border-color: #409eff;
     }
 
     .separator {
-      color: #6c757d;
-      font-weight: 600;
-      font-size: 13px;
+      color: #909399;
+      font-weight: 500;
       flex-shrink: 0;
     }
   }
 
   .yaml-content {
-    min-height: 550px;
+    min-height: 500px;
   }
 
   :deep(.el-form-item) {
-    margin-bottom: 18px;
+    margin-bottom: 16px;
   }
 
   :deep(.el-form-item__label) {
     font-size: 13px;
     font-weight: 500;
     color: #303133;
-  }
-
-  :deep(.el-input__inner) {
-    font-size: 13px;
   }
 </style>

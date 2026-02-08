@@ -15,7 +15,7 @@ import {
  * 提交参数接口
  */
 export interface SubmitParams {
-  mode: 'createApp' | 'createAppVersion' | 'editAppVersion' | 'copyAppVersion'
+  mode: 'createApp' | 'createAppVersion' | 'editAppVersion' | 'copyAppVersion' | 'createNewService'
   resourceType: ResourceType
   resourceClusterId: number
   clusterUuid: string
@@ -188,7 +188,8 @@ export async function submitWorkload(params: SubmitParams): Promise<SubmitResult
     createApp: '正在创建应用...',
     createAppVersion: '正在创建版本...',
     editAppVersion: '正在更新版本...',
-    copyAppVersion: '正在复制版本...'
+    copyAppVersion: '正在复制版本...',
+    createNewService: '正在创建新服务...'
   }
 
   const loading = ElLoading.service({
@@ -213,6 +214,10 @@ export async function submitWorkload(params: SubmitParams): Promise<SubmitResult
         break
       case 'copyAppVersion':
         result = await handleCopyVersion(params)
+        break
+      case 'createNewService':
+        // 创建新服务使用和创建应用相同的逻辑
+        result = await handleCreateApp(params)
         break
       default:
         result = {
@@ -273,7 +278,7 @@ export async function submitWorkloadFromYaml(
 
     // 从 YAML 中提取元数据（如果存在）
     const yamlNameCn =
-      parsedResource.metadata?.annotations?.['ikubeops.com/project-name'] || metadata.nameCn
+      parsedResource.metadata?.annotations?.['ikubeops.com/service-name'] || metadata.nameCn
     const yamlResourceName = parsedResource.metadata?.name || metadata.resourceName
     const yamlNameEn = parsedResource.metadata?.labels?.['app'] || metadata.nameEn
     const yamlVersion = parsedResource.metadata?.labels?.['version'] || metadata.version

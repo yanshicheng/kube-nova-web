@@ -24,6 +24,11 @@
             <HardDrive :size="16" />
             <span>存储管理</span>
           </ElMenuItem>
+          <!-- 新增：高级配置 -->
+          <ElMenuItem index="advancedConfig">
+            <Settings :size="16" />
+            <span>高级配置</span>
+          </ElMenuItem>
         </ElMenu>
       </div>
 
@@ -74,11 +79,31 @@
 
         <!-- 存储管理 -->
         <div v-show="activeTab === 'storage'" class="config-section">
-          <StorageManagement
-            v-if="loadedTabs.storage"
+          <!-- StatefulSet 使用专用的存储管理组件（支持 PVC 模板） -->
+          <StatefulSetStorageManagement
+            v-if="loadedTabs.storage && isStatefulSet"
             ref="storageRef"
             :version="version"
             :refresh-trigger="refreshTriggers.storage"
+          />
+          <!-- 其他类型使用通用存储管理组件 -->
+          <StorageManagement
+            v-else-if="loadedTabs.storage && !isStatefulSet"
+            ref="storageRef"
+            :version="version"
+            :cluster="cluster"
+            :workspace="workspace"
+            :refresh-trigger="refreshTriggers.storage"
+          />
+        </div>
+
+        <!-- 新增：高级配置 -->
+        <div v-show="activeTab === 'advancedConfig'" class="config-section">
+          <AdvancedConfigManagement
+            v-if="loadedTabs.advancedConfig"
+            ref="advancedConfigRef"
+            :version="version"
+            :refresh-trigger="refreshTriggers.advancedConfig"
           />
         </div>
       </div>
@@ -87,24 +112,38 @@
 </template>
 
 <script setup lang="ts">
-  import { ref, watch, onMounted, nextTick } from 'vue'
+  import { ref, watch, onMounted, nextTick, computed } from 'vue'
   import { ElMessageBox } from 'element-plus'
-  import { Database, Activity, Cpu, Server, HardDrive } from 'lucide-vue-next'
-  import type { OnecProjectVersion, ProjectWorkspace, ProjectCluster } from '@/api'
+  import { Database, Activity, Cpu, Server, HardDrive, Settings } from 'lucide-vue-next'
+  import type {
+    OnecProjectVersion,
+    ProjectWorkspace,
+    ProjectCluster,
+    OnecProjectApplication
+  } from '@/api'
   import EnvManagement from './advanced/EnvManagement.vue'
   import ProbesManagement from './advanced/ProbesManagement.vue'
   import ResourceQuotaManagement from './advanced/ResourceQuotaManagement.vue'
   import SchedulingManagement from './advanced/SchedulingManagement.vue'
   import StorageManagement from './advanced/StorageManagement.vue'
+  import StatefulSetStorageManagement from './advanced/StatefulSetStorageManagement.vue'
+  // 新增：高级配置组件
+  import AdvancedConfigManagement from './advanced/AdvancedConfigManagement.vue'
 
   interface Props {
     version: OnecProjectVersion
+    application: OnecProjectApplication
     cluster: ProjectCluster | null
     workspace: ProjectWorkspace | null
     refreshTrigger?: number
   }
 
   const props = defineProps<Props>()
+
+  // 判断是否为 StatefulSet 类型
+  const isStatefulSet = computed(() => {
+    return props.application?.resourceType?.toLowerCase() === 'statefulset'
+  })
 
   const activeTab = ref('env')
   const pendingTab = ref('env')
@@ -114,14 +153,19 @@
   const probesRef = ref<InstanceType<typeof ProbesManagement>>()
   const resourcesRef = ref<InstanceType<typeof ResourceQuotaManagement>>()
   const schedulingRef = ref<InstanceType<typeof SchedulingManagement>>()
-  const storageRef = ref<InstanceType<typeof StorageManagement>>()
+  const storageRef = ref<
+    InstanceType<typeof StorageManagement> | InstanceType<typeof StatefulSetStorageManagement>
+  >()
+  // 新增
+  const advancedConfigRef = ref<InstanceType<typeof AdvancedConfigManagement>>()
 
   const loadedTabs = ref({
     env: false,
     probes: false,
     resources: false,
     scheduling: false,
-    storage: false
+    storage: false,
+    advancedConfig: false // 新增
   })
 
   const refreshTriggers = ref({
@@ -129,7 +173,8 @@
     probes: 0,
     resources: 0,
     scheduling: 0,
-    storage: 0
+    storage: 0,
+    advancedConfig: 0 // 新增
   })
 
   // 检查当前 tab 是否有未保存的修改
@@ -140,7 +185,8 @@
       probes: probesRef.value,
       resources: resourcesRef.value,
       scheduling: schedulingRef.value,
-      storage: storageRef.value
+      storage: storageRef.value,
+      advancedConfig: advancedConfigRef.value // 新增
     }
 
     const currentRef = refMap[currentTab]
@@ -170,7 +216,6 @@
 
   // 切换 Tab 处理
   const handleTabChange = async (tabName: string) => {
-
     // 如果当前 tab 有未保存的修改，弹出确认对话框
     if (hasUnsavedChanges()) {
       try {
@@ -187,7 +232,7 @@
 
         // 用户确认切换，重置当前 tab 数据
         await resetCurrentTab()
-      } catch (error) {
+      } catch {
         // 用户取消，阻止切换
         // 恢复到之前的 tab
         nextTick(() => {

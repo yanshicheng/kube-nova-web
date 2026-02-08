@@ -24,9 +24,9 @@ export interface DashboardSummaryCards {
   workspaceTotalCount: number
 
   // CPU物理分配率 = limit / physical * 100
-  cpuPhysical: number      // 物理CPU总量
-  cpuLimit: number         // 已分配配额（不是超分）
-  cpuPhysicalRate: number  // 物理分配率
+  cpuPhysical: number // 物理CPU总量
+  cpuLimit: number // 已分配配额（不是超分）
+  cpuPhysicalRate: number // 物理分配率
 
   // 内存物理分配率
   memPhysical: number
@@ -51,27 +51,27 @@ export interface DashboardSummaryCards {
 
 /** 资源概览项 - 三层数据 */
 export interface ResourceOverviewItem {
-  physical: number  // 物理资源总量
-  limit: number     // 分配总数（原始配额）
-  capacity: number  // 超分总数（超分后容量）
+  physical: number // 物理资源总量
+  limit: number // 分配总数（原始配额）
+  capacity: number // 超分总数（超分后容量）
   unit: string
 }
 
 /** 资源分配概览 */
 export interface ResourceAllocationOverview {
-  cpu: ResourceOverviewItem     // 物理数、分配总数、超分总数
+  cpu: ResourceOverviewItem // 物理数、分配总数、超分总数
   mem: ResourceOverviewItem
   gpu: ResourceOverviewItem
   storage: ResourceOverviewItem // 存储总数、分配总数（无超分）
-  pod: ResourceOverviewItem     // Pod总数、分配总数（无超分）
+  pod: ResourceOverviewItem // Pod总数、分配总数（无超分）
 }
 
 /** 超分收益项 */
 export interface OversellSavingItem {
-  limitTotal: number     // 原始配额
-  capacityTotal: number  // 超分后容量
-  savingAmount: number   // 节约量 = capacity - limit
-  savingRate: number     // 超分率
+  limitTotal: number // 原始配额
+  capacityTotal: number // 超分后容量
+  savingAmount: number // 节约量 = capacity - limit
+  savingRate: number // 超分率
   unit: string
 }
 
@@ -138,7 +138,6 @@ export interface GetClusterResourceRankingRequest {
   topN?: number
 }
 
-
 /** 获取集群资源排行响应 */
 export interface GetClusterResourceRankingResponse {
   items: ClusterRankingItem[]
@@ -184,7 +183,6 @@ export interface GetProjectResourceRankingRequest {
   sortBy?: string
   topN?: number
 }
-
 
 /** 获取项目资源排行响应 */
 export interface GetProjectResourceRankingResponse {

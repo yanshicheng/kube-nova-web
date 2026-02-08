@@ -5,13 +5,13 @@ const RESOURCE_BASE_PATH = '/workload/v1/resource'
 
 // ========== 类型定义 ==========
 
-/** 容器信息 */
+/** 容器信息（用于 Pod 列表等） */
 export interface ContainerInfo {
   name: string
   image: string
 }
 
-/** 容器信息列表 */
+/** 容器信息列表（用于 Pod 列表等） */
 export interface ContainerInfoList {
   initContainers: ContainerInfo[]
   containers: ContainerInfo[]
@@ -30,9 +30,24 @@ export interface UpdateImageRequest {
   reason?: string
 }
 
-/** 更新多个镜像请求 */
+// ==================== 镜像管理相关（与后端 Comm 类型保持一致）====================
+
+/** 容器镜像信息（用于镜像管理接口） */
+export interface ContainerImageInfo {
+  containerName: string
+  containerType: string
+  image: string
+}
+
+/** 容器镜像信息列表（用于镜像管理接口查询和更新） */
+export interface ContainerImageInfoList {
+  containers: ContainerImageInfo[]
+}
+
+/** 批量更新镜像请求 */
 export interface UpdateImagesRequest {
-  containerInfoList: ContainerInfoList
+  containers: ContainerImageInfoList
+  reason?: string
 }
 
 /** 版本历史信息（Deployment 专用） */
@@ -149,14 +164,14 @@ export interface RollbackToConfigRequest {
 export interface ConfigMapKeySelector {
   name: string
   key: string
-  optional: boolean
+  optional?: boolean
 }
 
 /** Secret Key 选择器 */
 export interface SecretKeySelector {
   name: string
   key: string
-  optional: boolean
+  optional?: boolean
 }
 
 /** 对象字段选择器 */
@@ -190,6 +205,7 @@ export interface EnvVar {
 /** 容器环境变量列表 */
 export interface ContainerEnvVars {
   containerName: string
+  containerType: string
   env: EnvVar[]
 }
 
@@ -200,8 +216,7 @@ export interface EnvVarsResponse {
 
 /** 修改环境变量请求 */
 export interface UpdateEnvVarsRequest {
-  containerName: string
-  env: EnvVar[]
+  containers: ContainerEnvVars[]
 }
 
 // ==================== 暂停/恢复更新 ====================
@@ -229,6 +244,7 @@ export interface ResourceRequirements {
 /** 容器资源配额 */
 export interface ContainerResources {
   containerName: string
+  containerType: string
   resources: ResourceRequirements
 }
 
@@ -239,8 +255,7 @@ export interface ResourcesResponse {
 
 /** 修改资源配额请求 */
 export interface UpdateResourcesRequest {
-  containerName: string
-  resources: ResourceRequirements
+  containers: ContainerResources[]
 }
 
 // ==================== 健康检查相关 ====================
@@ -294,6 +309,7 @@ export interface Probe {
 /** 容器健康检查 */
 export interface ContainerProbes {
   containerName: string
+  containerType: string
   livenessProbe?: Probe
   readinessProbe?: Probe
   startupProbe?: Probe
@@ -306,10 +322,7 @@ export interface ProbesResponse {
 
 /** 修改健康检查请求 */
 export interface UpdateProbesRequest {
-  containerName: string
-  livenessProbe?: Probe
-  readinessProbe?: Probe
-  startupProbe?: Probe
+  containers: ContainerProbes[]
 }
 
 // ==================== Job 相关 ====================
@@ -546,6 +559,74 @@ export interface NFSVolumeConfig {
   readOnly?: boolean
 }
 
+/** DownwardAPI 卷文件配置 */
+export interface DownwardAPIVolumeFileConfig {
+  path: string
+  fieldRef?: ObjectFieldSelector
+  resourceFieldRef?: ResourceFieldSelector
+  mode?: number
+}
+
+/** DownwardAPI 卷配置 */
+export interface DownwardAPIVolumeConfig {
+  items?: DownwardAPIVolumeFileConfig[]
+  defaultMode?: number
+}
+
+/** Secret 投影配置 */
+export interface SecretProjectionConfig {
+  name: string
+  items?: KeyToPathConfig[]
+  optional?: boolean
+}
+
+/** ConfigMap 投影配置 */
+export interface ConfigMapProjectionConfig {
+  name: string
+  items?: KeyToPathConfig[]
+  optional?: boolean
+}
+
+/** DownwardAPI 投影配置 */
+export interface DownwardAPIProjectionConfig {
+  items: DownwardAPIVolumeFileConfig[]
+}
+
+/** ServiceAccountToken 投影配置 */
+export interface ServiceAccountTokenProjectionConfig {
+  audience: string
+  expirationSeconds?: number
+  path: string
+}
+
+/** 卷投影配置 */
+export interface VolumeProjectionConfig {
+  secret?: SecretProjectionConfig
+  configMap?: ConfigMapProjectionConfig
+  downwardAPI?: DownwardAPIProjectionConfig
+  serviceAccountToken?: ServiceAccountTokenProjectionConfig
+}
+
+/** Projected 卷配置 */
+export interface ProjectedVolumeConfig {
+  sources: VolumeProjectionConfig[]
+  defaultMode?: number
+}
+
+/** Secret 引用 */
+export interface SecretReference {
+  name: string
+}
+
+/** CSI 卷配置 */
+export interface CSIVolumeConfig {
+  driver: string
+  readOnly?: boolean
+  fsType?: string
+  volumeAttributes?: Record<string, string>
+  nodePublishSecretRef?: SecretReference
+}
+
 /** 卷配置 */
 export interface VolumeConfig {
   name: string
@@ -556,6 +637,9 @@ export interface VolumeConfig {
   secret?: SecretVolumeConfig
   persistentVolumeClaim?: PVCVolumeConfig
   nfs?: NFSVolumeConfig
+  downwardAPI?: DownwardAPIVolumeConfig
+  projected?: ProjectedVolumeConfig
+  csi?: CSIVolumeConfig
 }
 
 /** 卷挂载 */
@@ -571,6 +655,7 @@ export interface VolumeMount {
 /** 卷挂载配置 */
 export interface VolumeMountConfig {
   containerName: string
+  containerType: string
   mounts: VolumeMount[]
 }
 
@@ -597,16 +682,186 @@ export interface PersistentVolumeClaimConfig {
 
 /** 存储配置 */
 export interface StorageConfig {
-  volumes?: VolumeConfig[]
-  volumeMounts?: VolumeMountConfig[]
+  volumes: VolumeConfig[]
+  volumeMounts: VolumeMountConfig[]
   volumeClaimTemplates?: PersistentVolumeClaimConfig[]
 }
 
 /** 修改存储配置请求 */
 export interface UpdateStorageConfigRequest {
-  volumes?: VolumeConfig[]
-  volumeMounts?: VolumeMountConfig[]
+  volumes: VolumeConfig[]
+  volumeMounts: VolumeMountConfig[]
   volumeClaimTemplates?: PersistentVolumeClaimConfig[]
+}
+
+// ==================== 高级配置相关 ====================
+
+/** Sleep 动作 */
+export interface SleepAction {
+  seconds: number
+}
+
+/** 生命周期处理器 */
+export interface LifecycleHandler {
+  type: string
+  exec?: ExecAction
+  httpGet?: HTTPGetAction
+  tcpSocket?: TCPSocketAction
+  sleep?: SleepAction
+}
+
+/** 生命周期配置 */
+export interface Lifecycle {
+  postStart?: LifecycleHandler
+  preStop?: LifecycleHandler
+}
+
+/** 容器能力配置 */
+export interface Capabilities {
+  add?: string[]
+  drop?: string[]
+}
+
+/** Seccomp 配置 */
+export interface SeccompProfile {
+  type: string
+  localhostProfile?: string
+}
+
+/** SELinux 选项 */
+export interface SELinuxOptions {
+  user?: string
+  role?: string
+  type?: string
+  level?: string
+}
+
+/** AppArmor 配置 */
+export interface AppArmorProfile {
+  type: string
+  localhostProfile?: string
+}
+
+/** 容器安全上下文 */
+export interface ContainerSecurityContext {
+  runAsUser?: number
+  runAsGroup?: number
+  runAsNonRoot?: boolean
+  readOnlyRootFilesystem?: boolean
+  privileged?: boolean
+  allowPrivilegeEscalation?: boolean
+  procMount?: string
+  capabilities?: Capabilities
+  seccompProfile?: SeccompProfile
+  seLinuxOptions?: SELinuxOptions
+  appArmorProfile?: AppArmorProfile
+}
+
+/** 容器高级配置 */
+export interface ContainerAdvancedConfig {
+  containerName: string
+  containerType?: string
+  lifecycle?: Lifecycle
+  imagePullPolicy?: string
+  command?: string[]
+  args?: string[]
+  workingDir?: string
+  stdin?: boolean
+  stdinOnce?: boolean
+  tty?: boolean
+  securityContext?: ContainerSecurityContext
+}
+
+/** DNS 配置选项 */
+export interface DNSConfigOption {
+  name: string
+  value?: string
+}
+
+/** DNS 配置 */
+export interface DNSConfig {
+  nameservers?: string[]
+  searches?: string[]
+  options?: DNSConfigOption[]
+}
+
+/** Host 别名 */
+export interface HostAlias {
+  ip: string
+  hostnames: string[]
+}
+
+/** Pod 操作系统 */
+export interface PodOS {
+  name: string
+}
+
+/** Sysctl 配置 */
+export interface Sysctl {
+  name: string
+  value: string
+}
+
+/** Windows 安全上下文选项 */
+export interface WindowsSecurityContextOptions {
+  gmsaCredentialSpecName?: string
+  gmsaCredentialSpec?: string
+  runAsUserName?: string
+  hostProcess?: boolean
+}
+
+/** Pod 安全上下文 */
+export interface PodSecurityContext {
+  runAsUser?: number
+  runAsGroup?: number
+  runAsNonRoot?: boolean
+  supplementalGroups?: number[]
+  fsGroup?: number
+  fsGroupChangePolicy?: string
+  seccompProfile?: SeccompProfile
+  seLinuxOptions?: SELinuxOptions
+  appArmorProfile?: AppArmorProfile
+  sysctls?: Sysctl[]
+  windowsOptions?: WindowsSecurityContextOptions
+}
+
+/** Pod 高级配置 */
+export interface PodAdvancedConfig {
+  terminationGracePeriodSeconds?: number
+  restartPolicy?: string
+  dnsPolicy?: string
+  dnsConfig?: DNSConfig
+  hostNetwork?: boolean
+  hostPID?: boolean
+  hostIPC?: boolean
+  hostUsers?: boolean
+  hostname?: string
+  subdomain?: string
+  hostAliases?: HostAlias[]
+  serviceAccountName?: string
+  automountServiceAccountToken?: boolean
+  imagePullSecrets?: string[]
+  priorityClassName?: string
+  priority?: number
+  preemptionPolicy?: string
+  runtimeClassName?: string
+  securityContext?: PodSecurityContext
+  shareProcessNamespace?: boolean
+  os?: PodOS
+  schedulerName?: string
+  activeDeadlineSeconds?: number
+}
+
+/** 高级配置响应 */
+export interface AdvancedConfigResponse {
+  podConfig: PodAdvancedConfig
+  containers: ContainerAdvancedConfig[]
+}
+
+/** 修改高级配置请求 */
+export interface UpdateAdvancedConfigRequest {
+  podConfig?: PodAdvancedConfig
+  containers?: ContainerAdvancedConfig[]
 }
 
 // ==================== 事件相关 ====================
@@ -910,7 +1165,7 @@ export async function deletePodApi(id: number, data: DefaultPodNameRequest) {
  * @returns 容器镜像信息列表
  */
 export async function getResourceImagesApi(id: number) {
-  return request.get<ContainerInfoList>({
+  return request.get<ContainerImageInfoList>({
     url: `${RESOURCE_BASE_PATH}/${id}/images`
   })
 }
@@ -1178,6 +1433,32 @@ export async function getSchedulingConfigApi(id: number) {
 export async function updateSchedulingConfigApi(id: number, data: UpdateSchedulingConfigRequest) {
   return request.put<string>({
     url: `${RESOURCE_BASE_PATH}/${id}/scheduling`,
+    data
+  })
+}
+
+// ==================== 高级配置管理 ====================
+
+/**
+ * 查询高级容器配置
+ * @param id 资源ID
+ * @returns 高级配置信息
+ */
+export async function getAdvancedConfigApi(id: number) {
+  return request.get<AdvancedConfigResponse>({
+    url: `${RESOURCE_BASE_PATH}/${id}/advanced-config`
+  })
+}
+
+/**
+ * 修改高级容器配置
+ * @param id 资源ID
+ * @param data 高级配置请求参数
+ * @returns 操作结果
+ */
+export async function updateAdvancedConfigApi(id: number, data: UpdateAdvancedConfigRequest) {
+  return request.put<string>({
+    url: `${RESOURCE_BASE_PATH}/${id}/advanced-config`,
     data
   })
 }

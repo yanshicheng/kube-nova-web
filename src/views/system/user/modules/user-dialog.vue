@@ -92,6 +92,50 @@
           </ElFormItem>
         </ElCol>
       </ElRow>
+
+      <!-- IM账号信息 -->
+      <ElDivider content-position="left">IM 账号绑定</ElDivider>
+
+      <div class="im-binding-section">
+        <ElRow :gutter="16">
+          <ElCol :span="24">
+            <ElFormItem label="钉钉" prop="dingtalkId">
+              <ElInput
+                v-model="formData.dingtalkId"
+                placeholder="请输入钉钉用户ID"
+                :disabled="loading"
+                clearable
+              />
+            </ElFormItem>
+          </ElCol>
+        </ElRow>
+
+        <ElRow :gutter="16">
+          <ElCol :span="24">
+            <ElFormItem label="企业微信" prop="wechatId">
+              <ElInput
+                v-model="formData.wechatId"
+                placeholder="请输入企业微信用户ID"
+                :disabled="loading"
+                clearable
+              />
+            </ElFormItem>
+          </ElCol>
+        </ElRow>
+
+        <ElRow :gutter="16">
+          <ElCol :span="24">
+            <ElFormItem label="飞书" prop="feishuId">
+              <ElInput
+                v-model="formData.feishuId"
+                placeholder="请输入飞书用户ID"
+                :disabled="loading"
+                clearable
+              />
+            </ElFormItem>
+          </ElCol>
+        </ElRow>
+      </div>
     </ElForm>
 
     <template #footer>
@@ -170,7 +214,10 @@
     workNumber: '',
     deptId: undefined as number | undefined,
     status: 1,
-    isNeedResetPwd: 0
+    isNeedResetPwd: 0,
+    dingtalkId: '',
+    wechatId: '',
+    feishuId: ''
   })
 
   // 表单验证规则
@@ -210,8 +257,6 @@
       deptLoading.value = true
       const res = await getDeptTreeApi()
       deptTreeData.value = res || []
-    } catch (error) {
-      console.error('加载部门树失败:', error)
     } finally {
       deptLoading.value = false
     }
@@ -230,7 +275,10 @@
         workNumber: user.workNumber,
         deptId: user.deptId || undefined,
         status: user.status,
-        isNeedResetPwd: user.isNeedResetPwd
+        isNeedResetPwd: user.isNeedResetPwd,
+        dingtalkId: user.dingtalkId || '',
+        wechatId: user.wechatId || '',
+        feishuId: user.feishuId || ''
       })
     } else {
       // 新增时重置表单
@@ -243,7 +291,10 @@
         workNumber: '',
         deptId: undefined,
         status: 1,
-        isNeedResetPwd: 0
+        isNeedResetPwd: 0,
+        dingtalkId: '',
+        wechatId: '',
+        feishuId: ''
       })
     }
   }
@@ -304,7 +355,10 @@
           email: formData.email,
           phone: formData.phone,
           workNumber: formData.workNumber,
-          deptId: formData.deptId
+          deptId: formData.deptId,
+          dingtalkId: formData.dingtalkId || undefined,
+          wechatId: formData.wechatId || undefined,
+          feishuId: formData.feishuId || undefined
         }
         await addUserApi(addData)
         ElMessage.success('新增成功')
@@ -318,7 +372,10 @@
           workNumber: formData.workNumber,
           deptId: formData.deptId || 0,
           status: formData.status,
-          isNeedResetPwd: formData.isNeedResetPwd
+          isNeedResetPwd: formData.isNeedResetPwd,
+          dingtalkId: formData.dingtalkId || undefined,
+          wechatId: formData.wechatId || undefined,
+          feishuId: formData.feishuId || undefined
         }
         await updateUserApi(updateData)
         ElMessage.success('更新成功')
@@ -346,5 +403,38 @@
     display: flex;
     gap: 12px;
     justify-content: flex-end;
+  }
+
+  .im-binding-section {
+    background: #fafbfc;
+    padding: 16px;
+    border-radius: 8px;
+    border: 1px solid #e4e7ed;
+
+    :deep(.el-form-item) {
+      margin-bottom: 16px;
+
+      &:last-child {
+        margin-bottom: 0;
+      }
+    }
+
+    :deep(.el-form-item__label) {
+      font-weight: 500;
+      color: #303133;
+      min-width: 80px;
+    }
+
+    :deep(.el-input__wrapper) {
+      transition: all 0.3s ease;
+
+      &:hover {
+        box-shadow: 0 0 0 1px #c0c4cc inset;
+      }
+
+      &.is-focus {
+        box-shadow: 0 0 0 1px #409eff inset;
+      }
+    }
   }
 </style>

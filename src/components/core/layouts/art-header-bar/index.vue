@@ -55,7 +55,11 @@
       </div>
 
       <div class="flex-c gap-2.5">
+        <!-- 项目选择器 -->
         <ArtProjectSelector v-if="shouldShowGlobalSearch" />
+
+        <!-- 平台切换器 -->
+        <ArtPlatformSelector />
 
         <!-- 全屏按钮 -->
         <ArtIconButton
@@ -126,10 +130,10 @@
   import { useCommon } from '@/hooks/core/useCommon'
   import { useHeaderBar } from '@/hooks/core/useHeaderBar'
   import ArtUserMenu from './widget/ArtUserMenu.vue'
+  import ArtPlatformSelector from './widget/ArtPlatformSelector.vue'
   import { getUnreadCountApi } from '@/api/portal/site-messages'
 
   defineOptions({ name: 'ArtHeaderBar' })
-
 
   const router = useRouter()
   const { locale } = useI18n()

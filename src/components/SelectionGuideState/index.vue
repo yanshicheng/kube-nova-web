@@ -28,11 +28,7 @@
           <span v-else>{{ index + 1 }}</span>
         </div>
         <span class="step-label">{{ step.label }}</span>
-        <ChevronRight
-          v-if="index < requiredSteps.length - 1"
-          :size="14"
-          class="step-arrow"
-        />
+        <ChevronRight v-if="index < requiredSteps.length - 1" :size="14" class="step-arrow" />
       </div>
     </div>
 
@@ -198,7 +194,11 @@
     if (!currentMissingStep.value) {
       return FolderOpen
     }
-    return currentMissingStep.value.icon || stepConfigMap[currentMissingStep.value.key]?.icon || FolderOpen
+    return (
+      currentMissingStep.value.icon ||
+      stepConfigMap[currentMissingStep.value.key]?.icon ||
+      FolderOpen
+    )
   })
 
   /** 图标颜色样式类 */
@@ -412,7 +412,8 @@
   }
 
   @keyframes pulse {
-    0%, 100% {
+    0%,
+    100% {
       box-shadow: 0 0 0 0 rgba(64, 158, 255, 0.4);
     }
     50% {

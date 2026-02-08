@@ -86,11 +86,9 @@
     validateRouteParams,
     initWorkloadByMode,
     isFieldEditable,
-    getModeText,
     ensureNamespace,
     ensureRequiredLabelsInResource,
-    type RouteParams,
-    type WorkloadMode
+    type RouteParams
   } from '../common/utils/modeHandler'
 
   // 导入统一提交处理
@@ -109,7 +107,9 @@
   const metadataStore = useMetadataStore()
   const containersStore = useContainersStore()
   const volumesStore = useVolumesStore()
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const schedulingStore = useSchedulingStore()
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const advancedStore = useAdvancedStore()
   const jobStore = useJobStore()
 
@@ -543,19 +543,6 @@
     })
   }
 
-  // 导航到列表页
-  const navigateToList = () => {
-    router.push({
-      name: 'WorkspaceApp',
-      query: {
-        resourceClusterId: resourceClusterId.value,
-        clusterUuid: clusterUuid.value,
-        workspaceId: workspaceId.value,
-        namespace: currentNamespace.value
-      }
-    })
-  }
-
   // 导航到 Job 管理中心
   const navigateToJobManager = () => {
     router.push({
@@ -650,6 +637,7 @@
 
           // 检查是否只有一个文档
           if (documents.length === 0) {
+            ElMessage.error('YAML 内容为空')
             editMode.value = 'yaml'
             return
           }
@@ -668,6 +656,7 @@
 
           // 检查 kind 类型
           if (!parsedJob || !parsedJob.kind) {
+            ElMessage.error('YAML 格式不正确')
             editMode.value = 'yaml'
             return
           }
@@ -691,10 +680,22 @@
             })
           }
 
-          // ⭐⭐⭐ 关键修复：从 YAML 中提取元数据 ⭐⭐⭐
+          // 从 YAML 中提取元数据
           const yamlMetadata = parsedJob.metadata || {}
           const yamlLabels = yamlMetadata.labels || {}
           const yamlAnnotations = yamlMetadata.annotations || {}
+          const yamlResourceName = parsedJob.metadata?.name || ''
+
+          // 检查 resourceName 是否为空
+          if (!yamlResourceName) {
+            ElMessage.error({
+              message: 'YAML 缺少 metadata.name 字段',
+              duration: 5000,
+              showClose: true
+            })
+            editMode.value = 'yaml'
+            return
+          }
 
           // 从 YAML 中解析字段
           const parsedNameEn = yamlLabels.app || ''
@@ -702,7 +703,7 @@
           const parsedResourceName = yamlMetadata.name || ''
           const parsedDesc =
             yamlAnnotations.description || yamlAnnotations['ikubeops.com/description'] || ''
-          const parsedNameCn = yamlAnnotations['ikubeops.com/project-name'] || ''
+          const parsedNameCn = yamlAnnotations['ikubeops.com/service-name'] || ''
 
           console.log('📝 从 YAML 解析的元数据:', {
             nameEn: parsedNameEn,
@@ -729,14 +730,17 @@
           // 使用统一的函数从 Job YAML 加载到各个 store
           updateStoresFromJob(parsedJob)
 
-          // ⭐⭐⭐ 关键修复：使用从 YAML 解析的数据更新元数据 ⭐⭐⭐
+          // 使用从 YAML 解析的数据更新元数据
           metadataStore.updateMetadata({
             nameCn: parsedNameCn,
             nameEn: parsedNameEn,
             version: parsedVersion,
-            resourceName: parsedResourceName,
+            resourceName: yamlResourceName,
             desc: parsedDesc
           })
+
+          // 手动设置 resourceName
+          metadataStore.setResourceName(yamlResourceName)
 
           // 设置命名空间
           metadataStore.setNamespace(currentNamespace.value)

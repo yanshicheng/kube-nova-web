@@ -18,8 +18,9 @@ export function fetchGetRoleList(params: Api.SystemManage.RoleSearchParams) {
 }
 
 // 获取菜单列表
-export function fetchGetMenuList() {
+export function fetchGetMenuList(platformId: number) {
   return request.get<AppRouteRecord[]>({
-    url: '/portal/v1/menu/roles/tree'
+    url: '/portal/v1/menu/roles/tree',
+    params: { platformId }
   })
 }

@@ -176,9 +176,7 @@
       await markAllRead()
       ElMessage.success('已全部标记为已读')
     } catch (error) {
-      if (error !== 'cancel') {
-        ElMessage.error('操作失败')
-      }
+      // 用户取消操作
     }
   }
 
@@ -191,9 +189,7 @@
       await batchDelete(selectedIds.value)
       ElMessage.success('删除成功')
     } catch (error) {
-      if (error !== 'cancel') {
-        ElMessage.error('删除失败')
-      }
+      // 用户取消操作
     }
   }
 
@@ -228,9 +224,7 @@
         clearCurrentMessage()
       }
     } catch (error) {
-      if (error !== 'cancel') {
-        ElMessage.error('删除失败')
-      }
+      // 用户取消操作
     }
   }
 

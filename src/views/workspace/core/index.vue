@@ -16,6 +16,7 @@
             size="default"
             :disabled="!selectedProject"
             :loading="loadingClusters"
+            filterable
             @change="handleClusterChange"
             @clear="handleClusterClear"
             popper-class="core-config-cluster-dropdown"
@@ -29,9 +30,6 @@
             >
               <div class="cluster-option">
                 <span class="option-name">{{ cluster.clusterName }}</span>
-                <span class="option-meta">
-                  CPU {{ cluster.cpuCapacity }}核 · 内存 {{ cluster.memCapacity }}GB
-                </span>
               </div>
             </ElOption>
           </ElSelect>
@@ -52,6 +50,7 @@
             placeholder="选择工作空间"
             clearable
             size="default"
+            filterable
             :disabled="!managementStore.selectedClusterId"
             :loading="loadingWorkspaces"
             @change="handleWorkspaceChange"
@@ -107,109 +106,122 @@
       </div>
 
       <!-- Tab内容 -->
-      <ElTabs v-else v-model="activeTab" class="config-tabs" @tab-change="handleTabChange">
-        <ElTabPane label="ConfigMap" name="configmap">
-          <div class="tab-content-wrapper">
+      <div v-else class="tabs-container">
+        <!-- 自定义Tab头部 -->
+        <div class="custom-tabs-header">
+          <div class="tabs-nav">
+            <div
+              v-for="tab in tabList"
+              :key="tab.name"
+              class="tab-item"
+              :class="{ 'is-active': activeTab === tab.name }"
+              @click="handleTabClick(tab.name)"
+            >
+              <component :is="tab.icon" :size="15" class="tab-icon" />
+              <span class="tab-label">{{ tab.label }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab内容区 -->
+        <div class="tabs-content">
+          <!-- ConfigMap -->
+          <div v-show="activeTab === 'configmap'" class="tab-pane">
             <ConfigMapManagement
               v-if="loadedTabs.configmap"
               :cluster="managementStore.selectedCluster"
               :workspace="managementStore.selectedWorkspace"
               :refresh-trigger="refreshTriggers.configmap"
-              @loaded="loadedTabs.configmap = true"
             />
           </div>
-        </ElTabPane>
 
-        <ElTabPane label="Secret" name="secret">
-          <div class="tab-content-wrapper">
+          <!-- Secret -->
+          <div v-show="activeTab === 'secret'" class="tab-pane">
             <SecretManagement
               v-if="loadedTabs.secret"
               :cluster="managementStore.selectedCluster"
               :workspace="managementStore.selectedWorkspace"
               :refresh-trigger="refreshTriggers.secret"
-              @loaded="loadedTabs.secret = true"
             />
           </div>
-        </ElTabPane>
 
-        <ElTabPane label="Service" name="service">
-          <div class="tab-content-wrapper">
+          <!-- Service -->
+          <div v-show="activeTab === 'service'" class="tab-pane">
             <ServiceManagement
               v-if="loadedTabs.service"
               :cluster="managementStore.selectedCluster"
               :workspace="managementStore.selectedWorkspace"
               :refresh-trigger="refreshTriggers.service"
-              @loaded="loadedTabs.service = true"
             />
           </div>
-        </ElTabPane>
 
-        <ElTabPane label="Ingress" name="ingress">
-          <div class="tab-content-wrapper">
+          <!-- Ingress -->
+          <div v-show="activeTab === 'ingress'" class="tab-pane">
             <IngressManagement
               v-if="loadedTabs.ingress"
               :cluster="managementStore.selectedCluster"
               :workspace="managementStore.selectedWorkspace"
-              @loaded="loadedTabs.ingress = true"
+              :refresh-trigger="refreshTriggers.ingress"
             />
           </div>
-        </ElTabPane>
 
-        <!-- PVC 标签页 -->
-        <ElTabPane label="PVC" name="pvc">
-          <div class="tab-content-wrapper">
+          <!-- PVC -->
+          <div v-show="activeTab === 'pvc'" class="tab-pane">
             <PVCManagement
               v-if="loadedTabs.pvc"
               :workspace="managementStore.selectedWorkspace"
               :refresh-trigger="refreshTriggers.pvc"
-              @loaded="loadedTabs.pvc = true"
             />
           </div>
-        </ElTabPane>
 
-        <!-- ServiceAccount 标签页 -->
-        <ElTabPane label="ServiceAccount" name="serviceaccount">
-          <div class="tab-content-wrapper">
+          <!-- ServiceAccount -->
+          <div v-show="activeTab === 'serviceaccount'" class="tab-pane">
             <ServiceAccountManagement
               v-if="loadedTabs.serviceaccount"
               :workspace="managementStore.selectedWorkspace"
               :refresh-trigger="refreshTriggers.serviceaccount"
-              @loaded="loadedTabs.serviceaccount = true"
             />
           </div>
-        </ElTabPane>
 
-        <!-- Role 标签页 -->
-        <ElTabPane label="Role" name="role">
-          <div class="tab-content-wrapper">
+          <!-- Role -->
+          <div v-show="activeTab === 'role'" class="tab-pane">
             <RoleManagement
               v-if="loadedTabs.role"
               :workspace="managementStore.selectedWorkspace"
               :refresh-trigger="refreshTriggers.role"
-              @loaded="loadedTabs.role = true"
             />
           </div>
-        </ElTabPane>
 
-        <!-- RoleBinding 标签页 -->
-        <ElTabPane label="RoleBinding" name="rolebinding">
-          <div class="tab-content-wrapper">
+          <!-- RoleBinding -->
+          <div v-show="activeTab === 'rolebinding'" class="tab-pane">
             <RoleBindingManagement
               v-if="loadedTabs.rolebinding"
               :workspace="managementStore.selectedWorkspace"
               :refresh-trigger="refreshTriggers.rolebinding"
-              @loaded="loadedTabs.rolebinding = true"
             />
           </div>
-        </ElTabPane>
-      </ElTabs>
+        </div>
+      </div>
     </ElCard>
   </div>
 </template>
 
 <script setup lang="ts">
   import { ref, computed, watch, onMounted, onActivated, nextTick } from 'vue'
-  import { RefreshCw, Layers, Server, Box, ChevronRight } from 'lucide-vue-next'
+  import {
+    RefreshCw,
+    Server,
+    Box,
+    ChevronRight,
+    FileText,
+    Lock,
+    Globe,
+    Network,
+    HardDrive,
+    User,
+    Shield,
+    Link
+  } from 'lucide-vue-next'
   import { useProjectStore } from '@/store/modules/project'
   import { useApplicationManagementStore } from '@/store/modules/applicationManagement'
   import {
@@ -239,12 +251,23 @@
   const STORAGE_KEY_WORKSPACE = 'core-config-selected-workspace'
   const STORAGE_KEY_TAB = 'core-config-active-tab'
 
+  // Tab配置列表
+  const tabList = [
+    { name: 'configmap', label: 'ConfigMap', icon: FileText },
+    { name: 'secret', label: 'Secret', icon: Lock },
+    { name: 'service', label: 'Service', icon: Globe },
+    { name: 'ingress', label: 'Ingress', icon: Network },
+    { name: 'pvc', label: 'PVC', icon: HardDrive },
+    { name: 'serviceaccount', label: 'ServiceAccount', icon: User },
+    { name: 'role', label: 'Role', icon: Shield },
+    { name: 'rolebinding', label: 'RoleBinding', icon: Link }
+  ]
+
   function loadFromStorage(key: string): number | string | null {
     try {
       const value = localStorage.getItem(key)
       return value || null
-    } catch (error) {
-      console.error('加载存储失败:', error)
+    } catch {
       return null
     }
   }
@@ -256,8 +279,8 @@
       } else {
         localStorage.removeItem(key)
       }
-    } catch (error) {
-      console.error('保存存储失败:', error)
+    } catch {
+      // localStorage 操作失败时静默处理
     }
   }
 
@@ -298,6 +321,7 @@
     configmap: 0,
     secret: 0,
     service: 0,
+    ingress: 0,
     pvc: 0,
     serviceaccount: 0,
     role: 0,
@@ -363,8 +387,7 @@
           }
         }
       }
-    } catch (error) {
-      console.error('加载集群失败:', error)
+    } catch {
       clusters.value = []
     } finally {
       loadingClusters.value = false
@@ -434,6 +457,7 @@
               activeTab.value = savedTab
             }
 
+            // 初始化时加载当前tab - 只设置 loadedTabs，让子组件的 onMounted 处理加载
             await nextTick()
             loadedTabs.value[activeTab.value as keyof typeof loadedTabs.value] = true
           } else {
@@ -443,8 +467,7 @@
           }
         }
       }
-    } catch (error) {
-      console.error('加载工作空间失败:', error)
+    } catch {
       workspaces.value = []
     } finally {
       loadingWorkspaces.value = false
@@ -457,18 +480,20 @@
     if (workspaceId) {
       const workspace = workspaces.value.find((w) => w.id === workspaceId)
       if (workspace) {
-        managementStore.setWorkspace(workspace)
+        // 使用 silent=true 避免触发额外的 watch
+        managementStore.setWorkspace(workspace, true)
         resetLoadedTabs()
+        // 工作空间变化后，设置当前tab为已加载，让子组件的 onMounted 处理加载
         nextTick(() => {
           loadedTabs.value[activeTab.value as keyof typeof loadedTabs.value] = true
         })
       } else {
         console.warn('选择的工作空间不存在，清空选择')
-        managementStore.setWorkspace(null)
+        managementStore.setWorkspace(null, true)
         saveToStorage(STORAGE_KEY_WORKSPACE, null)
       }
     } else {
-      managementStore.setWorkspace(null)
+      managementStore.setWorkspace(null, true)
       resetLoadedTabs()
     }
   }
@@ -493,20 +518,39 @@
     }
   }
 
-  const handleTabChange = (tabName: string) => {
+  /**
+   * 处理Tab点击
+   * 核心逻辑：
+   * 1. 首次进入某个tab时，只设置 loadedTabs = true，由子组件的 onMounted 加载数据
+   * 2. 再次进入已加载的tab时，触发 refreshTrigger++ 来刷新数据
+   * 这样避免了首次进入时 onMounted 和 watch(refreshTrigger) 同时触发导致的重复请求
+   */
+  const handleTabClick = (tabName: string) => {
     if (!isWorkspaceReady.value) {
       return
     }
 
-    saveToStorage(STORAGE_KEY_TAB, tabName)
-
-    if (tabName in loadedTabs.value) {
-      loadedTabs.value[tabName as keyof typeof loadedTabs.value] = true
+    // 如果点击的是当前tab，直接返回
+    if (activeTab.value === tabName) {
+      return
     }
 
-    const tab = tabName as keyof typeof refreshTriggers.value
-    if (tab in refreshTriggers.value) {
-      refreshTriggers.value[tab]++
+    // 切换到新tab
+    activeTab.value = tabName
+    saveToStorage(STORAGE_KEY_TAB, tabName)
+
+    const tabKey = tabName as keyof typeof loadedTabs.value
+    const wasLoaded = loadedTabs.value[tabKey]
+
+    if (!wasLoaded) {
+      // 首次加载此tab - 只设置 loadedTabs = true，让子组件的 onMounted 处理数据加载
+      loadedTabs.value[tabKey] = true
+    } else {
+      // 再次切换到已加载的tab - 触发 refreshTrigger 刷新数据
+      const trigger = tabName as keyof typeof refreshTriggers.value
+      if (trigger in refreshTriggers.value) {
+        refreshTriggers.value[trigger]++
+      }
     }
   }
 
@@ -544,8 +588,8 @@
       if (managementStore.selectedClusterId) {
         await loadWorkspaces()
       }
-    } catch (error) {
-      console.error('页面初始化失败:', error)
+    } catch {
+      // 全局拦截器处理错误
     } finally {
       setTimeout(() => {
         isInitializing.value = false
@@ -572,6 +616,7 @@
       return
     }
 
+    // 页面被激活时，如果已完成初始化且工作空间已就绪，刷新当前tab
     if (isWorkspaceReady.value && activeTab.value) {
       const tab = activeTab.value as keyof typeof refreshTriggers.value
       if (tab in refreshTriggers.value) {
@@ -596,9 +641,8 @@
       padding: 10px 16px;
       margin-bottom: 16px;
       background: white;
-      border-radius: 8px;
+      border-radius: 4px;
       border: 1px solid #e4e7ed;
-      box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
 
       .breadcrumb-content {
         flex: 1;
@@ -680,27 +724,86 @@
         justify-content: center;
       }
 
-      .config-tabs {
+      .tabs-container {
         height: 100%;
         display: flex;
         flex-direction: column;
 
-        :deep(.el-tabs__header) {
-          padding: 0 20px;
-          margin: 0;
-          background: #fafafa;
-          border-bottom: 1px solid #e4e7ed;
+        // 自定义Tab头部样式 - 简洁风格
+        .custom-tabs-header {
           flex-shrink: 0;
+          background: #ffffff;
+          border-bottom: 1px solid #f0f0f0;
+          padding: 0 20px;
+
+          .tabs-nav {
+            display: flex;
+            align-items: center;
+            gap: 32px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+
+            &::-webkit-scrollbar {
+              display: none;
+            }
+
+            .tab-item {
+              display: flex;
+              align-items: center;
+              gap: 8px;
+              padding: 16px 0;
+              font-size: 14px;
+              font-weight: 400;
+              color: #8c8c8c;
+              cursor: pointer;
+              border-bottom: 2px solid transparent;
+              transition: all 0.2s ease;
+              white-space: nowrap;
+              position: relative;
+              margin-bottom: -1px;
+
+              .tab-icon {
+                flex-shrink: 0;
+                opacity: 0.75;
+                transition: all 0.2s ease;
+              }
+
+              .tab-label {
+                transition: all 0.2s ease;
+              }
+
+              &:hover {
+                color: #409eff;
+
+                .tab-icon {
+                  opacity: 1;
+                }
+              }
+
+              &.is-active {
+                color: #409eff;
+                font-weight: 500;
+                border-bottom-color: #409eff;
+
+                .tab-icon {
+                  opacity: 1;
+                }
+              }
+            }
+          }
         }
 
-        :deep(.el-tabs__content) {
+        // Tab内容区样式
+        .tabs-content {
           flex: 1;
           overflow-y: auto;
-          padding: 16px;
-        }
+          //padding: 16px;
+          background: #f5f7fa;
 
-        .tab-content-wrapper {
-          min-height: 400px;
+          .tab-pane {
+            min-height: 400px;
+          }
         }
       }
     }
@@ -714,6 +817,17 @@
             min-width: 150px;
             max-width: 200px;
           }
+        }
+      }
+    }
+
+    .custom-tabs-header {
+      .tabs-nav {
+        gap: 24px !important;
+
+        .tab-item {
+          padding: 12px 0 !important;
+          font-size: 13px !important;
         }
       }
     }

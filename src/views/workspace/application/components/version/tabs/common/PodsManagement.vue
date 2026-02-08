@@ -351,7 +351,6 @@
   const resumeLoading = ref(false)
   const triggerLoading = ref(false)
 
-  // ========== 🔥 资源操作配置 ==========
   const operationConfig = computed(() => {
     const resourceType = props.application.resourceType.toLowerCase()
 
@@ -430,7 +429,6 @@
     yamlDialog.visible = true
   }
 
-  // 🔥 跳转到 Pod 监控页面
   const handleViewMonitor = (pod: PodResourceList) => {
     if (!props.cluster || !props.workspace) {
       return
@@ -772,6 +770,9 @@
       } else {
         pods.value = response || []
       }
+
+      // ✅ 刷新 Pod 后，静默通知父组件刷新版本状态
+      emit('refresh')
     } catch (error) {
       console.error('加载Pod列表失败:', error)
       if (!silent) {
@@ -838,7 +839,6 @@
     }
   }
 
-  // ========== 🔥 资源操作命令处理 ==========
   const handleOperationCommand = (command: string) => {
     switch (command) {
       case 'yaml':
@@ -969,7 +969,6 @@
     }
   }
 
-  // ========== 🔥 新增：停止变更（Deployment） ==========
   const handlePauseRollout = async () => {
     try {
       await ElMessageBox.confirm(
@@ -997,7 +996,6 @@
     }
   }
 
-  // ========== 🔥 新增：恢复变更（Deployment） ==========
   const handleResumeRollout = async () => {
     try {
       await ElMessageBox.confirm(
@@ -1025,7 +1023,6 @@
     }
   }
 
-  // ========== 🔥 新增：手动触发 CronJob ==========
   const handleTriggerCronJob = async () => {
     try {
       await ElMessageBox.confirm(
@@ -1313,7 +1310,6 @@
     overflow: hidden;
   }
   .pods-management-optimized {
-    // 🔥 Pod 名称可点击样式
     :deep(.pod-name-link) {
       color: #409eff;
       cursor: pointer;

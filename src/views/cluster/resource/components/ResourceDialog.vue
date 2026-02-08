@@ -118,24 +118,31 @@
   })
 
   // 监听初始 YAML
-  watch(() => props.initialYaml, (val) => {
-    if (val) {
-      yamlContent.value = val
-      editMode.value = 'yaml'
-    }
-  }, { immediate: true })
+  watch(
+    () => props.initialYaml,
+    (val) => {
+      if (val) {
+        yamlContent.value = val
+        editMode.value = 'yaml'
+      }
+    },
+    { immediate: true }
+  )
 
   // 监听弹窗打开
-  watch(() => props.modelValue, (val) => {
-    if (val) {
-      // 重置状态
-      convertError.value = null
-      if (!props.initialYaml) {
-        editMode.value = 'form'
-        yamlContent.value = ''
+  watch(
+    () => props.modelValue,
+    (val) => {
+      if (val) {
+        // 重置状态
+        convertError.value = null
+        if (!props.initialYaml) {
+          editMode.value = 'form'
+          yamlContent.value = ''
+        }
       }
     }
-  })
+  )
 
   // 处理模式切换
   const handleModeChange = async (mode: 'form' | 'yaml') => {
@@ -173,15 +180,11 @@
     // 确认提交
     if (props.dialogType === 'edit') {
       try {
-        await ElMessageBox.confirm(
-          `确定要保存对 ${props.resourceName} 的修改吗？`,
-          '确认修改',
-          {
-            confirmButtonText: '确定',
-            cancelButtonText: '取消',
-            type: 'warning'
-          }
-        )
+        await ElMessageBox.confirm(`确定要保存对 ${props.resourceName} 的修改吗？`, '确认修改', {
+          confirmButtonText: '确定',
+          cancelButtonText: '取消',
+          type: 'warning'
+        })
       } catch {
         return
       }

@@ -341,7 +341,6 @@
       item.uploaded = true
       item.progress = 100
     } catch (error: any) {
-      console.error('上传失败:', error)
       item.error = error.message || '上传失败'
 
       if (!item.cancelRequested) {
@@ -496,9 +495,7 @@
       item.uploading = false
       item.error = '已取消'
       ElMessage.info(`已取消上传: ${item.file.name}`)
-    } catch (error: any) {
-      console.error('取消上传失败:', error)
-    }
+    } catch (error: any) {}
   }
 
   function updateSpeed(item: FileItem) {

@@ -106,8 +106,6 @@
       loading.value = true
       const res = await getAllMenuTreeApi({ status: 1 })
       menuTreeData.value = res || []
-    } catch (error) {
-      console.error('加载菜单树失败:', error)
     } finally {
       loading.value = false
     }
@@ -120,15 +118,12 @@
     try {
       loading.value = true
       const res = await getRoleMenuApi(props.roleData.id)
-      checkedKeys.value = Array.isArray(res) ? res : ((res as any)?.menuIds || [])
-
+      checkedKeys.value = Array.isArray(res) ? res : (res as any)?.menuIds || []
 
       // 设置选中的节点
       nextTick(() => {
         treeRef.value?.setCheckedKeys(checkedKeys.value)
       })
-    } catch (error) {
-      console.error('加载角色菜单失败:', error)
     } finally {
       loading.value = false
     }
@@ -166,8 +161,6 @@
       ElMessage.success('权限保存成功')
       emit('success')
       handleClose()
-    } catch (error: any) {
-      console.error('保存权限失败:', error)
     } finally {
       loading.value = false
     }

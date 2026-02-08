@@ -375,8 +375,6 @@
       treeLoading.value = true
       const res = await getAlertRuleTreeApi({ fileId: props.fileId })
       treeData.value = transformTreeData(res.data || [])
-    } catch (error) {
-      console.error('加载树形结构失败:', error)
     } finally {
       treeLoading.value = false
     }
@@ -434,8 +432,6 @@
       }
 
       clusterPagination.total = res.total
-    } catch (error) {
-      console.error('加载集群列表失败:', error)
     } finally {
       clusterLoading.value = false
     }
@@ -469,8 +465,6 @@
       namespaceLoading.value = true
       const res = await getClusterNamespaceListApi(clusterUuid)
       namespaceList.value = res || []
-    } catch (error) {
-      console.error('加载命名空间列表失败:', error)
     } finally {
       namespaceLoading.value = false
     }
@@ -497,8 +491,6 @@
         ruleIds: selectedRuleIds.value
       })
       previewYaml.value = res.yamlStr
-    } catch (error) {
-      console.error('预览失败:', error)
     } finally {
       previewLoading.value = false
     }

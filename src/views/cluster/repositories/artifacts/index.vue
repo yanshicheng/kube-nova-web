@@ -369,7 +369,6 @@
     fetchRepositories()
   }
 
-  // 🔥 关键修复：查看制品 - 使用 nextTick 确保 repository 先更新
   const handleViewArtifacts = (repository: Repository) => {
     // 调试日志
     console.log('打开制品对话框，传递参数:', {
@@ -386,7 +385,6 @@
       return
     }
 
-    // 🔥 关键修复：先设置 repository，使用 nextTick 确保响应式更新完成后再打开对话框
     currentRepository.value = repository
     nextTick(() => {
       artifactsDialogVisible.value = true

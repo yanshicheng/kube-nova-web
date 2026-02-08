@@ -53,7 +53,7 @@
 <script setup lang="ts">
   import { ref, onMounted } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
-  import { ElMessage, ElMessageBox } from 'element-plus'
+  import { ElMessage, ElMessageBox, ElLoading } from 'element-plus'
   import { ArrowLeft, Refresh, Setting, Delete, Box } from '@element-plus/icons-vue'
   import {
     getProjectWorkspaceApi,
@@ -110,7 +110,6 @@
       }
     } catch (error) {
       console.error('❌ 获取工作空间详情失败:', error)
-      ElMessage.error('加载工作空间详情失败')
     } finally {
       loading.value = false
     }
@@ -167,13 +166,23 @@
         }
       )
 
-      await deleteProjectWorkspaceApi(workspaceId.value)
-      ElMessage.success('删除成功')
-      router.back()
+      // 显示全屏 loading
+      const loadingInstance = ElLoading.service({
+        lock: true,
+        text: '正在删除工作空间，请稍候...',
+        background: 'rgba(0, 0, 0, 0.7)'
+      })
+
+      try {
+        await deleteProjectWorkspaceApi(workspaceId.value)
+        ElMessage.success('删除成功')
+        router.back()
+      } finally {
+        loadingInstance.close()
+      }
     } catch (error) {
       if (error !== 'cancel') {
         console.error('❌ 删除失败:', error)
-        ElMessage.error('删除失败，请重试')
       }
     }
   }

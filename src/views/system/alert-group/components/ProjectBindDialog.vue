@@ -38,9 +38,7 @@
               </div>
             </div>
           </div>
-          <el-button type="danger" @click="handleUnbind" :icon="Close">
-            解除绑定
-          </el-button>
+          <el-button type="danger" @click="handleUnbind" :icon="Close"> 解除绑定 </el-button>
         </div>
       </div>
 
@@ -274,9 +272,7 @@
       await loadAvailableProjects()
       emit('success')
     } catch (error) {
-      if (error !== 'cancel') {
-        // 错误已统一处理
-      }
+      // 用户取消操作
     } finally {
       loading.value = false
     }

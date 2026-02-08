@@ -158,206 +158,215 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, computed } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import type { FormInstance, FormRules, TabsPaneContext } from 'element-plus'
-import { ArrowLeft, FolderGit2, Plus, Info, FolderTree, Users, Trash2, Archive, Copy } from 'lucide-vue-next'
-import ProjectDetails from './components/ProjectDetails.vue'
-import ProjectManagement from './components/ProjectManagement.vue'
-import UserManagement from './components/UserManagement.vue'
-import GCManagement from './components/GCManagement.vue'
-import RetentionPolicy from './components/RetentionPolicy.vue'
-import ReplicationPolicy from './components/ReplicationPolicy.vue'
-import AssignUsersDialog from './components/AssignUsersDialog.vue'
-import { createProjectApi, type RegistryProject } from '@/api'
+  import { ref, reactive, onMounted, computed } from 'vue'
+  import { useRouter, useRoute } from 'vue-router'
+  import { ElMessage } from 'element-plus'
+  import type { FormInstance, FormRules, TabsPaneContext } from 'element-plus'
+  import {
+    ArrowLeft,
+    FolderGit2,
+    Plus,
+    Info,
+    FolderTree,
+    Users,
+    Trash2,
+    Archive,
+    Copy
+  } from 'lucide-vue-next'
+  import ProjectDetails from './components/ProjectDetails.vue'
+  import ProjectManagement from './components/ProjectManagement.vue'
+  import UserManagement from './components/UserManagement.vue'
+  import GCManagement from './components/GCManagement.vue'
+  import RetentionPolicy from './components/RetentionPolicy.vue'
+  import ReplicationPolicy from './components/ReplicationPolicy.vue'
+  import AssignUsersDialog from './components/AssignUsersDialog.vue'
+  import { createProjectApi, type RegistryProject } from '@/api'
 
-const router = useRouter()
-const route = useRoute()
+  const router = useRouter()
+  const route = useRoute()
 
-// 从路由获取参数
-const registryUuid = computed(() => route.params.registryUuid as string)
-const registryUrl = computed(() => (route.query.registryUrl as string) || '')
-const registryName = computed(() => (route.query.registryName as string) || '')
+  // 从路由获取参数
+  const registryUuid = computed(() => route.params.registryUuid as string)
+  const registryUrl = computed(() => (route.query.registryUrl as string) || '')
+  const registryName = computed(() => (route.query.registryName as string) || '')
 
-// 当前激活的Tab
-const activeTab = ref('details')
+  // 当前激活的Tab
+  const activeTab = ref('details')
 
-// 创建项目对话框
-const createDialogVisible = ref(false)
-const createFormRef = ref<FormInstance>()
-const creating = ref(false)
+  // 创建项目对话框
+  const createDialogVisible = ref(false)
+  const createFormRef = ref<FormInstance>()
+  const creating = ref(false)
 
-const createFormData = reactive({
-  projectName: '',
-  isPublic: false,
-  storageLimit: -1,
-  storageUnit: 'GB'
-})
-
-const createFormRules: FormRules = {
-  projectName: [
-    { required: true, message: '请输入项目名称', trigger: 'blur' },
-    {
-      pattern: /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/,
-      message: '只能包含小写字母、数字、中划线、下划线和点',
-      trigger: 'blur'
-    }
-  ]
-}
-
-// 分配用户
-const assignDialogVisible = ref(false)
-const currentProject = ref<RegistryProject>()
-
-// 返回
-const handleBack = () => {
-  router.push({ name: 'ClusterRepositories' })
-}
-
-// Tab切换 - 数据懒加载，只有点击时才加载数据
-const handleTabClick = (tab: TabsPaneContext) => {
-}
-
-// 创建项目
-const handleCreateProject = () => {
-  Object.assign(createFormData, {
+  const createFormData = reactive({
     projectName: '',
     isPublic: false,
     storageLimit: -1,
     storageUnit: 'GB'
   })
-  createDialogVisible.value = true
-}
 
-// 提交创建
-const handleSubmitCreate = async () => {
-  if (!createFormRef.value) return
+  const createFormRules: FormRules = {
+    projectName: [
+      { required: true, message: '请输入项目名称', trigger: 'blur' },
+      {
+        pattern: /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/,
+        message: '只能包含小写字母、数字、中划线、下划线和点',
+        trigger: 'blur'
+      }
+    ]
+  }
 
-  try {
-    await createFormRef.value.validate()
+  // 分配用户
+  const assignDialogVisible = ref(false)
+  const currentProject = ref<RegistryProject>()
 
-    creating.value = true
-    await createProjectApi({
-      registryUuid: registryUuid.value,
-      projectName: createFormData.projectName,
-      isPublic: createFormData.isPublic,
-      storageLimit: createFormData.storageLimit === -1 ? undefined : createFormData.storageLimit,
-      storageUnit: createFormData.storageUnit
+  // 返回
+  const handleBack = () => {
+    router.push({ name: 'ClusterRepositories' })
+  }
+
+  // Tab切换 - 数据懒加载，只有点击时才加载数据
+  const handleTabClick = (tab: TabsPaneContext) => {}
+
+  // 创建项目
+  const handleCreateProject = () => {
+    Object.assign(createFormData, {
+      projectName: '',
+      isPublic: false,
+      storageLimit: -1,
+      storageUnit: 'GB'
     })
+    createDialogVisible.value = true
+  }
 
-    ElMessage.success('创建成功')
-    createDialogVisible.value = false
+  // 提交创建
+  const handleSubmitCreate = async () => {
+    if (!createFormRef.value) return
 
-    // 刷新项目管理页面
-    if (activeTab.value === 'management') {
-      window.dispatchEvent(new CustomEvent('refresh-projects'))
+    try {
+      await createFormRef.value.validate()
+
+      creating.value = true
+      await createProjectApi({
+        registryUuid: registryUuid.value,
+        projectName: createFormData.projectName,
+        isPublic: createFormData.isPublic,
+        storageLimit: createFormData.storageLimit === -1 ? undefined : createFormData.storageLimit,
+        storageUnit: createFormData.storageUnit
+      })
+
+      ElMessage.success('创建成功')
+      createDialogVisible.value = false
+
+      // 刷新项目管理页面
+      if (activeTab.value === 'management') {
+        window.dispatchEvent(new CustomEvent('refresh-projects'))
+      }
+    } catch (error: any) {
+      console.error('创建项目失败:', error)
+    } finally {
+      creating.value = false
     }
-  } catch (error: any) {
-    console.error('创建项目失败:', error)
-  } finally {
-    creating.value = false
-  }
-}
-
-// 分配用户
-const handleAssignUsers = (project: RegistryProject) => {
-  currentProject.value = project
-  assignDialogVisible.value = true
-}
-
-// 分配成功
-const handleAssignSuccess = () => {
-  ElMessage.success('操作成功')
-  window.dispatchEvent(new CustomEvent('refresh-projects'))
-}
-
-// 初始化
-onMounted(() => {
-  // 验证路由参数
-  if (!registryUrl.value) {
-    console.error('Missing registryUrl in route query:', route.query)
   }
 
-  if (!registryName.value) {
-    console.warn('Missing registryName in route query:', route.query)
+  // 分配用户
+  const handleAssignUsers = (project: RegistryProject) => {
+    currentProject.value = project
+    assignDialogVisible.value = true
   }
-})
+
+  // 分配成功
+  const handleAssignSuccess = () => {
+    ElMessage.success('操作成功')
+    window.dispatchEvent(new CustomEvent('refresh-projects'))
+  }
+
+  // 初始化
+  onMounted(() => {
+    // 验证路由参数
+    if (!registryUrl.value) {
+      console.error('Missing registryUrl in route query:', route.query)
+    }
+
+    if (!registryName.value) {
+      console.warn('Missing registryName in route query:', route.query)
+    }
+  })
 </script>
 
 <style lang="scss" scoped>
-.registry-projects-container {
-  padding: 20px;
+  .registry-projects-container {
+    padding: 20px;
 
-  .page-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 20px;
-
-    .header-left {
+    .page-header {
       display: flex;
-      gap: 16px;
+      justify-content: space-between;
       align-items: flex-start;
+      margin-bottom: 20px;
 
-      .header-info {
-        .page-title {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          font-size: 24px;
-          font-weight: 600;
-          color: var(--el-text-color-primary);
-          margin: 0 0 8px 0;
-        }
+      .header-left {
+        display: flex;
+        gap: 16px;
+        align-items: flex-start;
 
-        .page-description {
-          font-size: 14px;
-          color: var(--el-text-color-secondary);
-          margin: 0;
+        .header-info {
+          .page-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--el-text-color-primary);
+            margin: 0 0 8px 0;
+          }
+
+          .page-description {
+            font-size: 14px;
+            color: var(--el-text-color-secondary);
+            margin: 0;
+          }
         }
+      }
+
+      .header-actions {
+        display: flex;
+        gap: 12px;
       }
     }
 
-    .header-actions {
+    .tabs-card {
+      :deep(.el-card__body) {
+        padding: 0;
+      }
+
+      :deep(.el-tabs__header) {
+        padding: 0 20px;
+        margin: 0;
+        border-bottom: 1px solid var(--el-border-color-lighter);
+      }
+
+      :deep(.el-tabs__content) {
+        padding: 20px;
+      }
+
+      .tab-label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+      }
+    }
+
+    .form-tip {
+      margin-left: 8px;
+      font-size: 12px;
+      color: var(--el-text-color-secondary);
+    }
+
+    .storage-limit-input {
       display: flex;
-      gap: 12px;
-    }
-  }
-
-  .tabs-card {
-    :deep(.el-card__body) {
-      padding: 0;
-    }
-
-    :deep(.el-tabs__header) {
-      padding: 0 20px;
-      margin: 0;
-      border-bottom: 1px solid var(--el-border-color-lighter);
-    }
-
-    :deep(.el-tabs__content) {
-      padding: 20px;
-    }
-
-    .tab-label {
-      display: flex;
-      align-items: center;
       gap: 8px;
-      font-size: 14px;
+      align-items: center;
     }
   }
-
-  .form-tip {
-    margin-left: 8px;
-    font-size: 12px;
-    color: var(--el-text-color-secondary);
-  }
-
-  .storage-limit-input {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-}
 </style>

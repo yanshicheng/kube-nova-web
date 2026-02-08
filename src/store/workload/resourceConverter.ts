@@ -43,7 +43,7 @@ function generateMetadata(
   }
 
   const finalAnnotations = {
-    'ikubeops.com/project-name': nameCn,
+    'ikubeops.com/service-name': nameCn,
     'created-by': 'kube-nova',
     ...(desc ? { description: desc } : {}),
     ...annotations
@@ -75,7 +75,7 @@ function generatePodTemplateMetadata(
   }
 
   const finalAnnotations = {
-    'ikubeops.com/project-name': nameCn,
+    'ikubeops.com/service-name': nameCn,
     ...(desc ? { description: desc } : {}),
     ...annotations
   }
@@ -165,7 +165,16 @@ export function generatePodFromStores(): V1Pod {
   const pod: V1Pod = {
     apiVersion: 'v1',
     kind: 'Pod',
-    metadata: generateMetadata(namespace, resourceName, nameEn, version, nameCn, desc, labels, annotations),
+    metadata: generateMetadata(
+      namespace,
+      resourceName,
+      nameEn,
+      version,
+      nameCn,
+      desc,
+      labels,
+      annotations
+    ),
     spec: generatePodSpec()
   }
 
@@ -192,7 +201,16 @@ export function generateDeploymentFromStores(): V1Deployment {
   const deployment: V1Deployment = {
     apiVersion: 'apps/v1',
     kind: 'Deployment',
-    metadata: generateMetadata(namespace, resourceName, nameEn, version, nameCn, desc, labels, annotations),
+    metadata: generateMetadata(
+      namespace,
+      resourceName,
+      nameEn,
+      version,
+      nameCn,
+      desc,
+      labels,
+      annotations
+    ),
     spec: {
       ...deploymentSpec,
       selector: {
@@ -228,7 +246,16 @@ export function generateStatefulSetFromStores(): V1StatefulSet {
   const statefulSet: V1StatefulSet = {
     apiVersion: 'apps/v1',
     kind: 'StatefulSet',
-    metadata: generateMetadata(namespace, resourceName, nameEn, version, nameCn, desc, labels, annotations),
+    metadata: generateMetadata(
+      namespace,
+      resourceName,
+      nameEn,
+      version,
+      nameCn,
+      desc,
+      labels,
+      annotations
+    ),
     spec: {
       ...statefulSetSpec,
       selector: {
@@ -264,7 +291,16 @@ export function generateDaemonSetFromStores(): V1DaemonSet {
   const daemonSet: V1DaemonSet = {
     apiVersion: 'apps/v1',
     kind: 'DaemonSet',
-    metadata: generateMetadata(namespace, resourceName, nameEn, version, nameCn, desc, labels, annotations),
+    metadata: generateMetadata(
+      namespace,
+      resourceName,
+      nameEn,
+      version,
+      nameCn,
+      desc,
+      labels,
+      annotations
+    ),
     spec: {
       ...daemonSetSpec,
       selector: {
@@ -303,7 +339,16 @@ export function generateJobFromStores(): V1Job {
   const job: V1Job = {
     apiVersion: 'batch/v1',
     kind: 'Job',
-    metadata: generateMetadata(namespace, resourceName, nameEn, version, nameCn, desc, labels, annotations),
+    metadata: generateMetadata(
+      namespace,
+      resourceName,
+      nameEn,
+      version,
+      nameCn,
+      desc,
+      labels,
+      annotations
+    ),
     spec: {
       ...jobSpec,
       template: podTemplate
@@ -339,7 +384,16 @@ export function generateCronJobFromStores(): V1CronJob {
   const cronJob: V1CronJob = {
     apiVersion: 'batch/v1',
     kind: 'CronJob',
-    metadata: generateMetadata(namespace, resourceName, nameEn, version, nameCn, desc, labels, annotations),
+    metadata: generateMetadata(
+      namespace,
+      resourceName,
+      nameEn,
+      version,
+      nameCn,
+      desc,
+      labels,
+      annotations
+    ),
     spec: cronJobSpec
   }
 
@@ -388,7 +442,7 @@ export function updateStoresFromPod(pod: V1Pod) {
 
     const nameEn = labels.app || ''
     const version = labels.version || ''
-    const nameCn = annotations['ikubeops.com/project-name'] || ''
+    const nameCn = annotations['ikubeops.com/service-name'] || ''
     const desc = annotations.description || ''
 
     // 解析 resourceName
@@ -396,7 +450,7 @@ export function updateStoresFromPod(pod: V1Pod) {
 
     delete labels.app
     delete labels.version
-    delete annotations['ikubeops.com/project-name']
+    delete annotations['ikubeops.com/service-name']
     delete annotations.description
     delete annotations['created-by']
 
@@ -463,7 +517,7 @@ export function updateStoresFromDeployment(deployment: V1Deployment) {
 
     const nameEn = labels.app || ''
     const version = labels.version || ''
-    const nameCn = annotations['ikubeops.com/project-name'] || ''
+    const nameCn = annotations['ikubeops.com/service-name'] || ''
     const desc = annotations.description || ''
 
     // 解析 resourceName
@@ -471,7 +525,7 @@ export function updateStoresFromDeployment(deployment: V1Deployment) {
 
     delete labels.app
     delete labels.version
-    delete annotations['ikubeops.com/project-name']
+    delete annotations['ikubeops.com/service-name']
     delete annotations.description
     delete annotations['created-by']
 
@@ -545,7 +599,7 @@ export function updateStoresFromStatefulSet(statefulSet: V1StatefulSet) {
 
     const nameEn = labels.app || ''
     const version = labels.version || ''
-    const nameCn = annotations['ikubeops.com/project-name'] || ''
+    const nameCn = annotations['ikubeops.com/service-name'] || ''
     const desc = annotations.description || ''
 
     // 解析 resourceName
@@ -553,7 +607,7 @@ export function updateStoresFromStatefulSet(statefulSet: V1StatefulSet) {
 
     delete labels.app
     delete labels.version
-    delete annotations['ikubeops.com/project-name']
+    delete annotations['ikubeops.com/service-name']
     delete annotations.description
     delete annotations['created-by']
 
@@ -627,7 +681,7 @@ export function updateStoresFromDaemonSet(daemonSet: V1DaemonSet) {
 
     const nameEn = labels.app || ''
     const version = labels.version || ''
-    const nameCn = annotations['ikubeops.com/project-name'] || ''
+    const nameCn = annotations['ikubeops.com/service-name'] || ''
     const desc = annotations.description || ''
 
     // 解析 resourceName
@@ -635,7 +689,7 @@ export function updateStoresFromDaemonSet(daemonSet: V1DaemonSet) {
 
     delete labels.app
     delete labels.version
-    delete annotations['ikubeops.com/project-name']
+    delete annotations['ikubeops.com/service-name']
     delete annotations.description
     delete annotations['created-by']
 
@@ -709,7 +763,7 @@ export function updateStoresFromJob(job: V1Job) {
 
     const nameEn = labels.app || ''
     const version = labels.version || ''
-    const nameCn = annotations['ikubeops.com/project-name'] || ''
+    const nameCn = annotations['ikubeops.com/service-name'] || ''
     const desc = annotations.description || ''
 
     // 解析 resourceName
@@ -717,7 +771,7 @@ export function updateStoresFromJob(job: V1Job) {
 
     delete labels.app
     delete labels.version
-    delete annotations['ikubeops.com/project-name']
+    delete annotations['ikubeops.com/service-name']
     delete annotations.description
     delete annotations['created-by']
 
@@ -790,7 +844,7 @@ export function updateStoresFromCronJob(cronJob: V1CronJob) {
 
     const nameEn = labels.app || ''
     const version = labels.version || ''
-    const nameCn = annotations['ikubeops.com/project-name'] || ''
+    const nameCn = annotations['ikubeops.com/service-name'] || ''
     const desc = annotations.description || ''
 
     // 解析 resourceName
@@ -798,7 +852,7 @@ export function updateStoresFromCronJob(cronJob: V1CronJob) {
 
     delete labels.app
     delete labels.version
-    delete annotations['ikubeops.com/project-name']
+    delete annotations['ikubeops.com/service-name']
     delete annotations.description
     delete annotations['created-by']
 

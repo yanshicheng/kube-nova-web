@@ -4,6 +4,7 @@ import { ShieldCheck } from 'lucide-vue-next'
 import ArtButtonMore from '@/components/core/forms/art-button-more/index.vue'
 import { ButtonMoreItem } from '@/components/core/forms/art-button-more/index.vue'
 import type { ServiceAccountListItem } from '@/api/workload/core'
+import { formatK8sAge } from '../../utils/format'
 
 export function useServiceAccountTableConfig() {
   const loading = ref(true)
@@ -56,18 +57,19 @@ export function useServiceAccountTableConfig() {
             return h('span', { style: 'color: #909399;' }, '0')
           }
 
-          return h(
-            ElTag,
-            { type: 'success', size: 'small' },
-            () => `${count} 个`
-          )
+          return h(ElTag, { type: 'success', size: 'small' }, () => `${count} 个`)
         }
       },
       {
         prop: 'age',
-        label: '创建时间',
-        minWidth: 150,
-        visible: true
+        label: '运行时长',
+        width: 140,
+        align: 'center' as const,
+        visible: true,
+        formatter: (row: Record<string, any>) => {
+          const saRow = row as ServiceAccountListItem
+          return formatK8sAge(saRow.age)
+        }
       },
       {
         prop: 'operation',

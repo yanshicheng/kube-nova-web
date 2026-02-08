@@ -7,18 +7,78 @@
           <ElFormItem>
             <template #label>
               <span class="label-text">
-                命名空间
-                <ElTooltip content="当前Pod所属的命名空间，不可修改" placement="top">
+                目标位置
+                <ElTooltip
+                  v-if="!isCreateNewServiceMode"
+                  content="当前服务所属的命名空间，不可修改"
+                  placement="top"
+                >
+                  <Info :size="13" class="hint-icon" />
+                </ElTooltip>
+                <ElTooltip v-else content="选择服务要部署到的集群和工作空间" placement="top">
                   <Info :size="13" class="hint-icon" />
                 </ElTooltip>
               </span>
             </template>
-            <ElInput :value="namespace" disabled>
+
+            <!-- createNewService 模式下显示集群和工作空间选择器 -->
+            <div v-if="isCreateNewServiceMode" class="namespace-selector">
+              <ElSelect
+                v-model="selectedClusterId"
+                placeholder="选择集群"
+                filterable
+                style="width: 200px; margin-right: 8px"
+                :loading="loadingClusters"
+                @change="handleClusterChange"
+              >
+                <ElOption
+                  v-for="cluster in clusters"
+                  :key="cluster.id"
+                  :label="cluster.clusterName"
+                  :value="cluster.id"
+                />
+              </ElSelect>
+
+              <ElSelect
+                v-model="selectedWorkspaceId"
+                placeholder="选择工作空间"
+                filterable
+                style="flex: 1"
+                :loading="loadingWorkspaces"
+                :disabled="!selectedClusterId || clusters.length === 0"
+                @change="handleWorkspaceChange"
+              >
+                <ElOption
+                  v-for="ws in workspaces"
+                  :key="ws.id"
+                  :label="`${ws.name} (${ws.namespace})`"
+                  :value="ws.id"
+                />
+              </ElSelect>
+            </div>
+
+            <!-- 其他模式下显示只读的 namespace -->
+            <ElInput v-else :value="namespace" disabled>
               <template #prefix>
                 <Folder :size="14" />
               </template>
             </ElInput>
           </ElFormItem>
+        </ElCol>
+      </ElRow>
+
+      <!-- 创建新服务模式的提示信息 -->
+      <ElRow v-if="isCreateNewServiceMode && sourceVersionInfo" :gutter="24">
+        <ElCol :span="22">
+          <ElAlert type="info" :closable="false" show-icon class="source-info-alert">
+            <template #title>
+              <span class="info-text">
+                基于
+                {{ sourceVersionInfo.applicationNameCn || sourceVersionInfo.applicationNameEn }} 的
+                {{ sourceVersionInfo.version }} 版本创建新服务
+              </span>
+            </template>
+          </ElAlert>
         </ElCol>
       </ElRow>
 
@@ -252,16 +312,23 @@
 </template>
 
 <script setup lang="ts">
-  import { ref, computed, reactive, watch, onMounted } from 'vue'
+  import { ref, computed, reactive, watch, onMounted, inject, type ComputedRef } from 'vue'
   import { useMetadataStore } from '@/store/workload'
   import { isFieldEditable, type WorkloadMode } from '../utils/modeHandler'
   import { Info, Folder, Plus, Trash2, RefreshCw } from 'lucide-vue-next'
   import type { FormInstance, FormRules } from 'element-plus'
-  import { ElMessage } from 'element-plus'
+  import { searchProjectClusterApi, searchProjectWorkspaceApi } from '@/api'
+  import type { ProjectCluster, ProjectWorkspace } from '@/api'
 
   // Props
   interface Props {
     mode: WorkloadMode
+    // createNewService 模式下需要传入的额外参数
+    sourceVersionInfo?: {
+      applicationNameCn: string
+      applicationNameEn: string
+      version: string
+    } | null
   }
 
   const props = defineProps<Props>()
@@ -273,6 +340,12 @@
 
   // Store
   const metadataStore = useMetadataStore()
+
+  // 从父组件注入的参数
+  const appProjectId = inject<ComputedRef<number>>('appProjectId')
+  const injectedClusterId = inject<ComputedRef<number>>('resourceClusterId')
+  const injectedClusterUuid = inject<ComputedRef<string>>('clusterUuid')
+  const injectedWorkspaceId = inject<ComputedRef<number>>('workspaceId')
 
   // Form ref
   const formRef = ref<FormInstance>()
@@ -289,6 +362,88 @@
   // 标签和注解（使用数组形式）
   const labels = ref<Array<{ key: string; value: string }>>([])
   const annotations = ref<Array<{ key: string; value: string }>>([])
+
+  // ========== createNewService 模式下的集群和工作空间选择 ==========
+  const clusters = ref<ProjectCluster[]>([])
+  const workspaces = ref<ProjectWorkspace[]>([])
+  const selectedClusterId = ref<number | null>(null)
+  const selectedWorkspaceId = ref<number | null>(null)
+  const loadingClusters = ref(false)
+  const loadingWorkspaces = ref(false)
+
+  // 判断是否为创建新服务模式
+  const isCreateNewServiceMode = computed(() => props.mode === 'createNewService')
+
+  // 加载集群列表
+  const loadClusters = async () => {
+    const projectId = appProjectId?.value
+    if (!projectId || projectId === 0) {
+      return
+    }
+
+    loadingClusters.value = true
+    try {
+      const response = await searchProjectClusterApi({ projectId })
+      clusters.value = response || []
+    } catch (error) {
+      console.error('加载集群列表失败:', error)
+    } finally {
+      loadingClusters.value = false
+    }
+  }
+
+  // 加载工作空间列表
+  const loadWorkspaces = async (clusterId: number) => {
+    loadingWorkspaces.value = true
+    try {
+      const response = await searchProjectWorkspaceApi({ projectClusterId: clusterId })
+      workspaces.value = response || []
+    } catch (error) {
+      console.error('加载工作空间列表失败:', error)
+    } finally {
+      loadingWorkspaces.value = false
+    }
+  }
+
+  // 集群变化处理
+  const handleClusterChange = (clusterId: number | null) => {
+    selectedWorkspaceId.value = null
+    workspaces.value = []
+
+    if (clusterId) {
+      loadWorkspaces(clusterId)
+    }
+
+    // 更新 store 中的目标位置
+    updateTargetLocation()
+  }
+
+  // 工作空间变化处理
+  const handleWorkspaceChange = () => {
+    updateTargetLocation()
+  }
+
+  // 更新目标位置到 store
+  const updateTargetLocation = () => {
+    if (!selectedClusterId.value || !selectedWorkspaceId.value) {
+      metadataStore.setTargetLocation(null)
+      return
+    }
+
+    const cluster = clusters.value.find((c) => c.id === selectedClusterId.value)
+    const workspace = workspaces.value.find((w) => w.id === selectedWorkspaceId.value)
+
+    if (cluster && workspace) {
+      metadataStore.setTargetLocation({
+        clusterId: cluster.id,
+        clusterUuid: cluster.clusterUuid,
+        clusterName: cluster.clusterName,
+        workspaceId: workspace.id,
+        workspaceName: workspace.name,
+        namespace: workspace.namespace
+      })
+    }
+  }
 
   // 从 store 同步到本地
   watch(
@@ -505,11 +660,146 @@
     annotations.value = []
   }
 
+  // 标记是否已初始化集群和工作空间
+  const locationInitialized = ref(false)
+
+  // 初始化集群和工作空间选择
+  const initLocationSelector = async () => {
+    if (!isCreateNewServiceMode.value) {
+      return
+    }
+
+    const projectId = appProjectId?.value
+    const defaultClusterId = injectedClusterId?.value
+    const defaultWorkspaceId = injectedWorkspaceId?.value
+
+    // 必须等待所有必要的参数都准备好
+    if (!projectId || projectId === 0) {
+      return
+    }
+
+    // 首次初始化
+    if (locationInitialized.value) {
+      return
+    }
+
+    await loadClusters()
+
+    if (defaultClusterId && defaultClusterId > 0 && clusters.value.length > 0) {
+      // 使用路由参数的默认值
+      const cluster = clusters.value.find((c) => c.id === defaultClusterId)
+      if (cluster) {
+        selectedClusterId.value = defaultClusterId
+        await loadWorkspaces(defaultClusterId)
+
+        // 设置默认选中的工作空间
+        if (defaultWorkspaceId && defaultWorkspaceId > 0 && workspaces.value.length > 0) {
+          const workspace = workspaces.value.find((w) => w.id === defaultWorkspaceId)
+          if (workspace) {
+            selectedWorkspaceId.value = defaultWorkspaceId
+            // 保存到 store，这样表单/YAML 切换时可以恢复
+            updateTargetLocation()
+          }
+        }
+        locationInitialized.value = true
+      }
+    } else if (clusters.value.length > 0) {
+      // 如果没有默认值但有集群列表，选择第一个集群
+      const firstCluster = clusters.value[0]
+      selectedClusterId.value = firstCluster.id
+      await loadWorkspaces(firstCluster.id)
+      if (workspaces.value.length > 0) {
+        selectedWorkspaceId.value = workspaces.value[0].id
+        updateTargetLocation()
+      }
+      locationInitialized.value = true
+    }
+  }
+
   // 初始化
-  onMounted(() => {
+  onMounted(async () => {
     initFromStore()
     emitValidation()
+
+    // createNewService 模式下初始化集群和工作空间选择
+    if (isCreateNewServiceMode.value) {
+      // 检查是否已有 targetLocation（表单/YAML 切换时恢复）
+      const existingTarget = metadataStore.getTargetLocation()
+      if (existingTarget && existingTarget.clusterId && existingTarget.workspaceId) {
+        // 已有 targetLocation，直接恢复选择器的值
+        const restored = await restoreLocationFromStore()
+        if (!restored) {
+          // 恢复失败（可能 projectId 还没准备好），等待 watch 触发
+        }
+      } else {
+        // 首次初始化，尝试加载
+        initLocationSelector()
+      }
+    }
   })
+
+  // 从 store 恢复集群和工作空间选择（表单/YAML 切换时使用）
+  const restoreLocationFromStore = async () => {
+    const existingTarget = metadataStore.getTargetLocation()
+    if (!existingTarget || !existingTarget.clusterId || !existingTarget.workspaceId) {
+      return false
+    }
+
+    const projectId = appProjectId?.value
+    if (!projectId || projectId === 0) {
+      return false
+    }
+
+    await loadClusters()
+    if (clusters.value.length > 0) {
+      selectedClusterId.value = existingTarget.clusterId
+      await loadWorkspaces(existingTarget.clusterId)
+      selectedWorkspaceId.value = existingTarget.workspaceId
+    }
+    locationInitialized.value = true
+    return true
+  }
+
+  // 监听所有必要参数的变化，当父组件设置好路由参数后再初始化
+  watch(
+    [() => appProjectId?.value, () => injectedClusterId?.value, () => injectedWorkspaceId?.value],
+    async ([projectId, clusterId, workspaceId]) => {
+      // 如果已经初始化过，不再重复初始化
+      if (locationInitialized.value) {
+        return
+      }
+      // 只有当所有必要参数都准备好时才初始化
+      if (
+        isCreateNewServiceMode.value &&
+        projectId &&
+        projectId > 0 &&
+        clusterId &&
+        clusterId > 0 &&
+        workspaceId &&
+        workspaceId > 0
+      ) {
+        // 检查是否已有 targetLocation（表单/YAML 切换时恢复）
+        const existingTarget = metadataStore.getTargetLocation()
+        if (existingTarget && existingTarget.clusterId && existingTarget.workspaceId) {
+          await restoreLocationFromStore()
+        } else {
+          await initLocationSelector()
+        }
+      }
+    },
+    { immediate: true }
+  )
+
+  // 监听源版本信息变化
+  watch(
+    () => props.sourceVersionInfo,
+    (newInfo) => {
+      if (newInfo) {
+        // 可以在这里做一些处理
+      }
+    },
+    { immediate: true }
+  )
 
   // 导出供父组件使用
   defineExpose({
@@ -631,6 +921,23 @@
               font-size: 13px;
             }
           }
+        }
+      }
+
+      // 命名空间选择器样式
+      .namespace-selector {
+        display: flex;
+        align-items: center;
+        width: 100%;
+      }
+
+      // 源版本信息提示样式
+      .source-info-alert {
+        margin-bottom: 18px;
+
+        .info-text {
+          font-size: 13px;
+          line-height: 1.5;
         }
       }
     }

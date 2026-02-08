@@ -64,7 +64,6 @@
                   size="small"
                   effect="dark"
                 >
-                  <CheckCircle2 :size="10" />
                   <span>就绪</span>
                 </ElTag>
                 <ElTag v-else type="info" size="small">
@@ -158,7 +157,6 @@
                   size="small"
                   effect="dark"
                 >
-                  <CheckCircle2 :size="10" />
                   <span>就绪</span>
                 </ElTag>
                 <ElTag v-else type="warning" size="small">
@@ -217,9 +215,7 @@
     <!-- 分隔线：只在有选中容器时显示 -->
     <ElDivider v-if="selectedContainer">
       <span class="config-title">
-        <span
-          :style="{ color: selectedContainer.type === 'init' ? '#e6a23c' : '#409eff' }"
-        >
+        <span :style="{ color: selectedContainer.type === 'init' ? '#e6a23c' : '#409eff' }">
           正在配置: {{ selectedContainer.name }}
         </span>
         <ElTooltip content="双击容器名称可以重命名" placement="top">
@@ -755,7 +751,7 @@
               display: flex;
               flex-direction: column;
               border-radius: 12px;
-              overflow: hidden;  /* ⭐ 只在内容区域隐藏溢出 */
+              overflow: hidden; /* ⭐ 只在内容区域隐藏溢出 */
 
               .card-header {
                 display: flex;

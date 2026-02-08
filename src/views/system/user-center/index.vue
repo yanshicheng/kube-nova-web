@@ -1,12 +1,13 @@
 <template>
   <div class="user-center-container">
+    <!-- 用户信息头部 -->
     <div class="user-header">
       <div class="header-content">
         <div class="avatar-section">
           <div class="avatar-wrapper">
             <img :src="userInfo.avatar || defaultAvatar" alt="avatar" class="user-avatar" />
             <div class="avatar-upload" @click="handleAvatarClick">
-              <el-icon :size="18" color="white"><Camera /></el-icon>
+              <el-icon :size="16"><Camera /></el-icon>
             </div>
             <input
               ref="avatarInput"
@@ -33,17 +34,14 @@
         </div>
         <div class="header-stats">
           <div class="stat-item">
-            <el-icon class="stat-icon"><Calendar /></el-icon>
             <div class="stat-value">{{ daysSinceJoined }}</div>
             <div class="stat-label">加入天数</div>
           </div>
           <div class="stat-item">
-            <el-icon class="stat-icon"><UserFilled /></el-icon>
             <div class="stat-value">{{ userRoles.length }}</div>
             <div class="stat-label">角色数量</div>
           </div>
           <div class="stat-item">
-            <el-icon class="stat-icon"><Clock /></el-icon>
             <div class="stat-value">{{ lastLoginTime }}</div>
             <div class="stat-label">最后登录</div>
           </div>
@@ -51,30 +49,11 @@
       </div>
     </div>
 
+    <!-- 标签页内容 -->
     <div class="user-content">
-      <ElTabs v-model="activeTab" tab-position="left" class="user-tabs">
-        <ElTabPane name="basic">
-          <template #label>
-            <span class="tab-label">
-              <el-icon><User /></el-icon>
-              基本信息
-            </span>
-          </template>
+      <ElTabs v-model="activeTab" class="user-tabs">
+        <ElTabPane label="基本信息" name="basic">
           <div class="tab-content">
-            <h3 class="section-title">
-              <el-icon><Setting /></el-icon>
-              基本设置
-            </h3>
-            <div class="form-description">
-              <ElAlert type="info" :closable="false">
-                <template #default>
-                  <div style="display: flex; align-items: center; gap: 8px">
-                    <el-icon><InfoFilled /></el-icon>
-                    只能修改昵称、邮箱和手机号，其他信息请联系管理员修改
-                  </div>
-                </template>
-              </ElAlert>
-            </div>
             <ElForm
               ref="basicFormRef"
               :model="basicForm"
@@ -84,12 +63,8 @@
             >
               <ElRow :gutter="20">
                 <ElCol :span="12">
-                  <ElFormItem label="用户名" prop="username">
-                    <ElInput v-model="basicForm.username" disabled>
-                      <template #prefix>
-                        <el-icon><User /></el-icon>
-                      </template>
-                    </ElInput>
+                  <ElFormItem label="用户名">
+                    <ElInput v-model="basicForm.username" disabled />
                   </ElFormItem>
                 </ElCol>
                 <ElCol :span="12">
@@ -99,11 +74,7 @@
                       placeholder="请输入昵称"
                       maxlength="20"
                       show-word-limit
-                    >
-                      <template #prefix>
-                        <el-icon><EditPen /></el-icon>
-                      </template>
-                    </ElInput>
+                    />
                   </ElFormItem>
                 </ElCol>
               </ElRow>
@@ -111,80 +82,81 @@
               <ElRow :gutter="20">
                 <ElCol :span="12">
                   <ElFormItem label="邮箱" prop="email">
-                    <ElInput v-model="basicForm.email" placeholder="请输入邮箱">
-                      <template #prefix>
-                        <el-icon><Message /></el-icon>
-                      </template>
-                    </ElInput>
+                    <ElInput v-model="basicForm.email" placeholder="请输入邮箱" />
                   </ElFormItem>
                 </ElCol>
                 <ElCol :span="12">
                   <ElFormItem label="手机号" prop="phone">
-                    <ElInput v-model="basicForm.phone" placeholder="请输入手机号" maxlength="11">
-                      <template #prefix>
-                        <el-icon><Phone /></el-icon>
-                      </template>
-                    </ElInput>
+                    <ElInput v-model="basicForm.phone" placeholder="请输入手机号" maxlength="11" />
                   </ElFormItem>
                 </ElCol>
               </ElRow>
 
               <ElRow :gutter="20">
                 <ElCol :span="12">
-                  <ElFormItem label="工号" prop="workNumber">
-                    <ElInput v-model="basicForm.workNumber" disabled>
-                      <template #prefix>
-                        <el-icon><Ticket /></el-icon>
-                      </template>
-                    </ElInput>
+                  <ElFormItem label="工号">
+                    <ElInput v-model="basicForm.workNumber" disabled />
                   </ElFormItem>
                 </ElCol>
                 <ElCol :span="12">
-                  <ElFormItem label="部门" prop="deptNames">
-                    <ElInput v-model="basicForm.deptNames" disabled>
-                      <template #prefix>
-                        <el-icon><OfficeBuilding /></el-icon>
-                      </template>
-                    </ElInput>
+                  <ElFormItem label="部门">
+                    <ElInput v-model="basicForm.deptNames" disabled />
                   </ElFormItem>
                 </ElCol>
               </ElRow>
 
+              <ElDivider content-position="left">IM 账号绑定</ElDivider>
+
+              <div class="im-accounts-section">
+                <div class="im-account-card">
+                  <div class="im-account-content">
+                    <div class="im-account-label">钉钉</div>
+                    <div class="im-account-value">
+                      {{ basicForm.dingtalkId || '未绑定' }}
+                    </div>
+                  </div>
+                  <div class="im-account-status" :class="{ bound: basicForm.dingtalkId }">
+                    {{ basicForm.dingtalkId ? '已绑定' : '未绑定' }}
+                  </div>
+                </div>
+
+                <div class="im-account-card">
+                  <div class="im-account-content">
+                    <div class="im-account-label">企业微信</div>
+                    <div class="im-account-value">
+                      {{ basicForm.wechatId || '未绑定' }}
+                    </div>
+                  </div>
+                  <div class="im-account-status" :class="{ bound: basicForm.wechatId }">
+                    {{ basicForm.wechatId ? '已绑定' : '未绑定' }}
+                  </div>
+                </div>
+
+                <div class="im-account-card">
+                  <div class="im-account-content">
+                    <div class="im-account-label">飞书</div>
+                    <div class="im-account-value">
+                      {{ basicForm.feishuId || '未绑定' }}
+                    </div>
+                  </div>
+                  <div class="im-account-status" :class="{ bound: basicForm.feishuId }">
+                    {{ basicForm.feishuId ? '已绑定' : '未绑定' }}
+                  </div>
+                </div>
+              </div>
+
               <ElFormItem>
-                <ElButton
-                  type="primary"
-                  @click="handleSaveBasicInfo"
-                  :loading="basicLoading"
-                  :disabled="basicLoading"
-                >
-                  <el-icon><Check /></el-icon>
-                  {{ basicLoading ? '保存中...' : '保存信息' }}
+                <ElButton type="primary" @click="handleSaveBasicInfo" :loading="basicLoading">
+                  保存信息
                 </ElButton>
-                <ElButton @click="resetBasicForm" :disabled="basicLoading">
-                  <el-icon><RefreshRight /></el-icon>
-                  重置
-                </ElButton>
+                <ElButton @click="resetBasicForm" :disabled="basicLoading">重置</ElButton>
               </ElFormItem>
             </ElForm>
           </div>
         </ElTabPane>
 
-        <ElTabPane name="password">
-          <template #label>
-            <span class="tab-label">
-              <el-icon><Lock /></el-icon>
-              修改密码
-            </span>
-          </template>
+        <ElTabPane label="修改密码" name="password">
           <div class="tab-content">
-            <h3 class="section-title">
-              <el-icon><Lock /></el-icon>
-              密码安全
-            </h3>
-            <div class="security-tips">
-              <el-icon class="tip-icon"><Warning /></el-icon>
-              <span>建议定期修改密码以保证账号安全，修改密码后需要重新登录</span>
-            </div>
             <ElForm
               ref="passwordFormRef"
               :model="passwordForm"
@@ -199,11 +171,7 @@
                   placeholder="请输入当前密码"
                   show-password
                   clearable
-                >
-                  <template #prefix>
-                    <el-icon><Lock /></el-icon>
-                  </template>
-                </ElInput>
+                />
               </ElFormItem>
 
               <ElFormItem label="新密码" prop="newPassword">
@@ -213,21 +181,19 @@
                   placeholder="请输入新密码(至少6位)"
                   show-password
                   clearable
-                >
-                  <template #prefix>
-                    <el-icon><Key /></el-icon>
-                  </template>
-                </ElInput>
-                <div class="password-strength" v-if="passwordForm.newPassword">
-                  <span>密码强度：</span>
+                />
+                <div v-if="passwordForm.newPassword" class="password-strength">
+                  <span class="strength-label">密码强度：</span>
                   <div class="strength-bar">
                     <div
                       class="strength-level"
                       :class="passwordStrength"
                       :style="{ width: passwordStrengthWidth }"
-                    ></div>
+                    />
                   </div>
-                  <span class="strength-text">{{ passwordStrengthText }}</span>
+                  <span class="strength-text" :class="passwordStrength">{{
+                    passwordStrengthText
+                  }}</span>
                 </div>
               </ElFormItem>
 
@@ -238,47 +204,23 @@
                   placeholder="请再次输入新密码"
                   show-password
                   clearable
-                >
-                  <template #prefix>
-                    <el-icon><Key /></el-icon>
-                  </template>
-                </ElInput>
+                />
               </ElFormItem>
 
               <ElFormItem>
-                <ElButton
-                  type="primary"
-                  @click="handleChangePassword"
-                  :loading="passwordLoading"
-                  :disabled="passwordLoading"
-                >
-                  <el-icon><Lock /></el-icon>
-                  {{ passwordLoading ? '修改中...' : '修改密码' }}
+                <ElButton type="primary" @click="handleChangePassword" :loading="passwordLoading">
+                  修改密码
                 </ElButton>
-                <ElButton @click="resetPasswordForm" :disabled="passwordLoading">
-                  <el-icon><RefreshRight /></el-icon>
-                  重置
-                </ElButton>
+                <ElButton @click="resetPasswordForm" :disabled="passwordLoading">重置</ElButton>
               </ElFormItem>
             </ElForm>
           </div>
         </ElTabPane>
 
-        <ElTabPane name="roles">
-          <template #label>
-            <span class="tab-label">
-              <el-icon><UserFilled /></el-icon>
-              角色权限
-            </span>
-          </template>
-          <div class="tab-content">
-            <h3 class="section-title">
-              <el-icon><UserFilled /></el-icon>
-              我的角色
-            </h3>
-            <div class="roles-list" v-if="userRoles.length > 0">
+        <ElTabPane label="角色权限" name="roles">
+          <div class="tab-content roles-content">
+            <div v-if="userRoles.length > 0" class="roles-list">
               <div v-for="role in userRoles" :key="role" class="role-item">
-                <el-icon class="role-icon"><Avatar /></el-icon>
                 <span>{{ role }}</span>
               </div>
             </div>
@@ -292,27 +234,12 @@
 
 <script setup lang="ts">
   import { ref, reactive, computed, onMounted } from 'vue'
-  import { ElMessage, FormInstance, FormRules } from 'element-plus'
+  import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
   import { useRouter } from 'vue-router'
   import {
-    User,
-    Lock,
-    UserFilled,
-    Calendar,
-    Clock,
-    Setting,
-    InfoFilled,
-    EditPen,
-    Message,
-    Phone,
+    Camera,
     Ticket,
-    OfficeBuilding,
-    Check,
-    RefreshRight,
-    Warning,
-    Key,
-    Avatar,
-    Camera
+    OfficeBuilding
   } from '@element-plus/icons-vue'
   import {
     getUserInfoApi,
@@ -335,7 +262,6 @@
   const basicLoading = ref(false)
   const passwordLoading = ref(false)
   const avatarInput = ref<HTMLInputElement>()
-  const dataLoading = ref(false)
 
   // 用户信息
   const userInfo = ref<UserSysUserInfo>({
@@ -353,7 +279,10 @@
     createdAt: 0,
     updatedAt: 0,
     deptNames: '',
-    roleNames: ''
+    roleNames: '',
+    dingtalkId: '',
+    wechatId: '',
+    feishuId: ''
   })
 
   // 用户角色列表
@@ -377,7 +306,10 @@
     email: '',
     phone: '',
     workNumber: '',
-    deptNames: ''
+    deptNames: '',
+    dingtalkId: '',
+    wechatId: '',
+    feishuId: ''
   })
 
   // 密码表单
@@ -388,7 +320,7 @@
   })
 
   // 验证规则
-  const basicRules = reactive<FormRules>({
+  const basicRules: FormRules = {
     nickname: [
       { required: true, message: '请输入昵称', trigger: 'blur' },
       { min: 2, max: 20, message: '昵称长度在 2 到 20 个字符', trigger: 'blur' }
@@ -401,9 +333,9 @@
       { required: true, message: '请输入手机号', trigger: 'blur' },
       { pattern: /^1[3-9]\d{9}$/, message: '请输入正确的手机号', trigger: ['blur', 'change'] }
     ]
-  })
+  }
 
-  const validatePassword = (rule: any, value: any, callback: any) => {
+  const validatePassword = (_rule: any, value: any, callback: any) => {
     if (value === '') {
       callback(new Error('请输入新密码'))
     } else if (value.length < 6) {
@@ -418,7 +350,7 @@
     }
   }
 
-  const validateConfirmPassword = (rule: any, value: any, callback: any) => {
+  const validateConfirmPassword = (_rule: any, value: any, callback: any) => {
     if (value === '') {
       callback(new Error('请再次输入新密码'))
     } else if (value !== passwordForm.newPassword) {
@@ -428,14 +360,14 @@
     }
   }
 
-  const passwordRules = reactive<FormRules>({
+  const passwordRules: FormRules = {
     oldPassword: [
       { required: true, message: '请输入当前密码', trigger: 'blur' },
       { min: 6, message: '密码长度不能少于6位', trigger: 'blur' }
     ],
     newPassword: [{ validator: validatePassword, trigger: ['blur', 'change'] }],
     confirmPassword: [{ validator: validateConfirmPassword, trigger: ['blur', 'change'] }]
-  })
+  }
 
   // 计算属性
   const daysSinceJoined = computed(() => {
@@ -505,7 +437,6 @@
   // 获取用户信息
   const fetchUserInfo = async () => {
     try {
-      dataLoading.value = true
       const data = await getUserInfoApi()
       if (!data) throw new Error('未获取到用户数据')
 
@@ -516,12 +447,13 @@
         email: data.email || '',
         phone: data.phone || '',
         workNumber: data.workNumber || '',
-        deptNames: data.deptNames || ''
+        deptNames: data.deptNames || '',
+        dingtalkId: data.dingtalkId || '',
+        wechatId: data.wechatId || '',
+        feishuId: data.feishuId || ''
       })
     } catch (error: any) {
       console.error('获取用户信息失败:', error)
-    } finally {
-      dataLoading.value = false
     }
   }
 
@@ -540,8 +472,6 @@
 
       await fetchUserInfo()
       ElMessage.success('保存成功')
-    } catch (error: any) {
-      ElMessage.error(error.response?.data?.message || error.message || '保存失败，请重试')
     } finally {
       basicLoading.value = false
     }
@@ -573,10 +503,6 @@
       ElMessage.success('密码修改成功，请重新登录')
       resetPasswordForm()
       setTimeout(() => handleLogout(), 1500)
-    } catch (error: any) {
-      ElMessage.error(
-        error.response?.data?.message || error.message || '密码修改失败，请检查当前密码是否正确'
-      )
     } finally {
       passwordLoading.value = false
     }
@@ -610,8 +536,6 @@
       await updateUserAvatarApi({ avatar: imageUrl })
       await fetchUserInfo()
       ElMessage.success('头像更新成功')
-    } catch (error: any) {
-      ElMessage.error(error.response?.data?.message || error.message || '头像更新失败')
     } finally {
       if (input) input.value = ''
     }
@@ -625,7 +549,10 @@
       email: userInfo.value.email || '',
       phone: userInfo.value.phone || '',
       workNumber: userInfo.value.workNumber || '',
-      deptNames: userInfo.value.deptNames || ''
+      deptNames: userInfo.value.deptNames || '',
+      dingtalkId: userInfo.value.dingtalkId || '',
+      wechatId: userInfo.value.wechatId || '',
+      feishuId: userInfo.value.feishuId || ''
     })
     basicFormRef.value?.clearValidate()
   }
@@ -646,98 +573,92 @@
 <style lang="scss" scoped>
   .user-center-container {
     height: 100%;
-    background: var(--art-main-bg-color);
-    border-radius: calc(var(--custom-radius) + 4px);
+    background: #ffffff;
+    border-radius: 8px;
     overflow: hidden;
+    display: flex;
+    flex-direction: column;
 
     .user-header {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      padding: 40px 30px;
+      background: linear-gradient(135deg, #409eff 0%, #337ecc 100%);
+      padding: 32px 40px;
       color: white;
-      box-shadow: 0 4px 20px rgba(102, 126, 234, 0.3);
 
       .header-content {
-        max-width: 1200px;
+        max-width: 1000px;
         margin: 0 auto;
         display: flex;
         justify-content: space-between;
         align-items: center;
         flex-wrap: wrap;
-        gap: 32px;
+        gap: 24px;
 
         .avatar-section {
           display: flex;
           align-items: center;
-          gap: 28px;
+          gap: 20px;
 
           .avatar-wrapper {
             position: relative;
             flex-shrink: 0;
 
             .user-avatar {
-              width: 110px;
-              height: 110px;
+              width: 80px;
+              height: 80px;
               border-radius: 50%;
-              border: 5px solid rgba(255, 255, 255, 0.4);
+              border: 3px solid rgba(255, 255, 255, 0.25);
               object-fit: cover;
-              background: rgba(255, 255, 255, 0.1);
-              box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+              background: rgba(255, 255, 255, 0.15);
             }
 
             .avatar-upload {
               position: absolute;
-              bottom: 2px;
-              right: 2px;
-              width: 36px;
-              height: 36px;
-              background: rgba(0, 0, 0, 0.6);
+              bottom: 0;
+              right: 0;
+              width: 28px;
+              height: 28px;
+              background: rgba(255, 255, 255, 0.2);
               border-radius: 50%;
               display: flex;
               align-items: center;
               justify-content: center;
               cursor: pointer;
-              transition: all 0.3s;
-              border: 2px solid white;
+              transition: background 0.2s;
+              border: 2px solid rgba(255, 255, 255, 0.5);
 
               &:hover {
-                background: rgba(0, 0, 0, 0.8);
-                transform: scale(1.1);
+                background: rgba(255, 255, 255, 0.3);
               }
             }
           }
 
           .user-info {
             h2 {
-              font-size: 28px;
-              margin-bottom: 10px;
+              font-size: 22px;
+              margin: 0 0 6px 0;
               font-weight: 600;
-              text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
             }
 
             p {
               opacity: 0.95;
-              margin-bottom: 14px;
-              font-size: 15px;
+              margin: 0 0 10px 0;
+              font-size: 14px;
             }
 
             .user-meta {
               display: flex;
-              gap: 24px;
-              font-size: 14px;
+              gap: 16px;
+              font-size: 13px;
               opacity: 0.9;
               flex-wrap: wrap;
 
               span {
                 display: flex;
                 align-items: center;
-                gap: 6px;
-                padding: 6px 12px;
-                background: rgba(255, 255, 255, 0.15);
-                border-radius: 20px;
-                backdrop-filter: blur(10px);
+                gap: 4px;
 
                 .el-icon {
-                  font-size: 16px;
+                  font-size: 14px;
                 }
               }
             }
@@ -746,39 +667,24 @@
 
         .header-stats {
           display: flex;
-          gap: 48px;
+          gap: 32px;
 
           .stat-item {
             text-align: center;
-            padding: 16px 24px;
+            padding: 12px 20px;
             background: rgba(255, 255, 255, 0.15);
-            border-radius: 16px;
-            backdrop-filter: blur(10px);
-            min-width: 120px;
-            transition: all 0.3s;
-
-            &:hover {
-              background: rgba(255, 255, 255, 0.25);
-              transform: translateY(-2px);
-            }
-
-            .stat-icon {
-              font-size: 24px;
-              margin-bottom: 8px;
-              opacity: 0.9;
-            }
+            border-radius: 8px;
+            min-width: 80px;
 
             .stat-value {
-              font-size: 32px;
-              font-weight: 700;
-              margin-bottom: 6px;
-              text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+              font-size: 24px;
+              font-weight: 600;
+              margin-bottom: 4px;
             }
 
             .stat-label {
-              font-size: 13px;
+              font-size: 12px;
               opacity: 0.85;
-              font-weight: 500;
             }
           }
         }
@@ -786,318 +692,230 @@
     }
 
     .user-content {
-      padding: 28px;
-      height: calc(100% - 210px);
+      flex: 1;
+      padding: 24px;
+      overflow: hidden;
 
       .user-tabs {
         height: 100%;
-        background: white;
-        border-radius: 12px;
-        box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
-
-        .tab-label {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          font-size: 14px;
-
-          .el-icon {
-            font-size: 18px;
-          }
-        }
+        background: #fafbfc;
+        border-radius: 8px;
+        border: 1px solid #e4e7ed;
 
         :deep(.el-tabs__header) {
-          background: #f8f9fa;
-          border-radius: 12px 0 0 12px;
           margin: 0;
+          padding: 0 20px;
+          border-bottom: 1px solid #e4e7ed;
+          background: #ffffff;
+          border-radius: 8px 8px 0 0;
         }
 
         :deep(.el-tabs__nav-wrap) {
-          padding: 16px 0;
+          padding: 0;
         }
 
         :deep(.el-tabs__content) {
-          height: 100%;
-          padding-left: 24px;
+          flex: 1;
           overflow: hidden;
         }
 
         :deep(.el-tabs__item) {
-          height: 52px;
-          line-height: 52px;
+          height: 48px;
+          line-height: 48px;
           font-size: 14px;
           color: #606266;
-          border-radius: 0;
-          margin: 0 16px;
-          padding: 0 24px;
-          transition: all 0.3s;
+          padding: 0 20px;
+          transition: all 0.2s;
 
           &:hover {
             color: #409eff;
-            background: rgba(64, 158, 255, 0.08);
           }
 
           &.is-active {
-            background: white;
-            font-weight: 600;
             color: #409eff;
-            border-radius: 12px 0 0 12px;
-            box-shadow: 2px 0 12px rgba(0, 0, 0, 0.08);
+            font-weight: 500;
           }
         }
 
+        :deep(.el-tabs__active-bar) {
+          background-color: #409eff;
+        }
+
         .tab-content {
-          padding: 28px;
+          padding: 32px;
           height: 100%;
           overflow-y: auto;
 
-          .section-title {
-            font-size: 20px;
-            font-weight: 600;
-            margin-bottom: 28px;
-            padding-bottom: 14px;
-            border-bottom: 2px solid #e4e7ed;
-            color: #303133;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            position: relative;
-
-            .el-icon {
-              font-size: 22px;
-              color: #409eff;
-            }
-
-            &::before {
-              content: '';
-              position: absolute;
-              left: 0;
-              bottom: -2px;
-              width: 60px;
-              height: 3px;
-              background: linear-gradient(90deg, #409eff 0%, transparent 100%);
-            }
-          }
-
-          .form-description {
-            margin-bottom: 28px;
-
-            :deep(.el-alert) {
-              border-radius: 8px;
-              border-left-width: 4px;
-            }
-          }
-
           .user-form {
-            max-width: 860px;
+            max-width: 700px;
 
             &.password-form {
-              max-width: 540px;
+              max-width: 500px;
             }
 
             :deep(.el-form-item) {
-              margin-bottom: 28px;
+              margin-bottom: 20px;
             }
 
             :deep(.el-form-item__label) {
-              font-weight: 600;
+              font-weight: 500;
               color: #303133;
             }
 
             :deep(.el-input__wrapper) {
-              transition: all 0.3s;
-              box-shadow: 0 0 0 1px #dcdfe6 inset;
+              transition: border-color 0.2s;
 
               &:hover {
                 box-shadow: 0 0 0 1px #c0c4cc inset;
               }
-
-              &.is-focus {
-                box-shadow: 0 0 0 1px #409eff inset;
-              }
             }
 
-            :deep(.el-button) {
-              border-radius: 8px;
-              font-weight: 600;
-              padding: 12px 24px;
-              transition: all 0.3s;
-              display: inline-flex;
-              align-items: center;
-              gap: 6px;
-
-              &:hover {
-                transform: translateY(-1px);
-                box-shadow: 0 6px 16px rgba(64, 158, 255, 0.25);
-              }
-
-              &.is-loading {
-                transform: none;
-              }
-            }
-          }
-
-          .security-tips {
-            background: linear-gradient(135deg, #fff4e6 0%, #fef7e0 100%);
-            border: 2px solid #fcd34d;
-            border-left: 5px solid #f59e0b;
-            padding: 18px 24px;
-            margin-bottom: 28px;
-            border-radius: 10px;
-            display: flex;
-            align-items: center;
-            gap: 14px;
-            color: #92400e;
-            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.12);
-
-            .tip-icon {
-              font-size: 24px;
-              color: #f59e0b;
-              flex-shrink: 0;
-            }
-
-            span {
-              font-size: 14px;
-              line-height: 1.6;
-              font-weight: 500;
-            }
-          }
-
-          .password-strength {
-            margin-top: 14px;
-            display: flex;
-            align-items: center;
-            gap: 14px;
-            font-size: 13px;
-            padding: 10px 14px;
-            background: #f8f9fa;
-            border-radius: 8px;
-
-            .strength-bar {
-              flex: 1;
-              max-width: 220px;
-              height: 10px;
-              background: #e5e7eb;
-              border-radius: 5px;
-              overflow: hidden;
-              position: relative;
-
-              .strength-level {
-                height: 100%;
-                transition: all 0.3s ease;
-                position: relative;
-
-                &::after {
-                  content: '';
-                  position: absolute;
-                  top: 0;
-                  left: 0;
-                  right: 0;
-                  bottom: 0;
-                  background: linear-gradient(
-                    90deg,
-                    transparent 0%,
-                    rgba(255, 255, 255, 0.4) 50%,
-                    transparent 100%
-                  );
-                  animation: shimmer 2s infinite;
-                }
-
-                &.weak {
-                  background: linear-gradient(90deg, #ef4444 0%, #dc2626 100%);
-                }
-
-                &.medium {
-                  background: linear-gradient(90deg, #f59e0b 0%, #d97706 100%);
-                }
-
-                &.strong {
-                  background: linear-gradient(90deg, #10b981 0%, #059669 100%);
-                }
-              }
-            }
-
-            .strength-text {
-              color: #6b7280;
-              min-width: 24px;
-              font-weight: 600;
-            }
-          }
-
-          @keyframes shimmer {
-            0% {
-              transform: translateX(-100%);
-            }
-            100% {
-              transform: translateX(100%);
-            }
-          }
-
-          .roles-list {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 18px;
-
-            .role-item {
+            .password-strength {
+              margin-top: 10px;
               display: flex;
               align-items: center;
               gap: 12px;
-              padding: 14px 24px;
-              background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-              border-radius: 28px;
-              font-size: 15px;
-              color: #475569;
-              border: 2px solid #e2e8f0;
-              transition: all 0.3s ease;
-              position: relative;
-              overflow: hidden;
-              box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+              font-size: 13px;
+              padding: 8px 12px;
+              background: #ffffff;
+              border: 1px solid #e4e7ed;
+              border-radius: 4px;
 
-              &::before {
-                content: '';
-                position: absolute;
-                top: 0;
-                left: -100%;
-                width: 100%;
-                height: 100%;
-                background: linear-gradient(
-                  90deg,
-                  transparent,
-                  rgba(255, 255, 255, 0.5),
-                  transparent
-                );
-                transition: left 0.5s;
+              .strength-label {
+                color: #606266;
               }
 
-              &:hover {
-                background: linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%);
-                border-color: #94a3b8;
-                transform: translateY(-2px);
-                box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+              .strength-bar {
+                flex: 1;
+                max-width: 150px;
+                height: 6px;
+                background: #e5e7eb;
+                border-radius: 3px;
+                overflow: hidden;
 
-                &::before {
-                  left: 100%;
+                .strength-level {
+                  height: 100%;
+                  transition:
+                    width 0.3s ease,
+                    background 0.3s ease;
+
+                  &.weak {
+                    background: #ef4444;
+                  }
+
+                  &.medium {
+                    background: #f59e0b;
+                  }
+
+                  &.strong {
+                    background: #10b981;
+                  }
                 }
               }
 
-              .role-icon {
-                font-size: 20px;
-                color: #64748b;
-                flex-shrink: 0;
-              }
+              .strength-text {
+                min-width: 24px;
+                font-weight: 500;
 
-              span {
-                font-weight: 600;
+                &.weak {
+                  color: #ef4444;
+                }
+
+                &.medium {
+                  color: #f59e0b;
+                }
+
+                &.strong {
+                  color: #10b981;
+                }
+              }
+            }
+          }
+
+          .roles-content {
+            .roles-list {
+              display: flex;
+              flex-wrap: wrap;
+              gap: 12px;
+
+              .role-item {
+                display: inline-flex;
+                align-items: center;
+                padding: 8px 16px;
+                background: #ffffff;
+                border: 1px solid #dcdfe6;
+                border-radius: 4px;
+                font-size: 14px;
+                color: #606266;
               }
             }
           }
         }
       }
     }
+
+    .im-accounts-section {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+
+      .im-account-card {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 16px;
+        background: #ffffff;
+        border: 1px solid #e4e7ed;
+        border-radius: 8px;
+        transition: all 0.3s ease;
+
+        &:hover {
+          border-color: #c0c4cc;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        }
+
+        .im-account-content {
+          flex: 1;
+          min-width: 0;
+
+          .im-account-label {
+            font-size: 12px;
+            color: #909399;
+            margin-bottom: 4px;
+            font-weight: 500;
+          }
+
+          .im-account-value {
+            font-size: 14px;
+            color: #303133;
+            font-weight: 500;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+          }
+        }
+
+        .im-account-status {
+          flex-shrink: 0;
+          padding: 4px 12px;
+          border-radius: 12px;
+          font-size: 12px;
+          font-weight: 500;
+          background: #f5f7fa;
+          color: #909399;
+          transition: all 0.3s ease;
+
+          &.bound {
+            background: #f0f9ff;
+            color: #1890ff;
+          }
+        }
+      }
+    }
   }
 
-  :root {
-    --art-main-bg-color: #f5f7fa;
-    --custom-radius: 8px;
+  :deep(.el-empty) {
+    padding: 40px 0;
   }
 </style>

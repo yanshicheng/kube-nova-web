@@ -7,589 +7,780 @@
     :disabled="disabled"
     class="storage-class-form"
   >
-    <!-- 基本信息 -->
-    <div class="form-section">
-      <div class="section-header">
-        <DatabaseIcon :size="18" />
-        <span>基本信息</span>
-        <ElPopover placement="top" :width="350" trigger="hover">
-          <template #reference>
-            <HelpCircleIcon :size="14" class="help-icon-header" />
-          </template>
-          <div class="help-text">
-            配置 StorageClass 的基本属性，包括名称、供应商、回收策略、绑定模式等核心参数。
+    <ElCollapse v-model="activeCollapse" class="form-collapse">
+      <!-- 基本信息 -->
+      <ElCollapseItem name="basic" class="collapse-section-item">
+        <template #title>
+          <div class="collapse-title">
+            <ElIcon class="title-icon"><InfoFilled /></ElIcon>
+            <span>基本信息</span>
           </div>
-        </ElPopover>
-      </div>
-
-      <ElRow :gutter="24">
-        <ElCol :span="12">
-          <ElFormItem label="名称" prop="name">
-            <ElInput
-              v-model="formData.name"
-              placeholder="请输入 StorageClass 名称"
-              :disabled="isEdit"
-            >
-              <template #prefix>
-                <BoxIcon :size="16" />
-              </template>
-            </ElInput>
-            <div class="form-item-tip">
-              只能包含小写字母、数字和连字符，且必须以字母数字开头和结尾
-            </div>
-          </ElFormItem>
-        </ElCol>
-        <ElCol :span="12">
-          <ElFormItem label="供应商" prop="provisioner">
-            <ElSelect
-              v-model="formData.provisioner"
-              placeholder="选择存储供应商"
-              filterable
-              :allow-create="!isEdit"
-              :disabled="isEdit"
-              style="width: 100%"
-              @change="handleProvisionerChange"
-            >
-              <ElOptionGroup
-                v-for="group in provisionerGroups"
-                :key="group.label"
-                :label="group.label"
-              >
-                <ElOption
-                  v-for="item in group.options"
-                  :key="item.value"
-                  :label="item.label"
-                  :value="item.value"
-                >
-                  <div class="provisioner-option">
-                    <span class="provisioner-dot" :style="{ backgroundColor: item.color }"></span>
-                    <span class="provisioner-label">{{ item.label }}</span>
-                    <span class="provisioner-value">{{ item.value }}</span>
-                  </div>
-                </ElOption>
-              </ElOptionGroup>
-            </ElSelect>
-            <div v-if="isEdit" class="form-item-tip warning"> 编辑模式下不允许修改供应商 </div>
-          </ElFormItem>
-        </ElCol>
-      </ElRow>
-
-      <ElRow :gutter="24">
-        <ElCol :span="12">
-          <ElFormItem label="回收策略" prop="reclaimPolicy">
-            <ElRadioGroup v-model="formData.reclaimPolicy" class="radio-group-card">
-              <ElRadioButton value="Delete">
-                <div class="radio-card">
-                  <Trash2Icon :size="16" />
-                  <span>Delete</span>
-                  <small>删除卷</small>
-                </div>
-              </ElRadioButton>
-              <ElRadioButton value="Retain">
-                <div class="radio-card">
-                  <SaveIcon :size="16" />
-                  <span>Retain</span>
-                  <small>保留卷</small>
-                </div>
-              </ElRadioButton>
-            </ElRadioGroup>
-          </ElFormItem>
-        </ElCol>
-        <ElCol :span="12">
-          <ElFormItem label="绑定模式" prop="volumeBindingMode">
-            <ElRadioGroup v-model="formData.volumeBindingMode" class="radio-group-card">
-              <ElRadioButton value="Immediate">
-                <div class="radio-card">
-                  <ZapIcon :size="16" />
-                  <span>Immediate</span>
-                  <small>立即绑定</small>
-                </div>
-              </ElRadioButton>
-              <ElRadioButton value="WaitForFirstConsumer">
-                <div class="radio-card">
-                  <ClockIcon :size="16" />
-                  <span>WaitFirst</span>
-                  <small>延迟绑定</small>
-                </div>
-              </ElRadioButton>
-            </ElRadioGroup>
-          </ElFormItem>
-        </ElCol>
-      </ElRow>
-
-      <ElRow :gutter="24">
-        <ElCol :span="12">
-          <ElFormItem label="允许扩容">
-            <ElSwitch
-              v-model="formData.allowVolumeExpansion"
-              active-text="是"
-              inactive-text="否"
-              inline-prompt
-            />
-            <span class="switch-tip">开启后可在不重建 PVC 的情况下扩容</span>
-          </ElFormItem>
-        </ElCol>
-        <ElCol :span="12">
-          <ElFormItem label="设为默认">
-            <ElSwitch
-              v-model="formData.isDefault"
-              active-text="是"
-              inactive-text="否"
-              inline-prompt
-            />
-            <span class="switch-tip">未指定 StorageClass 的 PVC 将使用此存储类</span>
-          </ElFormItem>
-        </ElCol>
-      </ElRow>
-    </div>
-
-    <!-- 供应商特定参数 -->
-    <div v-if="currentProvisionerConfig" class="form-section">
-      <div class="section-header">
-        <SettingsIcon :size="18" />
-        <span>{{ currentProvisionerConfig.name }} 参数配置</span>
-        <ElTag size="small" type="info" style="margin-left: 8px">{{
-            formData.provisioner
-          }}</ElTag>
-        <ElPopover placement="top" :width="380" trigger="hover">
-          <template #reference>
-            <HelpCircleIcon :size="14" class="help-icon-header" style="margin-left: auto" />
-          </template>
-          <div class="help-text">
-            根据所选供应商，配置特定的存储参数。不同的供应商有不同的参数要求，这些参数会直接影响存储卷的创建和行为。
-          </div>
-        </ElPopover>
-      </div>
-
-      <!-- NFS 参数 -->
-      <template v-if="provisionerType === 'nfs'">
-        <ElRow :gutter="24">
-          <ElCol :span="12">
-            <ElFormItem label="NFS 服务器">
-              <ElInput
-                v-model="provisionerParams.nfsServer"
-                placeholder="NFS 服务器地址，如: 192.168.1.100"
-              >
-                <template #prefix><ServerIcon :size="16" /></template>
-              </ElInput>
-            </ElFormItem>
-          </ElCol>
-          <ElCol :span="12">
-            <ElFormItem label="共享路径">
-              <ElInput
-                v-model="provisionerParams.nfsPath"
-                placeholder="NFS 共享路径，如: /exports/data"
-              >
-                <template #prefix><FolderIcon :size="16" /></template>
-              </ElInput>
-            </ElFormItem>
-          </ElCol>
-        </ElRow>
-      </template>
-
-      <!-- OpenEBS Local PV 参数 -->
-      <template v-else-if="provisionerType === 'openebs-local'">
-        <ElRow :gutter="24">
-          <ElCol :span="12">
-            <ElFormItem label="存储类型">
-              <ElSelect v-model="provisionerParams.openebsLocalType" style="width: 100%">
-                <ElOption label="HostPath (主机路径)" value="hostpath" />
-                <ElOption label="Device (块设备)" value="device" />
-              </ElSelect>
-            </ElFormItem>
-          </ElCol>
-          <ElCol :span="12">
-            <ElFormItem label="基础路径" v-if="provisionerParams.openebsLocalType === 'hostpath'">
-              <ElInput v-model="provisionerParams.basePath" placeholder="如: /var/openebs/local">
-                <template #prefix><FolderIcon :size="16" /></template>
-              </ElInput>
-            </ElFormItem>
-          </ElCol>
-        </ElRow>
-      </template>
-
-      <!-- OpenEBS cStor 参数 -->
-      <template v-else-if="provisionerType === 'openebs-cstor'">
-        <ElRow :gutter="24">
-          <ElCol :span="12">
-            <ElFormItem label="cStor Pool 集群">
-              <ElInput
-                v-model="provisionerParams.cstorPoolCluster"
-                placeholder="cStor Pool Cluster 名称"
-              />
-            </ElFormItem>
-          </ElCol>
-          <ElCol :span="12">
-            <ElFormItem label="副本数">
-              <ElInputNumber v-model="provisionerParams.replicaCount" :min="1" :max="5" />
-            </ElFormItem>
-          </ElCol>
-        </ElRow>
-      </template>
-
-      <!-- OpenEBS LVM 参数 -->
-      <template v-else-if="provisionerType === 'openebs-lvm'">
-        <ElRow :gutter="24">
-          <ElCol :span="12">
-            <ElFormItem label="卷组名称">
-              <ElInput v-model="provisionerParams.volgroup" placeholder="LVM 卷组名称">
-                <template #prefix><HardDriveIcon :size="16" /></template>
-              </ElInput>
-            </ElFormItem>
-          </ElCol>
-          <ElCol :span="12">
-            <ElFormItem label="文件系统类型">
-              <ElSelect v-model="provisionerParams.fsType" style="width: 100%">
-                <ElOption label="ext4" value="ext4" />
-                <ElOption label="xfs" value="xfs" />
-                <ElOption label="btrfs" value="btrfs" />
-              </ElSelect>
-            </ElFormItem>
-          </ElCol>
-        </ElRow>
-      </template>
-
-      <!-- OpenEBS ZFS 参数 -->
-      <template v-else-if="provisionerType === 'openebs-zfs'">
-        <ElRow :gutter="24">
-          <ElCol :span="12">
-            <ElFormItem label="ZFS 池名称">
-              <ElInput v-model="provisionerParams.poolname" placeholder="ZFS 存储池名称" />
-            </ElFormItem>
-          </ElCol>
-          <ElCol :span="12">
-            <ElFormItem label="文件系统类型">
-              <ElSelect v-model="provisionerParams.fsType" style="width: 100%">
-                <ElOption label="zfs" value="zfs" />
-                <ElOption label="ext4" value="ext4" />
-                <ElOption label="xfs" value="xfs" />
-              </ElSelect>
-            </ElFormItem>
-          </ElCol>
-        </ElRow>
-        <ElRow :gutter="24">
-          <ElCol :span="12">
-            <ElFormItem label="压缩">
-              <ElSelect v-model="provisionerParams.compression" style="width: 100%">
-                <ElOption label="关闭" value="off" />
-                <ElOption label="lz4" value="lz4" />
-                <ElOption label="gzip" value="gzip" />
-                <ElOption label="zstd" value="zstd" />
-              </ElSelect>
-            </ElFormItem>
-          </ElCol>
-          <ElCol :span="12">
-            <ElFormItem label="去重">
-              <ElSwitch v-model="provisionerParams.dedup" />
-            </ElFormItem>
-          </ElCol>
-        </ElRow>
-      </template>
-
-      <!-- Longhorn 参数 -->
-      <template v-else-if="provisionerType === 'longhorn'">
-        <ElRow :gutter="24">
-          <ElCol :span="12">
-            <ElFormItem label="副本数">
-              <ElInputNumber v-model="provisionerParams.numberOfReplicas" :min="1" :max="5" />
-            </ElFormItem>
-          </ElCol>
-          <ElCol :span="12">
-            <ElFormItem label="数据本地性">
-              <ElSelect v-model="provisionerParams.dataLocality" style="width: 100%">
-                <ElOption label="disabled (禁用)" value="disabled" />
-                <ElOption label="best-effort (尽力)" value="best-effort" />
-                <ElOption label="strict-local (严格本地)" value="strict-local" />
-              </ElSelect>
-            </ElFormItem>
-          </ElCol>
-        </ElRow>
-        <ElRow :gutter="24">
-          <ElCol :span="12">
-            <ElFormItem label="Stale 副本超时">
-              <ElInputNumber v-model="provisionerParams.staleReplicaTimeout" :min="1" />
-              <span class="input-suffix">分钟</span>
-            </ElFormItem>
-          </ElCol>
-          <ElCol :span="12">
-            <ElFormItem label="从备份恢复">
-              <ElInput v-model="provisionerParams.fromBackup" placeholder="备份 URL（可选）" />
-            </ElFormItem>
-          </ElCol>
-        </ElRow>
-      </template>
-
-      <!-- Ceph RBD 参数 -->
-      <template v-else-if="provisionerType === 'ceph-rbd'">
-        <ElRow :gutter="24">
-          <ElCol :span="12">
-            <ElFormItem label="集群 ID">
-              <ElInput v-model="provisionerParams.clusterID" placeholder="Ceph 集群 ID" />
-            </ElFormItem>
-          </ElCol>
-          <ElCol :span="12">
-            <ElFormItem label="存储池">
-              <ElInput v-model="provisionerParams.pool" placeholder="RBD 存储池名称" />
-            </ElFormItem>
-          </ElCol>
-        </ElRow>
-        <ElRow :gutter="24">
-          <ElCol :span="12">
-            <ElFormItem label="镜像特性">
-              <ElSelect v-model="provisionerParams.imageFeatures" style="width: 100%">
-                <ElOption label="layering" value="layering" />
-                <ElOption label="layering,exclusive-lock" value="layering,exclusive-lock" />
-                <ElOption
-                  label="layering,exclusive-lock,object-map,fast-diff"
-                  value="layering,exclusive-lock,object-map,fast-diff"
+        </template>
+        <div class="collapse-content">
+          <ElRow :gutter="24">
+            <ElCol :span="12">
+              <ElFormItem label="名称" prop="name">
+                <ElInput
+                  v-model="formData.name"
+                  placeholder="请输入 StorageClass 名称"
+                  :disabled="isEdit"
                 />
-              </ElSelect>
-            </ElFormItem>
-          </ElCol>
-          <ElCol :span="12">
-            <ElFormItem label="Secret 名称">
-              <ElInput
-                v-model="provisionerParams.csiProvisionerSecretName"
-                placeholder="CSI Provisioner Secret"
-              />
-            </ElFormItem>
-          </ElCol>
-        </ElRow>
-      </template>
-
-      <!-- AWS EBS 参数 -->
-      <template v-else-if="provisionerType === 'aws-ebs'">
-        <ElRow :gutter="24">
-          <ElCol :span="12">
-            <ElFormItem label="卷类型">
-              <ElSelect v-model="provisionerParams.type" style="width: 100%">
-                <ElOption label="gp3 (通用 SSD)" value="gp3" />
-                <ElOption label="gp2 (通用 SSD 旧版)" value="gp2" />
-                <ElOption label="io1 (预置 IOPS SSD)" value="io1" />
-                <ElOption label="io2 (预置 IOPS SSD)" value="io2" />
-                <ElOption label="sc1 (冷 HDD)" value="sc1" />
-                <ElOption label="st1 (吞吐优化 HDD)" value="st1" />
-              </ElSelect>
-            </ElFormItem>
-          </ElCol>
-          <ElCol :span="12">
-            <ElFormItem label="文件系统类型">
-              <ElSelect v-model="provisionerParams.fsType" style="width: 100%">
-                <ElOption label="ext4" value="ext4" />
-                <ElOption label="xfs" value="xfs" />
-              </ElSelect>
-            </ElFormItem>
-          </ElCol>
-        </ElRow>
-        <ElRow :gutter="24" v-if="provisionerParams.type === 'gp3'">
-          <ElCol :span="12">
-            <ElFormItem label="IOPS">
-              <ElInputNumber v-model="provisionerParams.iops" :min="3000" :max="16000" />
-            </ElFormItem>
-          </ElCol>
-          <ElCol :span="12">
-            <ElFormItem label="吞吐量 (MiB/s)">
-              <ElInputNumber v-model="provisionerParams.throughput" :min="125" :max="1000" />
-            </ElFormItem>
-          </ElCol>
-        </ElRow>
-        <ElFormItem label="加密">
-          <ElSwitch v-model="provisionerParams.encrypted" />
-        </ElFormItem>
-      </template>
-
-      <!-- Local Path Provisioner 参数 -->
-      <template v-else-if="provisionerType === 'local-path'">
-        <ElRow :gutter="24">
-          <ElCol :span="24">
-            <ElFormItem label="节点路径映射">
-              <div class="node-path-list">
-                <div
-                  v-for="(item, index) in provisionerParams.nodePaths"
-                  :key="index"
-                  class="node-path-item"
-                >
-                  <ElInput
-                    v-model="item.node"
-                    placeholder="节点名（留空表示所有节点）"
-                    style="width: 200px"
-                  />
-                  <span class="separator">→</span>
-                  <ElInput
-                    v-model="item.path"
-                    placeholder="存储路径，如: /opt/local-path"
-                    style="flex: 1"
-                  />
-                  <ElButton
-                    type="danger"
-                    :icon="DeleteIcon"
-                    circle
-                    size="small"
-                    @click="removeNodePath(index)"
-                  />
+                <div class="form-item-tip">
+                  只能包含小写字母、数字和连字符，且必须以字母数字开头和结尾
                 </div>
-                <ElButton type="primary" :icon="PlusIcon" @click="addNodePath" plain size="small">
+              </ElFormItem>
+            </ElCol>
+            <ElCol :span="12">
+              <ElFormItem label="供应商" prop="provisioner">
+                <ElSelect
+                  v-model="formData.provisioner"
+                  placeholder="选择存储供应商"
+                  filterable
+                  :allow-create="!isEdit"
+                  :disabled="isEdit"
+                  style="width: 100%"
+                  @change="handleProvisionerChange"
+                >
+                  <ElOptionGroup
+                    v-for="group in provisionerGroups"
+                    :key="group.label"
+                    :label="group.label"
+                  >
+                    <ElOption
+                      v-for="item in group.options"
+                      :key="item.value"
+                      :label="item.label"
+                      :value="item.value"
+                    />
+                  </ElOptionGroup>
+                </ElSelect>
+                <div v-if="isEdit" class="form-item-tip warning">编辑模式下不允许修改供应商</div>
+              </ElFormItem>
+            </ElCol>
+          </ElRow>
+
+          <ElRow :gutter="24">
+            <ElCol :span="12">
+              <ElFormItem label="回收策略" prop="reclaimPolicy">
+                <ElRadioGroup v-model="formData.reclaimPolicy">
+                  <ElRadio value="Delete">Delete（删除卷）</ElRadio>
+                  <ElRadio value="Retain">Retain（保留卷）</ElRadio>
+                </ElRadioGroup>
+              </ElFormItem>
+            </ElCol>
+            <ElCol :span="12">
+              <ElFormItem label="绑定模式" prop="volumeBindingMode">
+                <ElRadioGroup v-model="formData.volumeBindingMode">
+                  <ElRadio value="Immediate">Immediate（立即绑定）</ElRadio>
+                  <ElRadio value="WaitForFirstConsumer">WaitForFirstConsumer（延迟绑定）</ElRadio>
+                </ElRadioGroup>
+              </ElFormItem>
+            </ElCol>
+          </ElRow>
+
+          <ElRow :gutter="24">
+            <ElCol :span="12">
+              <ElFormItem label="允许扩容">
+                <ElSwitch
+                  v-model="formData.allowVolumeExpansion"
+                  active-text="是"
+                  inactive-text="否"
+                  inline-prompt
+                />
+                <span class="switch-tip">开启后可在不重建 PVC 的情况下扩容</span>
+              </ElFormItem>
+            </ElCol>
+            <ElCol :span="12">
+              <ElFormItem label="设为默认">
+                <ElSwitch
+                  v-model="formData.isDefault"
+                  active-text="是"
+                  inactive-text="否"
+                  inline-prompt
+                />
+                <span class="switch-tip">未指定 StorageClass 的 PVC 将使用此存储类</span>
+              </ElFormItem>
+            </ElCol>
+          </ElRow>
+        </div>
+      </ElCollapseItem>
+
+      <!-- 自定义参数 -->
+      <ElCollapseItem name="custom" class="collapse-section-item">
+        <template #title>
+          <div class="collapse-title">
+            <ElIcon class="title-icon"><Setting /></ElIcon>
+            <span>自定义参数</span>
+          </div>
+        </template>
+        <div class="collapse-content">
+          <div v-if="currentProvisionerConfig" class="form-section">
+            <div class="section-header">{{ currentProvisionerConfig.name }} 参数配置</div>
+
+            <!-- NFS 参数 -->
+            <template v-if="provisionerType === 'nfs'">
+              <ElRow :gutter="24">
+                <ElCol :span="12">
+                  <ElFormItem label="NFS 服务器">
+                    <ElInput
+                      v-model="provisionerParams.nfsServer"
+                      placeholder="NFS 服务器地址，如: 192.168.1.100"
+                    />
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="共享路径">
+                    <ElInput
+                      v-model="provisionerParams.nfsPath"
+                      placeholder="NFS 共享路径，如: /exports/data"
+                    />
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+            </template>
+
+            <!-- OpenEBS Local PV 参数 -->
+            <template v-else-if="provisionerType === 'openebs-local'">
+              <ElRow :gutter="24">
+                <ElCol :span="12">
+                  <ElFormItem label="存储类型">
+                    <ElSelect v-model="provisionerParams.openebsLocalType" style="width: 100%">
+                      <ElOption label="HostPath (主机路径)" value="hostpath" />
+                      <ElOption label="Device (块设备)" value="device" />
+                    </ElSelect>
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem
+                    label="基础路径"
+                    v-if="provisionerParams.openebsLocalType === 'hostpath'"
+                  >
+                    <ElInput
+                      v-model="provisionerParams.openebsLocalBasePath"
+                      placeholder="如: /var/openebs/local"
+                    />
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+            </template>
+
+            <!-- OpenEBS cStor 参数 -->
+            <template v-else-if="provisionerType === 'openebs-cstor'">
+              <ElRow :gutter="24">
+                <ElCol :span="12">
+                  <ElFormItem label="cStor Pool 集群">
+                    <ElInput
+                      v-model="provisionerParams.cstorPoolCluster"
+                      placeholder="cStor Pool Cluster 名称"
+                    />
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="副本数">
+                    <ElInputNumber
+                      v-model="provisionerParams.cstorReplicaCount"
+                      :min="1"
+                      :max="5"
+                    />
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+            </template>
+
+            <!-- OpenEBS LVM 参数 -->
+            <template v-else-if="provisionerType === 'openebs-lvm'">
+              <ElRow :gutter="24">
+                <ElCol :span="12">
+                  <ElFormItem label="卷组名称">
+                    <ElInput v-model="provisionerParams.lvmVolgroup" placeholder="LVM 卷组名称" />
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="文件系统类型">
+                    <ElSelect v-model="provisionerParams.lvmFsType" style="width: 100%">
+                      <ElOption label="ext4" value="ext4" />
+                      <ElOption label="xfs" value="xfs" />
+                      <ElOption label="btrfs" value="btrfs" />
+                    </ElSelect>
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+              <ElRow :gutter="24">
+                <ElCol :span="12">
+                  <ElFormItem label="共享卷">
+                    <ElSelect v-model="provisionerParams.lvmShared" style="width: 100%">
+                      <ElOption label="否" value="no" />
+                      <ElOption label="是" value="yes" />
+                    </ElSelect>
+                    <div class="form-item-tip">是否允许多个 Pod 同时访问</div>
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+            </template>
+
+            <!-- OpenEBS ZFS 参数 -->
+            <template v-else-if="provisionerType === 'openebs-zfs'">
+              <ElRow :gutter="24">
+                <ElCol :span="12">
+                  <ElFormItem label="ZFS 池名称">
+                    <ElInput v-model="provisionerParams.zfsPoolname" placeholder="ZFS 存储池名称" />
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="文件系统类型">
+                    <ElSelect v-model="provisionerParams.zfsFsType" style="width: 100%">
+                      <ElOption label="zfs" value="zfs" />
+                      <ElOption label="ext4" value="ext4" />
+                      <ElOption label="xfs" value="xfs" />
+                    </ElSelect>
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+              <ElRow :gutter="24">
+                <ElCol :span="12">
+                  <ElFormItem label="压缩">
+                    <ElSelect v-model="provisionerParams.zfsCompression" style="width: 100%">
+                      <ElOption label="关闭" value="off" />
+                      <ElOption label="lz4" value="lz4" />
+                      <ElOption label="gzip" value="gzip" />
+                      <ElOption label="zstd" value="zstd" />
+                    </ElSelect>
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="去重">
+                    <ElSwitch v-model="provisionerParams.zfsDedup" />
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+              <ElRow :gutter="24">
+                <ElCol :span="12">
+                  <ElFormItem label="记录大小">
+                    <ElSelect v-model="provisionerParams.zfsRecordsize" style="width: 100%">
+                      <ElOption label="4k" value="4k" />
+                      <ElOption label="8k" value="8k" />
+                      <ElOption label="16k" value="16k" />
+                      <ElOption label="32k" value="32k" />
+                      <ElOption label="64k" value="64k" />
+                      <ElOption label="128k (默认)" value="128k" />
+                      <ElOption label="256k" value="256k" />
+                      <ElOption label="512k" value="512k" />
+                      <ElOption label="1m" value="1m" />
+                    </ElSelect>
+                    <div class="form-item-tip">ZFS 数据块大小</div>
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+            </template>
+
+            <!-- Longhorn 参数 -->
+            <template v-else-if="provisionerType === 'longhorn'">
+              <ElRow :gutter="24">
+                <ElCol :span="12">
+                  <ElFormItem label="副本数">
+                    <ElInputNumber
+                      v-model="provisionerParams.longhornNumberOfReplicas"
+                      :min="1"
+                      :max="5"
+                    />
+                    <div class="form-item-tip">数据副本数量，建议生产环境至少 2 个</div>
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="文件系统类型">
+                    <ElSelect v-model="provisionerParams.longhornFsType" style="width: 100%">
+                      <ElOption label="ext4" value="ext4" />
+                      <ElOption label="xfs" value="xfs" />
+                    </ElSelect>
+                    <div class="form-item-tip">卷的文件系统类型</div>
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+              <ElRow :gutter="24">
+                <ElCol :span="12">
+                  <ElFormItem label="数据本地性">
+                    <ElSelect v-model="provisionerParams.longhornDataLocality" style="width: 100%">
+                      <ElOption label="disabled (禁用)" value="disabled" />
+                      <ElOption label="best-effort (尽力而为)" value="best-effort" />
+                      <ElOption label="strict-local (严格本地)" value="strict-local" />
+                    </ElSelect>
+                    <div class="form-item-tip">控制数据副本是否优先放置在工作负载所在节点</div>
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="副本自动平衡">
+                    <ElSelect
+                      v-model="provisionerParams.longhornReplicaAutoBalance"
+                      style="width: 100%"
+                    >
+                      <ElOption label="ignored (使用全局设置)" value="ignored" />
+                      <ElOption label="disabled (禁用)" value="disabled" />
+                      <ElOption label="least-effort (最小努力)" value="least-effort" />
+                      <ElOption label="best-effort (尽力而为)" value="best-effort" />
+                    </ElSelect>
+                    <div class="form-item-tip">自动在节点间平衡副本分布</div>
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+              <ElRow :gutter="24">
+                <ElCol :span="12">
+                  <ElFormItem label="Stale 副本超时">
+                    <div class="input-with-suffix">
+                      <ElInputNumber
+                        v-model="provisionerParams.longhornStaleReplicaTimeout"
+                        :min="1"
+                        :max="2880"
+                      />
+                      <span class="input-suffix">分钟</span>
+                    </div>
+                    <div class="form-item-tip">副本被标记为过期前的等待时间</div>
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="数据引擎">
+                    <ElSelect v-model="provisionerParams.longhornDataEngine" style="width: 100%">
+                      <ElOption label="v1 (默认)" value="v1" />
+                      <ElOption label="v2 (实验性)" value="v2" />
+                    </ElSelect>
+                    <div class="form-item-tip">Longhorn 数据引擎版本</div>
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+              <ElRow :gutter="24">
+                <ElCol :span="12">
+                  <ElFormItem label="磁盘选择器">
+                    <ElInput
+                      v-model="provisionerParams.longhornDiskSelector"
+                      placeholder="例如：ssd,fast"
+                    />
+                    <div class="form-item-tip">逗号分隔的磁盘标签，用于选择特定磁盘</div>
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="节点选择器">
+                    <ElInput
+                      v-model="provisionerParams.longhornNodeSelector"
+                      placeholder="例如：storage,fast"
+                    />
+                    <div class="form-item-tip">逗号分隔的节点标签，用于选择特定节点</div>
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+              <ElRow :gutter="24">
+                <ElCol :span="12">
+                  <ElFormItem label="副本软反亲和">
+                    <ElSelect
+                      v-model="provisionerParams.longhornReplicaSoftAntiAffinity"
+                      style="width: 100%"
+                    >
+                      <ElOption label="ignored (使用全局设置)" value="ignored" />
+                      <ElOption label="enabled (启用)" value="enabled" />
+                      <ElOption label="disabled (禁用)" value="disabled" />
+                    </ElSelect>
+                    <div class="form-item-tip">允许副本调度到同一节点</div>
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="副本区域软反亲和">
+                    <ElSelect
+                      v-model="provisionerParams.longhornReplicaZoneSoftAntiAffinity"
+                      style="width: 100%"
+                    >
+                      <ElOption label="ignored (使用全局设置)" value="ignored" />
+                      <ElOption label="enabled (启用)" value="enabled" />
+                      <ElOption label="disabled (禁用)" value="disabled" />
+                    </ElSelect>
+                    <div class="form-item-tip">允许副本调度到同一区域</div>
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+              <ElRow :gutter="24">
+                <ElCol :span="12">
+                  <ElFormItem label="禁用修订计数器">
+                    <ElSelect
+                      v-model="provisionerParams.longhornDisableRevisionCounter"
+                      style="width: 100%"
+                    >
+                      <ElOption label="ignored (使用全局设置)" value="ignored" />
+                      <ElOption label="true (禁用)" value="true" />
+                      <ElOption label="false (启用)" value="false" />
+                    </ElSelect>
+                    <div class="form-item-tip">禁用可提高性能但降低数据完整性保护</div>
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="可迁移">
+                    <ElSelect v-model="provisionerParams.longhornMigratable" style="width: 100%">
+                      <ElOption label="false (不可迁移)" value="false" />
+                      <ElOption label="true (可迁移)" value="true" />
+                    </ElSelect>
+                    <div class="form-item-tip">是否允许卷在节点间实时迁移</div>
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+              <ElRow :gutter="24">
+                <ElCol :span="12">
+                  <ElFormItem label="从备份恢复">
+                    <ElInput
+                      v-model="provisionerParams.longhornFromBackup"
+                      placeholder="备份 URL（可选）"
+                    />
+                    <div class="form-item-tip">从指定备份创建卷</div>
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="后备镜像">
+                    <ElInput
+                      v-model="provisionerParams.longhornBackingImage"
+                      placeholder="后备镜像名称（可选）"
+                    />
+                    <div class="form-item-tip">使用预先创建的后备镜像</div>
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+              <ElRow :gutter="24">
+                <ElCol :span="24">
+                  <ElFormItem label="定期任务选择器">
+                    <ElInput
+                      v-model="provisionerParams.longhornRecurringJobSelector"
+                      type="textarea"
+                      :rows="2"
+                      placeholder='[{"name":"snapshot-job","isGroup":true}]'
+                    />
+                    <div class="form-item-tip">JSON 格式的定期快照/备份任务选择器</div>
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+            </template>
+
+            <!-- Ceph RBD 参数 -->
+            <template v-else-if="provisionerType === 'ceph-rbd'">
+              <ElRow :gutter="24">
+                <ElCol :span="12">
+                  <ElFormItem label="集群 ID">
+                    <ElInput v-model="provisionerParams.cephClusterID" placeholder="Ceph 集群 ID" />
+                    <div class="form-item-tip">Ceph 集群的 fsid</div>
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="存储池">
+                    <ElInput v-model="provisionerParams.cephPool" placeholder="RBD 存储池名称" />
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+              <ElRow :gutter="24">
+                <ElCol :span="12">
+                  <ElFormItem label="镜像特性">
+                    <ElSelect v-model="provisionerParams.cephImageFeatures" style="width: 100%">
+                      <ElOption label="layering" value="layering" />
+                      <ElOption label="layering,exclusive-lock" value="layering,exclusive-lock" />
+                      <ElOption
+                        label="layering,exclusive-lock,object-map,fast-diff"
+                        value="layering,exclusive-lock,object-map,fast-diff"
+                      />
+                    </ElSelect>
+                    <div class="form-item-tip">RBD 镜像特性，影响性能和兼容性</div>
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="文件系统类型">
+                    <ElSelect v-model="provisionerParams.cephFsType" style="width: 100%">
+                      <ElOption label="ext4" value="ext4" />
+                      <ElOption label="xfs" value="xfs" />
+                    </ElSelect>
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+              <ElRow :gutter="24">
+                <ElCol :span="12">
+                  <ElFormItem label="Provisioner Secret">
+                    <ElInput
+                      v-model="provisionerParams.cephProvisionerSecretName"
+                      placeholder="Secret 名称"
+                    />
+                    <div class="form-item-tip">用于创建卷的 Ceph 用户凭证</div>
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="Provisioner Secret NS">
+                    <ElInput
+                      v-model="provisionerParams.cephProvisionerSecretNamespace"
+                      placeholder="Secret 命名空间"
+                    />
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+              <ElRow :gutter="24">
+                <ElCol :span="12">
+                  <ElFormItem label="Node Stage Secret">
+                    <ElInput
+                      v-model="provisionerParams.cephNodeStageSecretName"
+                      placeholder="Secret 名称"
+                    />
+                    <div class="form-item-tip">用于挂载卷的 Ceph 用户凭证</div>
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="Node Stage Secret NS">
+                    <ElInput
+                      v-model="provisionerParams.cephNodeStageSecretNamespace"
+                      placeholder="Secret 命名空间"
+                    />
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+              <ElRow :gutter="24">
+                <ElCol :span="12">
+                  <ElFormItem label="Expand Secret">
+                    <ElInput
+                      v-model="provisionerParams.cephControllerExpandSecretName"
+                      placeholder="Secret 名称（可选）"
+                    />
+                    <div class="form-item-tip">用于扩容卷的 Ceph 用户凭证</div>
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="Expand Secret NS">
+                    <ElInput
+                      v-model="provisionerParams.cephControllerExpandSecretNamespace"
+                      placeholder="Secret 命名空间"
+                    />
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+            </template>
+
+            <!-- AWS EBS 参数 -->
+            <template v-else-if="provisionerType === 'aws-ebs'">
+              <ElRow :gutter="24">
+                <ElCol :span="12">
+                  <ElFormItem label="卷类型">
+                    <ElSelect v-model="provisionerParams.ebsType" style="width: 100%">
+                      <ElOption label="gp3 (通用 SSD)" value="gp3" />
+                      <ElOption label="gp2 (通用 SSD 旧版)" value="gp2" />
+                      <ElOption label="io1 (预置 IOPS SSD)" value="io1" />
+                      <ElOption label="io2 (预置 IOPS SSD)" value="io2" />
+                      <ElOption label="sc1 (冷 HDD)" value="sc1" />
+                      <ElOption label="st1 (吞吐优化 HDD)" value="st1" />
+                    </ElSelect>
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="文件系统类型">
+                    <ElSelect v-model="provisionerParams.ebsFsType" style="width: 100%">
+                      <ElOption label="ext4" value="ext4" />
+                      <ElOption label="xfs" value="xfs" />
+                    </ElSelect>
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+              <ElRow :gutter="24" v-if="provisionerParams.ebsType === 'gp3'">
+                <ElCol :span="12">
+                  <ElFormItem label="IOPS">
+                    <ElInputNumber v-model="provisionerParams.ebsIops" :min="3000" :max="16000" />
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="吞吐量 (MiB/s)">
+                    <ElInputNumber
+                      v-model="provisionerParams.ebsThroughput"
+                      :min="125"
+                      :max="1000"
+                    />
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+              <ElRow :gutter="24">
+                <ElCol :span="12">
+                  <ElFormItem label="加密">
+                    <ElSwitch v-model="provisionerParams.ebsEncrypted" />
+                    <div class="form-item-tip">启用 EBS 卷加密</div>
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12" v-if="provisionerParams.ebsEncrypted">
+                  <ElFormItem label="KMS Key ID">
+                    <ElInput
+                      v-model="provisionerParams.ebsKmsKeyId"
+                      placeholder="KMS 密钥 ID（可选）"
+                    />
+                    <div class="form-item-tip">留空使用默认 AWS 托管密钥</div>
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+            </template>
+
+            <!-- Local Path Provisioner 参数 -->
+            <template v-else-if="provisionerType === 'local-path'">
+              <ElFormItem label="节点路径映射">
+                <ElTable :data="provisionerParams.localPathNodePaths" border style="width: 100%">
+                  <ElTableColumn label="节点名" width="200">
+                    <template #default="{ row }">
+                      <ElInput v-model="row.node" placeholder="留空表示所有节点" />
+                    </template>
+                  </ElTableColumn>
+                  <ElTableColumn label="存储路径">
+                    <template #default="{ row }">
+                      <ElInput v-model="row.path" placeholder="如: /opt/local-path" />
+                    </template>
+                  </ElTableColumn>
+                  <ElTableColumn label="操作" width="60" align="center">
+                    <template #default="{ $index }">
+                      <ElButton type="danger" link @click="removeNodePath($index)"> 删除 </ElButton>
+                    </template>
+                  </ElTableColumn>
+                </ElTable>
+                <ElButton
+                  type="primary"
+                  @click="addNodePath"
+                  plain
+                  size="small"
+                  style="margin-top: 8px"
+                >
                   添加节点路径
                 </ElButton>
-              </div>
-            </ElFormItem>
-          </ElCol>
-        </ElRow>
-      </template>
-
-      <!-- 通用/自定义参数 -->
-      <template v-else>
-        <ElAlert
-          title="此供应商使用通用参数配置，请在下方自定义参数中添加"
-          type="info"
-          :closable="false"
-          style="margin-bottom: 16px"
-        />
-      </template>
-    </div>
-
-    <!-- 自定义参数（所有供应商通用） -->
-    <div class="form-section">
-      <div class="section-header">
-        <SlidersIcon :size="18" />
-        <span>自定义参数</span>
-        <ElPopover placement="top" :width="350" trigger="hover">
-          <template #reference>
-            <HelpCircleIcon :size="14" class="help-icon-header" />
-          </template>
-          <div class="help-text">
-            添加供应商特定的额外参数和挂载选项。这些参数会传递给底层的存储驱动，用于配置高级功能。
-          </div>
-        </ElPopover>
-      </div>
-
-      <ElFormItem label="存储参数">
-        <div class="key-value-list">
-          <div v-for="(item, index) in formData.parameters" :key="index" class="key-value-item">
-            <ElInput v-model="item.key" placeholder="参数名" style="width: 200px" />
-            <span class="separator">=</span>
-            <ElInput v-model="item.value" placeholder="参数值" style="flex: 1" />
-            <ElButton
-              type="danger"
-              :icon="DeleteIcon"
-              circle
-              size="small"
-              @click="removeParameter(index)"
-            />
-          </div>
-          <ElButton type="primary" :icon="PlusIcon" @click="addParameter" plain size="small">
-            添加参数
-          </ElButton>
-        </div>
-      </ElFormItem>
-
-      <ElFormItem label="挂载选项">
-        <div class="mount-options">
-          <ElTag
-            v-for="(option, index) in formData.mountOptions"
-            :key="index"
-            closable
-            @close="removeMountOption(index)"
-            class="mount-option-tag"
-            type="info"
-          >
-            {{ option }}
-          </ElTag>
-          <ElInput
-            v-model="newMountOption"
-            placeholder="输入挂载选项后按回车"
-            style="width: 200px"
-            @keyup.enter="addMountOption"
-            size="small"
-          >
-            <template #append>
-              <ElButton @click="addMountOption">添加</ElButton>
+              </ElFormItem>
             </template>
-          </ElInput>
-        </div>
-        <div class="form-item-tip">
-          常用挂载选项：hard, soft, nfsvers=4, rsize=1048576, wsize=1048576
-        </div>
-      </ElFormItem>
-    </div>
 
-    <!-- 标签和注解 -->
-    <div class="form-section">
-      <div class="section-header">
-        <TagIcon :size="18" />
-        <span>标签和注解（可选）</span>
-        <ElPopover placement="top" :width="300" trigger="hover">
-          <template #reference>
-            <HelpCircleIcon :size="14" class="help-icon-header" />
-          </template>
-          <div class="help-text">
-            标签用于组织和选择资源，注解用于存储非标识性的元数据信息。
+            <!-- 通用/自定义参数 -->
+            <template v-else>
+              <ElAlert
+                title="此供应商使用通用参数配置，请在下方自定义参数中添加"
+                type="info"
+                :closable="false"
+                style="margin-bottom: 16px"
+              />
+            </template>
           </div>
-        </ElPopover>
-      </div>
 
-      <ElFormItem label="标签 (Labels)">
-        <div class="key-value-list">
-          <div v-for="(item, index) in formData.labels" :key="index" class="key-value-item">
-            <ElInput v-model="item.key" placeholder="标签名" style="width: 200px" />
-            <span class="separator">:</span>
-            <ElInput v-model="item.value" placeholder="标签值" style="flex: 1" />
+          <!-- 自定义参数（所有供应商通用） -->
+          <ElFormItem label="存储参数">
+            <ElTable :data="formData.parameters" border style="width: 100%">
+              <ElTableColumn label="参数名" width="200">
+                <template #default="{ row }">
+                  <ElInput v-model="row.key" placeholder="参数名" />
+                </template>
+              </ElTableColumn>
+              <ElTableColumn label="参数值">
+                <template #default="{ row }">
+                  <ElInput v-model="row.value" placeholder="参数值" />
+                </template>
+              </ElTableColumn>
+              <ElTableColumn label="操作" width="60" align="center">
+                <template #default="{ $index }">
+                  <ElButton type="danger" link @click="removeParameter($index)"> 删除 </ElButton>
+                </template>
+              </ElTableColumn>
+            </ElTable>
             <ElButton
-              type="danger"
-              :icon="DeleteIcon"
-              circle
+              type="primary"
+              @click="addParameter"
+              plain
               size="small"
-              @click="removeLabel(index)"
-            />
-          </div>
-          <ElButton type="primary" :icon="PlusIcon" @click="addLabel" plain size="small">
-            添加标签
-          </ElButton>
-        </div>
-      </ElFormItem>
+              style="margin-top: 8px"
+            >
+              添加参数
+            </ElButton>
+          </ElFormItem>
 
-      <ElFormItem label="注解 (Annotations)">
-        <div class="key-value-list">
-          <div v-for="(item, index) in formData.annotations" :key="index" class="key-value-item">
-            <ElInput v-model="item.key" placeholder="注解名" style="width: 200px" />
-            <span class="separator">:</span>
-            <ElInput v-model="item.value" placeholder="注解值" style="flex: 1" />
-            <ElButton
-              type="danger"
-              :icon="DeleteIcon"
-              circle
-              size="small"
-              @click="removeAnnotation(index)"
-            />
-          </div>
-          <ElButton type="primary" :icon="PlusIcon" @click="addAnnotation" plain size="small">
-            添加注解
-          </ElButton>
+          <ElFormItem label="挂载选项">
+            <div class="mount-options">
+              <ElTag
+                v-for="(option, index) in formData.mountOptions"
+                :key="index"
+                closable
+                @close="removeMountOption(index)"
+                type="info"
+              >
+                {{ option }}
+              </ElTag>
+              <ElInput
+                v-model="newMountOption"
+                placeholder="输入挂载选项后按回车"
+                style="width: 200px"
+                @keyup.enter="addMountOption"
+                size="small"
+              >
+                <template #append>
+                  <ElButton @click="addMountOption">添加</ElButton>
+                </template>
+              </ElInput>
+            </div>
+            <div class="form-item-tip">
+              常用挂载选项：hard, soft, nfsvers=4, rsize=1048576, wsize=1048576
+            </div>
+          </ElFormItem>
         </div>
-      </ElFormItem>
-    </div>
+      </ElCollapseItem>
+
+      <!-- 标签和注解（可选） -->
+      <ElCollapseItem name="metadata" class="collapse-section-item">
+        <template #title>
+          <div class="collapse-title">
+            <ElIcon class="title-icon"><PriceTag /></ElIcon>
+            <span>标签和注解（可选）</span>
+          </div>
+        </template>
+        <div class="collapse-content">
+          <ElFormItem label="标签 (Labels)">
+            <ElTable :data="formData.labels" border style="width: 100%">
+              <ElTableColumn label="标签名" width="200">
+                <template #default="{ row }">
+                  <ElInput v-model="row.key" placeholder="标签名" />
+                </template>
+              </ElTableColumn>
+              <ElTableColumn label="标签值">
+                <template #default="{ row }">
+                  <ElInput v-model="row.value" placeholder="标签值" />
+                </template>
+              </ElTableColumn>
+              <ElTableColumn label="操作" width="60" align="center">
+                <template #default="{ $index }">
+                  <ElButton type="danger" link @click="removeLabel($index)"> 删除 </ElButton>
+                </template>
+              </ElTableColumn>
+            </ElTable>
+            <ElButton type="primary" @click="addLabel" plain size="small" style="margin-top: 8px">
+              添加标签
+            </ElButton>
+          </ElFormItem>
+
+          <ElFormItem label="注解 (Annotations)">
+            <ElTable :data="formData.annotations" border style="width: 100%">
+              <ElTableColumn label="注解名" width="200">
+                <template #default="{ row }">
+                  <ElInput v-model="row.key" placeholder="注解名" />
+                </template>
+              </ElTableColumn>
+              <ElTableColumn label="注解值">
+                <template #default="{ row }">
+                  <ElInput v-model="row.value" placeholder="注解值" />
+                </template>
+              </ElTableColumn>
+              <ElTableColumn label="操作" width="60" align="center">
+                <template #default="{ $index }">
+                  <ElButton type="danger" link @click="removeAnnotation($index)"> 删除 </ElButton>
+                </template>
+              </ElTableColumn>
+            </ElTable>
+            <ElButton
+              type="primary"
+              @click="addAnnotation"
+              plain
+              size="small"
+              style="margin-top: 8px"
+            >
+              添加注解
+            </ElButton>
+          </ElFormItem>
+        </div>
+      </ElCollapseItem>
+    </ElCollapse>
   </ElForm>
 </template>
 
 <script setup lang="ts">
-  import { ref, reactive, computed, watch, nextTick, onMounted } from 'vue'
-  import {
-    Plus as PlusIcon,
-    Trash2 as DeleteIcon,
-    Database as DatabaseIcon,
-    Box as BoxIcon,
-    Settings as SettingsIcon,
-    Sliders as SlidersIcon,
-    Tag as TagIcon,
-    Server as ServerIcon,
-    Folder as FolderIcon,
-    HardDrive as HardDriveIcon,
-    Trash2 as Trash2Icon,
-    Save as SaveIcon,
-    Zap as ZapIcon,
-    Clock as ClockIcon,
-    HelpCircle as HelpCircleIcon
-  } from 'lucide-vue-next'
+  import { ref, reactive, computed, watch, nextTick } from 'vue'
+  import { InfoFilled, Setting, PriceTag } from '@element-plus/icons-vue'
   import type { FormInstance, FormRules } from 'element-plus'
   import type { StorageClassFormData, KeyValuePair } from './type.ts'
 
@@ -631,44 +822,70 @@
   })
 
   // 供应商特定参数 - 独立管理，不参与双向绑定
+  // 注意：为避免字段冲突，不同供应商的同名参数使用前缀区分
   const provisionerParams = reactive<Record<string, any>>({
     // NFS
     nfsServer: '',
     nfsPath: '',
     // OpenEBS Local
     openebsLocalType: 'hostpath',
-    basePath: '/var/openebs/local',
+    openebsLocalBasePath: '/var/openebs/local',
     // OpenEBS cStor
     cstorPoolCluster: '',
-    replicaCount: 3,
+    cstorReplicaCount: 3,
     // OpenEBS LVM
-    volgroup: '',
-    fsType: 'ext4',
+    lvmVolgroup: '',
+    lvmFsType: 'ext4',
+    lvmShared: 'no',
     // OpenEBS ZFS
-    poolname: '',
-    compression: 'off',
-    dedup: false,
+    zfsPoolname: '',
+    zfsFsType: 'zfs',
+    zfsCompression: 'off',
+    zfsDedup: false,
+    zfsRecordsize: '128k',
     // Longhorn
-    numberOfReplicas: 3,
-    dataLocality: 'disabled',
-    staleReplicaTimeout: 30,
-    fromBackup: '',
+    longhornNumberOfReplicas: 3,
+    longhornStaleReplicaTimeout: 30,
+    longhornFromBackup: '',
+    longhornFsType: 'ext4',
+    longhornDataLocality: 'disabled',
+    longhornReplicaAutoBalance: 'ignored',
+    longhornDiskSelector: '',
+    longhornNodeSelector: '',
+    longhornRecurringJobSelector: '',
+    longhornBackingImage: '',
+    longhornDataEngine: 'v1',
+    longhornReplicaSoftAntiAffinity: 'ignored',
+    longhornReplicaZoneSoftAntiAffinity: 'ignored',
+    longhornDisableRevisionCounter: 'ignored',
+    longhornMigratable: 'false',
     // Ceph RBD
-    clusterID: '',
-    pool: '',
-    imageFeatures: 'layering',
-    csiProvisionerSecretName: '',
+    cephClusterID: '',
+    cephPool: '',
+    cephImageFeatures: 'layering',
+    cephFsType: 'ext4',
+    cephProvisionerSecretName: '',
+    cephProvisionerSecretNamespace: '',
+    cephNodeStageSecretName: '',
+    cephNodeStageSecretNamespace: '',
+    cephControllerExpandSecretName: '',
+    cephControllerExpandSecretNamespace: '',
     // AWS EBS
-    type: 'gp3',
-    iops: 3000,
-    throughput: 125,
-    encrypted: false,
+    ebsType: 'gp3',
+    ebsFsType: 'ext4',
+    ebsIops: 3000,
+    ebsThroughput: 125,
+    ebsEncrypted: false,
+    ebsKmsKeyId: '',
     // Local Path
-    nodePaths: [{ node: '', path: '/opt/local-path-provisioner' }]
+    localPathNodePaths: [{ node: '', path: '/opt/local-path-provisioner' }]
   })
 
   // 新挂载选项
   const newMountOption = ref('')
+
+  // 折叠面板激活状态
+  const activeCollapse = ref(['basic', 'custom', 'metadata'])
 
   // 供应商分组配置
   const provisionerGroups = [
@@ -741,22 +958,41 @@
     'rancher.io/local-path': { name: 'Local Path', type: 'local-path' }
   }
 
-  // 供应商参数键名映射 - 定义哪些参数属于供应商特定参数
+  // 供应商参数键名映射 - 定义哪些参数属于供应商特定参数（使用 K8s StorageClass 中的实际键名）
   const provisionerParamKeys: Record<string, string[]> = {
     nfs: ['server', 'share'],
-    'openebs-local': ['cas.openebs.io/config', 'openebs.io/cas-type', 'basePath'],
-    'openebs-cstor': ['cas.openebs.io/config', 'cstorPoolCluster', 'replicaCount'],
-    'openebs-lvm': ['volgroup', 'fsType'],
-    'openebs-zfs': ['poolname', 'fstype', 'compression', 'dedup'],
-    longhorn: ['numberOfReplicas', 'dataLocality', 'staleReplicaTimeout', 'fromBackup'],
+    'openebs-local': ['openebs.io/cas-type', 'BasePath'],
+    'openebs-cstor': ['cstorPoolCluster', 'replicaCount'],
+    'openebs-lvm': ['volgroup', 'fsType', 'shared'],
+    'openebs-zfs': ['poolname', 'fstype', 'compression', 'dedup', 'recordsize'],
+    longhorn: [
+      'numberOfReplicas',
+      'staleReplicaTimeout',
+      'fromBackup',
+      'fsType',
+      'dataLocality',
+      'replicaAutoBalance',
+      'diskSelector',
+      'nodeSelector',
+      'recurringJobSelector',
+      'backingImage',
+      'dataEngine',
+      'replicaSoftAntiAffinity',
+      'replicaZoneSoftAntiAffinity',
+      'disableRevisionCounter',
+      'migratable'
+    ],
     'ceph-rbd': [
       'clusterID',
       'pool',
       'imageFeatures',
+      'fsType',
       'csi.storage.k8s.io/provisioner-secret-name',
       'csi.storage.k8s.io/provisioner-secret-namespace',
       'csi.storage.k8s.io/node-stage-secret-name',
-      'csi.storage.k8s.io/node-stage-secret-namespace'
+      'csi.storage.k8s.io/node-stage-secret-namespace',
+      'csi.storage.k8s.io/controller-expand-secret-name',
+      'csi.storage.k8s.io/controller-expand-secret-namespace'
     ],
     'aws-ebs': ['type', 'fsType', 'iops', 'throughput', 'encrypted', 'kmsKeyId'],
     'local-path': []
@@ -806,41 +1042,69 @@
         break
       case 'openebs-local':
         provisionerParams.openebsLocalType = params['openebs.io/cas-type'] || 'hostpath'
-        provisionerParams.basePath = params.basePath || '/var/openebs/local'
+        provisionerParams.openebsLocalBasePath = params.BasePath || '/var/openebs/local'
         break
       case 'openebs-cstor':
         provisionerParams.cstorPoolCluster = params.cstorPoolCluster || ''
-        provisionerParams.replicaCount = parseInt(params.replicaCount) || 3
+        provisionerParams.cstorReplicaCount = parseInt(params.replicaCount) || 3
         break
       case 'openebs-lvm':
-        provisionerParams.volgroup = params.volgroup || ''
-        provisionerParams.fsType = params.fsType || 'ext4'
+        provisionerParams.lvmVolgroup = params.volgroup || ''
+        provisionerParams.lvmFsType = params.fsType || 'ext4'
+        provisionerParams.lvmShared = params.shared || 'no'
         break
       case 'openebs-zfs':
-        provisionerParams.poolname = params.poolname || ''
-        provisionerParams.fsType = params.fstype || 'zfs'
-        provisionerParams.compression = params.compression || 'off'
-        provisionerParams.dedup = params.dedup === 'on'
+        provisionerParams.zfsPoolname = params.poolname || ''
+        provisionerParams.zfsFsType = params.fstype || 'zfs'
+        provisionerParams.zfsCompression = params.compression || 'off'
+        provisionerParams.zfsDedup = params.dedup === 'on'
+        provisionerParams.zfsRecordsize = params.recordsize || '128k'
         break
       case 'longhorn':
-        provisionerParams.numberOfReplicas = parseInt(params.numberOfReplicas) || 3
-        provisionerParams.dataLocality = params.dataLocality || 'disabled'
-        provisionerParams.staleReplicaTimeout = parseInt(params.staleReplicaTimeout) || 30
-        provisionerParams.fromBackup = params.fromBackup || ''
+        provisionerParams.longhornNumberOfReplicas = parseInt(params.numberOfReplicas) || 3
+        provisionerParams.longhornStaleReplicaTimeout = parseInt(params.staleReplicaTimeout) || 30
+        provisionerParams.longhornFromBackup = params.fromBackup || ''
+        provisionerParams.longhornFsType = params.fsType || 'ext4'
+        provisionerParams.longhornDataLocality = params.dataLocality || 'disabled'
+        provisionerParams.longhornReplicaAutoBalance = params.replicaAutoBalance || 'ignored'
+        provisionerParams.longhornDiskSelector = params.diskSelector || ''
+        provisionerParams.longhornNodeSelector = params.nodeSelector || ''
+        provisionerParams.longhornRecurringJobSelector = params.recurringJobSelector || ''
+        provisionerParams.longhornBackingImage = params.backingImage || ''
+        provisionerParams.longhornDataEngine = params.dataEngine || 'v1'
+        provisionerParams.longhornReplicaSoftAntiAffinity =
+          params.replicaSoftAntiAffinity || 'ignored'
+        provisionerParams.longhornReplicaZoneSoftAntiAffinity =
+          params.replicaZoneSoftAntiAffinity || 'ignored'
+        provisionerParams.longhornDisableRevisionCounter =
+          params.disableRevisionCounter || 'ignored'
+        provisionerParams.longhornMigratable = params.migratable || 'false'
         break
       case 'ceph-rbd':
-        provisionerParams.clusterID = params.clusterID || ''
-        provisionerParams.pool = params.pool || ''
-        provisionerParams.imageFeatures = params.imageFeatures || 'layering'
-        provisionerParams.csiProvisionerSecretName =
+        provisionerParams.cephClusterID = params.clusterID || ''
+        provisionerParams.cephPool = params.pool || ''
+        provisionerParams.cephImageFeatures = params.imageFeatures || 'layering'
+        provisionerParams.cephFsType = params.fsType || 'ext4'
+        provisionerParams.cephProvisionerSecretName =
           params['csi.storage.k8s.io/provisioner-secret-name'] || ''
+        provisionerParams.cephProvisionerSecretNamespace =
+          params['csi.storage.k8s.io/provisioner-secret-namespace'] || ''
+        provisionerParams.cephNodeStageSecretName =
+          params['csi.storage.k8s.io/node-stage-secret-name'] || ''
+        provisionerParams.cephNodeStageSecretNamespace =
+          params['csi.storage.k8s.io/node-stage-secret-namespace'] || ''
+        provisionerParams.cephControllerExpandSecretName =
+          params['csi.storage.k8s.io/controller-expand-secret-name'] || ''
+        provisionerParams.cephControllerExpandSecretNamespace =
+          params['csi.storage.k8s.io/controller-expand-secret-namespace'] || ''
         break
       case 'aws-ebs':
-        provisionerParams.type = params.type || 'gp3'
-        provisionerParams.fsType = params.fsType || 'ext4'
-        provisionerParams.iops = parseInt(params.iops) || 3000
-        provisionerParams.throughput = parseInt(params.throughput) || 125
-        provisionerParams.encrypted = params.encrypted === 'true'
+        provisionerParams.ebsType = params.type || 'gp3'
+        provisionerParams.ebsFsType = params.fsType || 'ext4'
+        provisionerParams.ebsIops = parseInt(params.iops) || 3000
+        provisionerParams.ebsThroughput = parseInt(params.throughput) || 125
+        provisionerParams.ebsEncrypted = params.encrypted === 'true'
+        provisionerParams.ebsKmsKeyId = params.kmsKeyId || ''
         break
     }
   }
@@ -863,90 +1127,204 @@
         if (provisionerParams.openebsLocalType) {
           result.push({ key: 'openebs.io/cas-type', value: provisionerParams.openebsLocalType })
         }
-        if (provisionerParams.basePath && provisionerParams.openebsLocalType === 'hostpath') {
-          result.push({ key: 'basePath', value: provisionerParams.basePath })
+        if (
+          provisionerParams.openebsLocalBasePath &&
+          provisionerParams.openebsLocalType === 'hostpath'
+        ) {
+          result.push({ key: 'BasePath', value: provisionerParams.openebsLocalBasePath })
         }
         break
       case 'openebs-cstor':
         if (provisionerParams.cstorPoolCluster) {
           result.push({ key: 'cstorPoolCluster', value: provisionerParams.cstorPoolCluster })
         }
-        result.push({ key: 'replicaCount', value: String(provisionerParams.replicaCount || 3) })
+        result.push({
+          key: 'replicaCount',
+          value: String(provisionerParams.cstorReplicaCount || 3)
+        })
         break
       case 'openebs-lvm':
-        if (provisionerParams.volgroup) {
-          result.push({ key: 'volgroup', value: provisionerParams.volgroup })
+        if (provisionerParams.lvmVolgroup) {
+          result.push({ key: 'volgroup', value: provisionerParams.lvmVolgroup })
         }
-        if (provisionerParams.fsType) {
-          result.push({ key: 'fsType', value: provisionerParams.fsType })
+        if (provisionerParams.lvmFsType) {
+          result.push({ key: 'fsType', value: provisionerParams.lvmFsType })
+        }
+        if (provisionerParams.lvmShared && provisionerParams.lvmShared === 'yes') {
+          result.push({ key: 'shared', value: 'yes' })
         }
         break
       case 'openebs-zfs':
-        if (provisionerParams.poolname) {
-          result.push({ key: 'poolname', value: provisionerParams.poolname })
+        if (provisionerParams.zfsPoolname) {
+          result.push({ key: 'poolname', value: provisionerParams.zfsPoolname })
         }
-        if (provisionerParams.fsType) {
-          result.push({ key: 'fstype', value: provisionerParams.fsType })
+        if (provisionerParams.zfsFsType) {
+          result.push({ key: 'fstype', value: provisionerParams.zfsFsType })
         }
-        if (provisionerParams.compression && provisionerParams.compression !== 'off') {
-          result.push({ key: 'compression', value: provisionerParams.compression })
+        if (provisionerParams.zfsCompression && provisionerParams.zfsCompression !== 'off') {
+          result.push({ key: 'compression', value: provisionerParams.zfsCompression })
         }
-        if (provisionerParams.dedup) {
+        if (provisionerParams.zfsDedup) {
           result.push({ key: 'dedup', value: 'on' })
+        }
+        if (provisionerParams.zfsRecordsize && provisionerParams.zfsRecordsize !== '128k') {
+          result.push({ key: 'recordsize', value: provisionerParams.zfsRecordsize })
         }
         break
       case 'longhorn':
         result.push({
           key: 'numberOfReplicas',
-          value: String(provisionerParams.numberOfReplicas || 3)
+          value: String(provisionerParams.longhornNumberOfReplicas || 3)
         })
-        if (provisionerParams.dataLocality && provisionerParams.dataLocality !== 'disabled') {
-          result.push({ key: 'dataLocality', value: provisionerParams.dataLocality })
-        }
-        if (provisionerParams.staleReplicaTimeout) {
+        if (provisionerParams.longhornStaleReplicaTimeout) {
           result.push({
             key: 'staleReplicaTimeout',
-            value: String(provisionerParams.staleReplicaTimeout)
+            value: String(provisionerParams.longhornStaleReplicaTimeout)
           })
         }
-        if (provisionerParams.fromBackup) {
-          result.push({ key: 'fromBackup', value: provisionerParams.fromBackup })
+        if (provisionerParams.longhornFromBackup) {
+          result.push({ key: 'fromBackup', value: provisionerParams.longhornFromBackup })
+        }
+        if (provisionerParams.longhornFsType && provisionerParams.longhornFsType !== 'ext4') {
+          result.push({ key: 'fsType', value: provisionerParams.longhornFsType })
+        }
+        if (
+          provisionerParams.longhornDataLocality &&
+          provisionerParams.longhornDataLocality !== 'disabled'
+        ) {
+          result.push({ key: 'dataLocality', value: provisionerParams.longhornDataLocality })
+        }
+        if (
+          provisionerParams.longhornReplicaAutoBalance &&
+          provisionerParams.longhornReplicaAutoBalance !== 'ignored'
+        ) {
+          result.push({
+            key: 'replicaAutoBalance',
+            value: provisionerParams.longhornReplicaAutoBalance
+          })
+        }
+        if (provisionerParams.longhornDiskSelector) {
+          result.push({ key: 'diskSelector', value: provisionerParams.longhornDiskSelector })
+        }
+        if (provisionerParams.longhornNodeSelector) {
+          result.push({ key: 'nodeSelector', value: provisionerParams.longhornNodeSelector })
+        }
+        if (provisionerParams.longhornRecurringJobSelector) {
+          result.push({
+            key: 'recurringJobSelector',
+            value: provisionerParams.longhornRecurringJobSelector
+          })
+        }
+        if (provisionerParams.longhornBackingImage) {
+          result.push({ key: 'backingImage', value: provisionerParams.longhornBackingImage })
+        }
+        if (provisionerParams.longhornDataEngine && provisionerParams.longhornDataEngine !== 'v1') {
+          result.push({ key: 'dataEngine', value: provisionerParams.longhornDataEngine })
+        }
+        if (
+          provisionerParams.longhornReplicaSoftAntiAffinity &&
+          provisionerParams.longhornReplicaSoftAntiAffinity !== 'ignored'
+        ) {
+          result.push({
+            key: 'replicaSoftAntiAffinity',
+            value: provisionerParams.longhornReplicaSoftAntiAffinity
+          })
+        }
+        if (
+          provisionerParams.longhornReplicaZoneSoftAntiAffinity &&
+          provisionerParams.longhornReplicaZoneSoftAntiAffinity !== 'ignored'
+        ) {
+          result.push({
+            key: 'replicaZoneSoftAntiAffinity',
+            value: provisionerParams.longhornReplicaZoneSoftAntiAffinity
+          })
+        }
+        if (
+          provisionerParams.longhornDisableRevisionCounter &&
+          provisionerParams.longhornDisableRevisionCounter !== 'ignored'
+        ) {
+          result.push({
+            key: 'disableRevisionCounter',
+            value: provisionerParams.longhornDisableRevisionCounter
+          })
+        }
+        if (
+          provisionerParams.longhornMigratable &&
+          provisionerParams.longhornMigratable === 'true'
+        ) {
+          result.push({ key: 'migratable', value: 'true' })
         }
         break
       case 'ceph-rbd':
-        if (provisionerParams.clusterID) {
-          result.push({ key: 'clusterID', value: provisionerParams.clusterID })
+        if (provisionerParams.cephClusterID) {
+          result.push({ key: 'clusterID', value: provisionerParams.cephClusterID })
         }
-        if (provisionerParams.pool) {
-          result.push({ key: 'pool', value: provisionerParams.pool })
+        if (provisionerParams.cephPool) {
+          result.push({ key: 'pool', value: provisionerParams.cephPool })
         }
-        if (provisionerParams.imageFeatures) {
-          result.push({ key: 'imageFeatures', value: provisionerParams.imageFeatures })
+        if (provisionerParams.cephImageFeatures) {
+          result.push({ key: 'imageFeatures', value: provisionerParams.cephImageFeatures })
         }
-        if (provisionerParams.csiProvisionerSecretName) {
+        if (provisionerParams.cephFsType && provisionerParams.cephFsType !== 'ext4') {
+          result.push({ key: 'fsType', value: provisionerParams.cephFsType })
+        }
+        if (provisionerParams.cephProvisionerSecretName) {
           result.push({
             key: 'csi.storage.k8s.io/provisioner-secret-name',
-            value: provisionerParams.csiProvisionerSecretName
+            value: provisionerParams.cephProvisionerSecretName
+          })
+        }
+        if (provisionerParams.cephProvisionerSecretNamespace) {
+          result.push({
+            key: 'csi.storage.k8s.io/provisioner-secret-namespace',
+            value: provisionerParams.cephProvisionerSecretNamespace
+          })
+        }
+        if (provisionerParams.cephNodeStageSecretName) {
+          result.push({
+            key: 'csi.storage.k8s.io/node-stage-secret-name',
+            value: provisionerParams.cephNodeStageSecretName
+          })
+        }
+        if (provisionerParams.cephNodeStageSecretNamespace) {
+          result.push({
+            key: 'csi.storage.k8s.io/node-stage-secret-namespace',
+            value: provisionerParams.cephNodeStageSecretNamespace
+          })
+        }
+        if (provisionerParams.cephControllerExpandSecretName) {
+          result.push({
+            key: 'csi.storage.k8s.io/controller-expand-secret-name',
+            value: provisionerParams.cephControllerExpandSecretName
+          })
+        }
+        if (provisionerParams.cephControllerExpandSecretNamespace) {
+          result.push({
+            key: 'csi.storage.k8s.io/controller-expand-secret-namespace',
+            value: provisionerParams.cephControllerExpandSecretNamespace
           })
         }
         break
       case 'aws-ebs':
-        if (provisionerParams.type) {
-          result.push({ key: 'type', value: provisionerParams.type })
+        if (provisionerParams.ebsType) {
+          result.push({ key: 'type', value: provisionerParams.ebsType })
         }
-        if (provisionerParams.fsType) {
-          result.push({ key: 'fsType', value: provisionerParams.fsType })
+        if (provisionerParams.ebsFsType) {
+          result.push({ key: 'fsType', value: provisionerParams.ebsFsType })
         }
-        if (provisionerParams.type === 'gp3') {
-          if (provisionerParams.iops) {
-            result.push({ key: 'iops', value: String(provisionerParams.iops) })
+        if (provisionerParams.ebsType === 'gp3') {
+          if (provisionerParams.ebsIops) {
+            result.push({ key: 'iops', value: String(provisionerParams.ebsIops) })
           }
-          if (provisionerParams.throughput) {
-            result.push({ key: 'throughput', value: String(provisionerParams.throughput) })
+          if (provisionerParams.ebsThroughput) {
+            result.push({ key: 'throughput', value: String(provisionerParams.ebsThroughput) })
           }
         }
-        if (provisionerParams.encrypted) {
+        if (provisionerParams.ebsEncrypted) {
           result.push({ key: 'encrypted', value: 'true' })
+        }
+        if (provisionerParams.ebsKmsKeyId) {
+          result.push({ key: 'kmsKeyId', value: provisionerParams.ebsKmsKeyId })
         }
         break
     }
@@ -1080,43 +1458,63 @@
         break
       case 'openebs-local':
         provisionerParams.openebsLocalType = 'hostpath'
-        provisionerParams.basePath = '/var/openebs/local'
+        provisionerParams.openebsLocalBasePath = '/var/openebs/local'
         break
       case 'openebs-cstor':
         provisionerParams.cstorPoolCluster = ''
-        provisionerParams.replicaCount = 3
+        provisionerParams.cstorReplicaCount = 3
         break
       case 'openebs-lvm':
-        provisionerParams.volgroup = ''
-        provisionerParams.fsType = 'ext4'
+        provisionerParams.lvmVolgroup = ''
+        provisionerParams.lvmFsType = 'ext4'
+        provisionerParams.lvmShared = 'no'
         break
       case 'openebs-zfs':
-        provisionerParams.poolname = ''
-        provisionerParams.fsType = 'zfs'
-        provisionerParams.compression = 'off'
-        provisionerParams.dedup = false
+        provisionerParams.zfsPoolname = ''
+        provisionerParams.zfsFsType = 'zfs'
+        provisionerParams.zfsCompression = 'off'
+        provisionerParams.zfsDedup = false
+        provisionerParams.zfsRecordsize = '128k'
         break
       case 'longhorn':
-        provisionerParams.numberOfReplicas = 3
-        provisionerParams.dataLocality = 'disabled'
-        provisionerParams.staleReplicaTimeout = 30
-        provisionerParams.fromBackup = ''
+        provisionerParams.longhornNumberOfReplicas = 3
+        provisionerParams.longhornStaleReplicaTimeout = 30
+        provisionerParams.longhornFromBackup = ''
+        provisionerParams.longhornFsType = 'ext4'
+        provisionerParams.longhornDataLocality = 'disabled'
+        provisionerParams.longhornReplicaAutoBalance = 'ignored'
+        provisionerParams.longhornDiskSelector = ''
+        provisionerParams.longhornNodeSelector = ''
+        provisionerParams.longhornRecurringJobSelector = ''
+        provisionerParams.longhornBackingImage = ''
+        provisionerParams.longhornDataEngine = 'v1'
+        provisionerParams.longhornReplicaSoftAntiAffinity = 'ignored'
+        provisionerParams.longhornReplicaZoneSoftAntiAffinity = 'ignored'
+        provisionerParams.longhornDisableRevisionCounter = 'ignored'
+        provisionerParams.longhornMigratable = 'false'
         break
       case 'ceph-rbd':
-        provisionerParams.clusterID = ''
-        provisionerParams.pool = ''
-        provisionerParams.imageFeatures = 'layering'
-        provisionerParams.csiProvisionerSecretName = ''
+        provisionerParams.cephClusterID = ''
+        provisionerParams.cephPool = ''
+        provisionerParams.cephImageFeatures = 'layering'
+        provisionerParams.cephFsType = 'ext4'
+        provisionerParams.cephProvisionerSecretName = ''
+        provisionerParams.cephProvisionerSecretNamespace = ''
+        provisionerParams.cephNodeStageSecretName = ''
+        provisionerParams.cephNodeStageSecretNamespace = ''
+        provisionerParams.cephControllerExpandSecretName = ''
+        provisionerParams.cephControllerExpandSecretNamespace = ''
         break
       case 'aws-ebs':
-        provisionerParams.type = 'gp3'
-        provisionerParams.fsType = 'ext4'
-        provisionerParams.iops = 3000
-        provisionerParams.throughput = 125
-        provisionerParams.encrypted = false
+        provisionerParams.ebsType = 'gp3'
+        provisionerParams.ebsFsType = 'ext4'
+        provisionerParams.ebsIops = 3000
+        provisionerParams.ebsThroughput = 125
+        provisionerParams.ebsEncrypted = false
+        provisionerParams.ebsKmsKeyId = ''
         break
       case 'local-path':
-        provisionerParams.nodePaths = [{ node: '', path: '/opt/local-path-provisioner' }]
+        provisionerParams.localPathNodePaths = [{ node: '', path: '/opt/local-path-provisioner' }]
         break
     }
   }
@@ -1166,14 +1564,14 @@
 
   // Local Path 节点路径操作
   const addNodePath = () => {
-    if (!provisionerParams.nodePaths) {
-      provisionerParams.nodePaths = []
+    if (!provisionerParams.localPathNodePaths) {
+      provisionerParams.localPathNodePaths = []
     }
-    provisionerParams.nodePaths.push({ node: '', path: '' })
+    provisionerParams.localPathNodePaths.push({ node: '', path: '' })
   }
 
   const removeNodePath = (index: number) => {
-    provisionerParams.nodePaths?.splice(index, 1)
+    provisionerParams.localPathNodePaths?.splice(index, 1)
   }
 
   // 验证表单
@@ -1195,61 +1593,110 @@
 </script>
 
 <style lang="scss" scoped>
+  @use '@/views/cluster/resource/styles/resource-form.scss' as *;
+
   .storage-class-form {
-    .form-section {
-      margin-bottom: 24px;
-      padding: 20px;
-      background: #fafafa;
-      border-radius: 8px;
-      border: 1px solid #ebeef5;
+    :deep(.form-collapse) {
+      border: none;
+      background: transparent;
 
-      &:last-child {
-        margin-bottom: 0;
-      }
+      .el-collapse-item {
+        background: #fff;
+        border: 1px solid #dcdfe6;
+        border-radius: 4px;
+        margin-bottom: 12px;
+        overflow: hidden;
 
-      .section-header {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-bottom: 20px;
-        padding-bottom: 12px;
-        border-bottom: 1px solid #e4e7ed;
-        font-size: 15px;
-        font-weight: 600;
-        color: #303133;
-
-        .el-tag {
-          margin-left: 8px;
+        &.is-active {
+          border-color: #409eff;
         }
 
-        .help-icon-header {
-          color: #909399;
-          cursor: help;
-          transition: color 0.3s;
-          margin-left: auto;
+        &:last-child {
+          margin-bottom: 0;
+        }
+      }
 
-          &:hover {
+      .el-collapse-item__header {
+        height: 48px;
+        line-height: 48px;
+        background: #f5f7fa;
+        border-bottom: 1px solid #e4e7ed;
+        padding: 0 16px;
+        font-size: 14px;
+        font-weight: 500;
+        color: #303133;
+        transition: all 0.3s;
+
+        &:hover {
+          background: #ecf5ff;
+        }
+
+        .el-collapse-item__arrow {
+          margin-right: 8px;
+          color: #909399;
+          transition: transform 0.3s;
+        }
+
+        &.is-active {
+          .el-collapse-item__arrow {
+            transform: rotate(90deg);
             color: #409eff;
           }
         }
       }
+
+      .el-collapse-item__wrap {
+        background: #fff;
+        border-bottom: none;
+      }
+
+      .el-collapse-item__content {
+        padding: 20px 24px;
+      }
+    }
+
+    .collapse-section-item {
+      .collapse-title {
+        display: flex;
+        align-items: center;
+        width: 100%;
+
+        .title-icon {
+          margin-right: 8px;
+          font-size: 16px;
+          color: #409eff;
+        }
+
+        span {
+          flex: 1;
+        }
+      }
+    }
+
+    .collapse-content {
+      .form-section {
+        @include form-section;
+
+        .section-header {
+          @include section-header;
+        }
+      }
+    }
+
+    .form-section {
+      @include form-section;
+
+      .section-header {
+        @include section-header;
+      }
     }
 
     .form-item-tip {
-      margin-top: 4px;
-      font-size: 12px;
-      color: #909399;
-      line-height: 1.4;
+      @include form-item-tip;
 
       &.warning {
         color: #e6a23c;
       }
-    }
-
-    .help-text {
-      font-size: 13px;
-      line-height: 1.8;
-      color: #606266;
     }
 
     .switch-tip {
@@ -1264,144 +1711,9 @@
       color: #909399;
     }
 
-    .radio-group-card {
-      display: inline-flex;
-      flex-wrap: nowrap;
-      gap: 12px;
-
-      :deep(.el-radio-button) {
-        margin-left: 0 !important;
-
-        .el-radio-button__inner {
-          padding: 12px 16px;
-          height: auto;
-          border-radius: 8px !important;
-          border: 2px solid #dcdfe6 !important;
-          box-shadow: none;
-          transition: all 0.2s;
-          background: #fff;
-
-          &:hover {
-            border-color: #409eff !important;
-            background: #ecf5ff;
-          }
-        }
-
-        &.is-active {
-          .el-radio-button__inner {
-            background: linear-gradient(135deg, #409eff 0%, #337ecc 100%) !important;
-            border-color: #409eff !important;
-            box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
-          }
-
-          .radio-card {
-            span {
-              color: #fff !important;
-            }
-            small {
-              color: rgba(255, 255, 255, 0.85) !important;
-            }
-            svg {
-              color: #fff !important;
-            }
-          }
-        }
-
-        .el-radio-button__original-radio:checked + .el-radio-button__inner {
-          background: linear-gradient(135deg, #409eff 0%, #337ecc 100%) !important;
-          border-color: #409eff !important;
-        }
-      }
-
-      .radio-card {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 4px;
-        min-width: 60px;
-
-        svg {
-          color: #606266;
-          transition: color 0.2s;
-        }
-
-        span {
-          font-weight: 600;
-          font-size: 13px;
-          color: #303133;
-          transition: color 0.2s;
-          white-space: nowrap;
-        }
-
-        small {
-          font-size: 11px;
-          color: #606266;
-          font-weight: 500;
-          transition: color 0.2s;
-          white-space: nowrap;
-        }
-      }
-    }
-
-    .provisioner-option {
+    .input-with-suffix {
       display: flex;
       align-items: center;
-      gap: 8px;
-      width: 100%;
-
-      .provisioner-dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        flex-shrink: 0;
-      }
-
-      .provisioner-label {
-        flex: 1;
-        font-weight: 500;
-      }
-
-      .provisioner-value {
-        font-size: 11px;
-        color: #909399;
-        font-family: monospace;
-      }
-    }
-
-    .key-value-list {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      width: 100%;
-
-      .key-value-item {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-
-        .separator {
-          color: #909399;
-          font-weight: 500;
-        }
-      }
-    }
-
-    .node-path-list {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      width: 100%;
-
-      .node-path-item {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-
-        .separator {
-          color: #409eff;
-          font-weight: bold;
-        }
-      }
     }
 
     .mount-options {
@@ -1409,10 +1721,6 @@
       flex-wrap: wrap;
       gap: 8px;
       align-items: center;
-
-      .mount-option-tag {
-        height: 28px;
-      }
     }
   }
 </style>

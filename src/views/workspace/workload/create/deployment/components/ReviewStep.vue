@@ -1,18 +1,7 @@
 <template>
   <div class="review-step">
-    <div class="review-actions">
-      <ElButton @click="activeView = 'summary'" :type="activeView === 'summary' ? 'primary' : ''">
-        <FileText :size="16" />
-        配置汇总
-      </ElButton>
-      <ElButton @click="activeView = 'yaml'" :type="activeView === 'yaml' ? 'primary' : ''">
-        <Code :size="16" />
-        YAML预览
-      </ElButton>
-    </div>
-
     <!-- 配置汇总视图 -->
-    <div v-show="activeView === 'summary'" class="config-summary">
+    <div class="config-summary">
       <!-- 元数据信息 -->
       <ElCard class="summary-card">
         <template #header>
@@ -454,42 +443,12 @@
         </ElDescriptions>
       </ElCard>
     </div>
-
-    <!-- YAML 预览视图 -->
-    <div v-show="activeView === 'yaml'" class="yaml-preview">
-      <ElCard>
-        <template #header>
-          <div class="yaml-header">
-            <div class="header-left">
-              <FileCode :size="18" />
-              <span>完整 YAML 配置</span>
-            </div>
-            <ElButton size="small" @click="copyYaml" :icon="Copy">复制</ElButton>
-          </div>
-        </template>
-        <pre class="yaml-content">{{ yamlPreview }}</pre>
-      </ElCard>
-    </div>
   </div>
 </template>
 
 <script setup lang="ts">
   import { ref, computed, onMounted } from 'vue'
-  import { ElMessage } from 'element-plus'
-  import {
-    FileText,
-    Code,
-    Info,
-    Copy,
-    Box,
-    HardDrive,
-    GitBranch,
-    Settings,
-    Package,
-    FileCode,
-    Cpu
-  } from 'lucide-vue-next'
-  import yaml from 'js-yaml'
+  import { Info, Copy, Box, HardDrive, GitBranch, Settings, Package, Cpu } from 'lucide-vue-next'
   import type { V1Volume } from '@kubernetes/client-node'
 
   // 导入 Store
@@ -523,7 +482,6 @@
   const deploymentStore = useDeploymentStore()
 
   // 状态
-  const activeView = ref<'summary' | 'yaml'>('summary')
   const validationWarnings = ref<string[]>([])
 
   // Deployment 名称
@@ -696,43 +654,6 @@
     return total > 0 ? `${total.toFixed(0)} Mi` : '-'
   })
 
-  // YAML 预览
-  const yamlPreview = computed(() => {
-    try {
-      // 这里需要调用主页面的 generateDeploymentObject 方法
-      // 暂时返回空对象，实际应该从父组件获取
-      const deployment = {
-        apiVersion: 'apps/v1',
-        kind: 'Deployment',
-        metadata: {
-          name: deploymentName.value,
-          namespace: metadataStore.namespace
-        },
-        spec: {
-          replicas: deploymentStore.replicas
-        }
-      }
-
-      return yaml.dump(deployment, {
-        indent: 2,
-        lineWidth: -1,
-        noRefs: true,
-        sortKeys: false
-      })
-    } catch (error) {
-      return '# YAML 生成失败'
-    }
-  })
-
-  // 复制 YAML
-  const copyYaml = async () => {
-    try {
-      await navigator.clipboard.writeText(yamlPreview.value)
-      ElMessage.success('YAML 已复制到剪贴板')
-    } catch (error) {
-    }
-  }
-
   // 验证
   function validate() {
     const errors: string[] = []
@@ -796,23 +717,6 @@
 
 <style lang="scss" scoped>
   .review-step {
-    .review-actions {
-      display: flex;
-      gap: 12px;
-      margin-bottom: 20px;
-      padding: 16px;
-      background: #f5f7fa;
-      border-radius: 8px;
-
-      .el-button {
-        flex: 1;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-      }
-    }
-
     .config-summary {
       .summary-card {
         margin-bottom: 16px;
@@ -924,35 +828,6 @@
         display: flex;
         flex-wrap: wrap;
         gap: 8px;
-      }
-    }
-
-    .yaml-preview {
-      .yaml-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-
-        .header-left {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          font-weight: 600;
-          font-size: 16px;
-        }
-      }
-
-      .yaml-content {
-        margin: 0;
-        padding: 16px;
-        background: #282c34;
-        color: #abb2bf;
-        border-radius: 4px;
-        font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
-        font-size: 13px;
-        line-height: 1.6;
-        overflow-x: auto;
-        max-height: 600px;
       }
     }
   }

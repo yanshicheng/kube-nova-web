@@ -60,9 +60,13 @@
     set: (val) => emit('update:modelValue', val)
   })
 
-  watch(() => props.yaml, (val) => {
-    localYaml.value = val
-  }, { immediate: true })
+  watch(
+    () => props.yaml,
+    (val) => {
+      localYaml.value = val
+    },
+    { immediate: true }
+  )
 
   const handleClose = () => {
     visible.value = false

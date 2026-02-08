@@ -174,11 +174,7 @@
       emit('success')
       visible.value = false
     } catch (error: any) {
-      if (error === false) {
-        // 表单验证失败
-      } else {
-        console.error('修改密码失败:', error)
-      }
+      // 表单验证失败
     } finally {
       loading.value = false // 结束loading
     }

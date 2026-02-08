@@ -150,6 +150,7 @@ export interface ApiSysAPITreeNode {
   id: number // 主键ID
   name: string // API名称
   isPermission: number // 是否为权限(权限 or 分组) 0: 分组 1: 权限
+  Method: string // HTTP方法
   children: ApiSysAPITreeNode[] // 子节点
 }
 

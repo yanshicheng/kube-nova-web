@@ -32,10 +32,14 @@
               :value="cluster.uuid"
             >
               <div class="cluster-option">
-<!--                <Server :size="16" />-->
+                <!--                <Server :size="16" />-->
                 <span>{{ cluster.name }} </span>
-                <ElTag v-if="cluster.environment" size="small" :type="getEnvType(cluster.environment)">
-                   {{ getEnvText(cluster.environment) }}
+                <ElTag
+                  v-if="cluster.environment"
+                  size="small"
+                  :type="getEnvType(cluster.environment)"
+                >
+                  {{ getEnvText(cluster.environment) }}
                 </ElTag>
               </div>
             </ElOption>
@@ -67,188 +71,188 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch } from 'vue'
-import { ElMessage } from 'element-plus'
-import type { FormInstance, FormRules } from 'element-plus'
-import { Server, Trash2 } from 'lucide-vue-next'
-import {
-  bindRegistryToClusterApi,
-  unbindRegistryFromClusterApi,
-  listRegistryClustersApi,
-  type ContainerRegistry,
-  type RegistryCluster
-} from '@/api'
-import { searchClusterApi, type Cluster } from '@/api'
+  import { ref, reactive, watch } from 'vue'
+  import { ElMessage } from 'element-plus'
+  import type { FormInstance, FormRules } from 'element-plus'
+  import { Server, Trash2 } from 'lucide-vue-next'
+  import {
+    bindRegistryToClusterApi,
+    unbindRegistryFromClusterApi,
+    listRegistryClustersApi,
+    type ContainerRegistry,
+    type RegistryCluster
+  } from '@/api'
+  import { searchClusterApi, type Cluster } from '@/api'
 
-interface Props {
-  modelValue: boolean
-  registry?: ContainerRegistry
-}
-
-interface Emits {
-  (e: 'update:modelValue', value: boolean): void
-  (e: 'success'): void
-}
-
-const props = defineProps<Props>()
-const emit = defineEmits<Emits>()
-
-const formRef = ref<FormInstance>()
-const submitting = ref(false)
-const loadingClusters = ref(false)
-
-const formData = reactive({
-  clusterUuid: ''
-})
-
-const formRules: FormRules = {
-  clusterUuid: [{ required: true, message: '请选择集群', trigger: 'change' }]
-}
-
-// 可用集群列表
-const availableClusters = ref<Cluster[]>([])
-
-// 已绑定的集群
-const boundClusters = ref<RegistryCluster[]>([])
-
-// 获取可用集群列表
-const fetchAvailableClusters = async () => {
-  loadingClusters.value = true
-  try {
-    const response = await searchClusterApi({
-      page: 1,
-      pageSize: 100
-    })
-    availableClusters.value = response.items || []
-  } catch (error) {
-    console.error('获取集群列表失败:', error)
-  } finally {
-    loadingClusters.value = false
+  interface Props {
+    modelValue: boolean
+    registry?: ContainerRegistry
   }
-}
 
-// 获取已绑定的集群
-const fetchBoundClusters = async () => {
-  if (!props.registry) return
-
-  try {
-    const response = await listRegistryClustersApi({
-      registryId: props.registry.id
-    })
-    boundClusters.value = response.data || []
-  } catch (error) {
-    console.error('获取已绑定集群失败:', error)
+  interface Emits {
+    (e: 'update:modelValue', value: boolean): void
+    (e: 'success'): void
   }
-}
 
-// 提交绑定
-const handleSubmit = async () => {
-  if (!formRef.value || !props.registry) return
+  const props = defineProps<Props>()
+  const emit = defineEmits<Emits>()
 
-  try {
-    await formRef.value.validate()
+  const formRef = ref<FormInstance>()
+  const submitting = ref(false)
+  const loadingClusters = ref(false)
 
-    submitting.value = true
-    await bindRegistryToClusterApi({
-      registryId: props.registry.id,
-      clusterUuid: formData.clusterUuid
-    })
+  const formData = reactive({
+    clusterUuid: ''
+  })
 
-    ElMessage.success('绑定成功')
-    emit('update:modelValue', false)
-    emit('success')
-  } catch (error: any) {
-    console.error('绑定失败:', error)
-  } finally {
-    submitting.value = false
+  const formRules: FormRules = {
+    clusterUuid: [{ required: true, message: '请选择集群', trigger: 'change' }]
   }
-}
 
-// 解绑
-const handleUnbind = async (item: RegistryCluster) => {
-  try {
-    await unbindRegistryFromClusterApi(item.id)
-    ElMessage.success('解绑成功')
-    fetchBoundClusters()
-    emit('success')
-  } catch (error: any) {
-    console.error('解绑失败:', error)
-  }
-}
+  // 可用集群列表
+  const availableClusters = ref<Cluster[]>([])
 
-const getEnvType = (env: string) => {
-  const types: Record<string, any> = {
-    development: 'info',
-    testing: 'warning',
-    staging: 'success',
-    production: 'danger'
-  }
-  return types[env] || 'info'
-}
+  // 已绑定的集群
+  const boundClusters = ref<RegistryCluster[]>([])
 
-const getEnvText = (env: string) => {
-  const texts: Record<string, string> = {
-    development: '开发',
-    testing: '测试',
-    staging: '预发',
-    production: '生产'
-  }
-  return texts[env] || env
-}
-
-watch(
-  () => props.modelValue,
-  (val) => {
-    if (val) {
-      formData.clusterUuid = ''
-      fetchAvailableClusters()
-      fetchBoundClusters()
+  // 获取可用集群列表
+  const fetchAvailableClusters = async () => {
+    loadingClusters.value = true
+    try {
+      const response = await searchClusterApi({
+        page: 1,
+        pageSize: 100
+      })
+      availableClusters.value = response.items || []
+    } catch (error) {
+      console.error('获取集群列表失败:', error)
+    } finally {
+      loadingClusters.value = false
     }
   }
-)
+
+  // 获取已绑定的集群
+  const fetchBoundClusters = async () => {
+    if (!props.registry) return
+
+    try {
+      const response = await listRegistryClustersApi({
+        registryId: props.registry.id
+      })
+      boundClusters.value = response.data || []
+    } catch (error) {
+      console.error('获取已绑定集群失败:', error)
+    }
+  }
+
+  // 提交绑定
+  const handleSubmit = async () => {
+    if (!formRef.value || !props.registry) return
+
+    try {
+      await formRef.value.validate()
+
+      submitting.value = true
+      await bindRegistryToClusterApi({
+        registryId: props.registry.id,
+        clusterUuid: formData.clusterUuid
+      })
+
+      ElMessage.success('绑定成功')
+      emit('update:modelValue', false)
+      emit('success')
+    } catch (error: any) {
+      console.error('绑定失败:', error)
+    } finally {
+      submitting.value = false
+    }
+  }
+
+  // 解绑
+  const handleUnbind = async (item: RegistryCluster) => {
+    try {
+      await unbindRegistryFromClusterApi(item.id)
+      ElMessage.success('解绑成功')
+      fetchBoundClusters()
+      emit('success')
+    } catch (error: any) {
+      console.error('解绑失败:', error)
+    }
+  }
+
+  const getEnvType = (env: string) => {
+    const types: Record<string, any> = {
+      development: 'info',
+      testing: 'warning',
+      staging: 'success',
+      production: 'danger'
+    }
+    return types[env] || 'info'
+  }
+
+  const getEnvText = (env: string) => {
+    const texts: Record<string, string> = {
+      development: '开发',
+      testing: '测试',
+      staging: '预发',
+      production: '生产'
+    }
+    return texts[env] || env
+  }
+
+  watch(
+    () => props.modelValue,
+    (val) => {
+      if (val) {
+        formData.clusterUuid = ''
+        fetchAvailableClusters()
+        fetchBoundClusters()
+      }
+    }
+  )
 </script>
 
 <style lang="scss" scoped>
-.bind-cluster-dialog {
-  .cluster-option {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .bound-clusters {
-    margin-top: 24px;
-    padding-top: 24px;
-    border-top: 1px solid var(--el-border-color-lighter);
-
-    .section-title {
-      font-size: 14px;
-      font-weight: 500;
-      color: var(--el-text-color-primary);
-      margin-bottom: 12px;
+  .bind-cluster-dialog {
+    .cluster-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
 
-    .cluster-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
+    .bound-clusters {
+      margin-top: 24px;
+      padding-top: 24px;
+      border-top: 1px solid var(--el-border-color-lighter);
 
-      .cluster-item {
+      .section-title {
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--el-text-color-primary);
+        margin-bottom: 12px;
+      }
+
+      .cluster-list {
         display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 12px;
-        border-radius: 4px;
-        background: var(--el-fill-color-light);
+        flex-direction: column;
+        gap: 8px;
 
-        .cluster-info {
+        .cluster-item {
           display: flex;
+          justify-content: space-between;
           align-items: center;
-          gap: 8px;
-          font-size: 14px;
+          padding: 12px;
+          border-radius: 4px;
+          background: var(--el-fill-color-light);
+
+          .cluster-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+          }
         }
       }
     }
   }
-}
 </style>

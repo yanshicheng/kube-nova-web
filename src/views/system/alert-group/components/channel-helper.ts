@@ -59,7 +59,7 @@ export const channelTypes = [
  * 获取渠道图标
  */
 export function getChannelIcon(type: string): Component {
-  const channel = channelTypes.find(item => item.value === type)
+  const channel = channelTypes.find((item) => item.value === type)
   return channel?.icon || Bell
 }
 
@@ -67,7 +67,7 @@ export function getChannelIcon(type: string): Component {
  * 获取渠道颜色
  */
 export function getChannelColor(type: string): string {
-  const channel = channelTypes.find(item => item.value === type)
+  const channel = channelTypes.find((item) => item.value === type)
   return channel?.color || '#909399'
 }
 
@@ -75,7 +75,7 @@ export function getChannelColor(type: string): string {
  * 获取渠道类型名称
  */
 export function getChannelTypeName(type: string): string {
-  const channel = channelTypes.find(item => item.value === type)
+  const channel = channelTypes.find((item) => item.value === type)
   return channel?.label || type
 }
 

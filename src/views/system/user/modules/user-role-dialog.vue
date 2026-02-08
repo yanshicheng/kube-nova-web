@@ -91,8 +91,6 @@
       roleLoading.value = true
       const res = await searchRoleApi({ page: 1, pageSize: 100 })
       roleList.value = res.items || []
-    } catch (error) {
-      console.error('加载角色列表失败:', error)
     } finally {
       roleLoading.value = false
     }
@@ -105,9 +103,8 @@
     try {
       const res = await getUserRolesApi(props.userData.id)
       formData.roleIds = res.roleIds || []
-    } catch (error) {
-      console.error('加载用户角色失败:', error)
-      formData.roleIds = []
+    } finally {
+      // 加载完成
     }
   }
 
@@ -150,8 +147,8 @@
       ElMessage.success('角色分配成功')
       emit('success')
       visible.value = false
-    } catch (error: any) {
-      console.error('分配角色失败:', error)
+    } finally {
+      // 操作完成
     }
   }
 </script>

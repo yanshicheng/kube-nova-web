@@ -174,8 +174,6 @@
       if (userIds.length > 0) {
         await loadUserInfo(userIds)
       }
-    } catch (error) {
-      ElMessage.error('加载成员列表失败')
     } finally {
       loading.value = false
     }
@@ -221,8 +219,6 @@
         addDialogVisible.value = false
         await loadMembers()
         emit('success')
-      } catch (error) {
-        ElMessage.error('添加失败')
       } finally {
         submitLoading.value = false
       }
@@ -240,9 +236,7 @@
       await loadMembers()
       emit('success')
     } catch (error) {
-      if (error !== 'cancel') {
-        ElMessage.error('移除失败')
-      }
+      // 用户取消操作
     }
   }
 
@@ -306,4 +300,3 @@
     }
   }
 </style>
-

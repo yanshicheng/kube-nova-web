@@ -21,16 +21,31 @@
         <div v-show="activeTab === 'schedule'" v-loading="loading" class="config-section">
           <ElForm :model="scheduleForm" label-width="140px" label-position="left">
             <div class="section-header">
-              <Calendar :size="16" />
-              <span>调度设置</span>
+              <div class="header-left">
+                <Calendar :size="16" />
+                <span>调度设置</span>
+              </div>
+              <ElButton
+                size="small"
+                :icon="RefreshCw"
+                :loading="loading"
+                @click="loadScheduleConfig"
+              >
+                刷新
+              </ElButton>
             </div>
 
             <ElFormItem label="Cron 表达式">
               <template #label>
-                <span>Cron 表达式</span>
-                <ElTooltip content="定时任务的执行规则，格式：分钟 小时 日 月 星期" placement="top">
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
+                <div class="label-with-icon">
+                  <span>Cron 表达式</span>
+                  <ElTooltip
+                    content="定时任务的执行规则，格式：分钟 小时 日 月 星期"
+                    placement="top"
+                  >
+                    <HelpCircle :size="14" class="label-help-icon" />
+                  </ElTooltip>
+                </div>
               </template>
               <ElInput v-model="scheduleForm.schedule" placeholder="*/5 * * * *">
                 <template #append>
@@ -41,10 +56,12 @@
 
             <ElFormItem label="时区">
               <template #label>
-                <span>时区</span>
-                <ElTooltip content="可选，默认使用亚洲/上海时区" placement="top">
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
+                <div class="label-with-icon">
+                  <span>时区</span>
+                  <ElTooltip content="可选，默认使用亚洲/上海时区" placement="top">
+                    <HelpCircle :size="14" class="label-help-icon" />
+                  </ElTooltip>
+                </div>
               </template>
               <ElSelect
                 v-model="scheduleForm.timezone"
@@ -63,39 +80,49 @@
 
             <ElFormItem label="并发策略">
               <template #label>
-                <span>并发策略</span>
-                <ElTooltip content="控制多个 Job 同时运行的行为" placement="top">
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
+                <div class="label-with-icon">
+                  <span>并发策略</span>
+                  <ElTooltip content="控制多个 Job 同时运行的行为" placement="top">
+                    <HelpCircle :size="14" class="label-help-icon" />
+                  </ElTooltip>
+                </div>
               </template>
               <ElRadioGroup v-model="scheduleForm.concurrencyPolicy">
                 <ElRadio value="Allow">
-                  <span>Allow</span>
-                  <ElTooltip content="允许并发运行多个 Job" placement="top">
-                    <HelpCircle :size="12" class="inline-help-icon" />
-                  </ElTooltip>
+                  <div class="radio-content">
+                    <span>Allow</span>
+                    <ElTooltip content="允许并发运行多个 Job" placement="top">
+                      <HelpCircle :size="12" class="inline-help-icon" />
+                    </ElTooltip>
+                  </div>
                 </ElRadio>
                 <ElRadio value="Forbid">
-                  <span>Forbid</span>
-                  <ElTooltip content="禁止并发，如果上一个 Job 未完成则跳过" placement="top">
-                    <HelpCircle :size="12" class="inline-help-icon" />
-                  </ElTooltip>
+                  <div class="radio-content">
+                    <span>Forbid</span>
+                    <ElTooltip content="禁止并发，如果上一个 Job 未完成则跳过" placement="top">
+                      <HelpCircle :size="12" class="inline-help-icon" />
+                    </ElTooltip>
+                  </div>
                 </ElRadio>
                 <ElRadio value="Replace">
-                  <span>Replace</span>
-                  <ElTooltip content="替换当前运行的 Job" placement="top">
-                    <HelpCircle :size="12" class="inline-help-icon" />
-                  </ElTooltip>
+                  <div class="radio-content">
+                    <span>Replace</span>
+                    <ElTooltip content="替换当前运行的 Job" placement="top">
+                      <HelpCircle :size="12" class="inline-help-icon" />
+                    </ElTooltip>
+                  </div>
                 </ElRadio>
               </ElRadioGroup>
             </ElFormItem>
 
             <ElFormItem label="暂停调度">
               <template #label>
-                <span>暂停调度</span>
-                <ElTooltip content="暂停后将不会创建新的 Job" placement="top">
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
+                <div class="label-with-icon">
+                  <span>暂停调度</span>
+                  <ElTooltip content="暂停后将不会创建新的 Job" placement="top">
+                    <HelpCircle :size="14" class="label-help-icon" />
+                  </ElTooltip>
+                </div>
               </template>
               <ElSwitch
                 v-model="scheduleForm.suspend"
@@ -111,33 +138,39 @@
 
             <ElFormItem label="成功历史保留数">
               <template #label>
-                <span>成功历史保留数</span>
-                <ElTooltip content="保留最近成功的 Job 数量，0 表示不保留" placement="top">
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
+                <div class="label-with-icon">
+                  <span>成功历史保留数</span>
+                  <ElTooltip content="保留最近成功的 Job 数量，0 表示不保留" placement="top">
+                    <HelpCircle :size="14" class="label-help-icon" />
+                  </ElTooltip>
+                </div>
               </template>
               <ElInputNumber v-model="scheduleForm.successfulJobsHistoryLimit" :min="0" :max="10" />
             </ElFormItem>
 
             <ElFormItem label="失败历史保留数">
               <template #label>
-                <span>失败历史保留数</span>
-                <ElTooltip content="保留最近失败的 Job 数量，0 表示不保留" placement="top">
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
+                <div class="label-with-icon">
+                  <span>失败历史保留数</span>
+                  <ElTooltip content="保留最近失败的 Job 数量，0 表示不保留" placement="top">
+                    <HelpCircle :size="14" class="label-help-icon" />
+                  </ElTooltip>
+                </div>
               </template>
               <ElInputNumber v-model="scheduleForm.failedJobsHistoryLimit" :min="0" :max="10" />
             </ElFormItem>
 
             <ElFormItem label="启动截止时间(秒)">
               <template #label>
-                <span>启动截止时间(秒)</span>
-                <ElTooltip
-                  content="Job 必须在此时间内启动，否则视为错过，0 或为空表示无限制"
-                  placement="top"
-                >
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
+                <div class="label-with-icon">
+                  <span>启动截止时间(秒)</span>
+                  <ElTooltip
+                    content="Job 必须在此时间内启动，否则视为错过，0 或为空表示无限制"
+                    placement="top"
+                  >
+                    <HelpCircle :size="14" class="label-help-icon" />
+                  </ElTooltip>
+                </div>
               </template>
               <ElInputNumber
                 v-model="scheduleForm.startingDeadlineSeconds"
@@ -167,16 +200,28 @@
         <div v-show="activeTab === 'jobSpec'" v-loading="loading" class="config-section">
           <ElForm :model="jobSpecForm" label-width="140px" label-position="left">
             <div class="section-header">
-              <Settings :size="16" />
-              <span>基础配置</span>
+              <div class="header-left">
+                <Settings :size="16" />
+                <span>基础配置</span>
+              </div>
+              <ElButton
+                size="small"
+                :icon="RefreshCw"
+                :loading="loading"
+                @click="loadJobSpecConfig"
+              >
+                刷新
+              </ElButton>
             </div>
 
             <ElFormItem label="并行度">
               <template #label>
-                <span>并行度</span>
-                <ElTooltip content="同时运行的 Pod 数量，0 表示暂停" placement="top">
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
+                <div class="label-with-icon">
+                  <span>并行度</span>
+                  <ElTooltip content="同时运行的 Pod 数量，0 表示暂停" placement="top">
+                    <HelpCircle :size="14" class="label-help-icon" />
+                  </ElTooltip>
+                </div>
               </template>
               <ElInputNumber
                 v-model="jobSpecForm.parallelism"
@@ -188,10 +233,12 @@
 
             <ElFormItem label="完成数">
               <template #label>
-                <span>完成数</span>
-                <ElTooltip content="Job 需要成功完成的 Pod 总数" placement="top">
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
+                <div class="label-with-icon">
+                  <span>完成数</span>
+                  <ElTooltip content="Job 需要成功完成的 Pod 总数" placement="top">
+                    <HelpCircle :size="14" class="label-help-icon" />
+                  </ElTooltip>
+                </div>
               </template>
               <ElInputNumber
                 v-model="jobSpecForm.completions"
@@ -203,10 +250,12 @@
 
             <ElFormItem label="失败重试次数">
               <template #label>
-                <span>失败重试次数</span>
-                <ElTooltip content="Job 失败后的最大重试次数" placement="top">
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
+                <div class="label-with-icon">
+                  <span>失败重试次数</span>
+                  <ElTooltip content="Job 失败后的最大重试次数" placement="top">
+                    <HelpCircle :size="14" class="label-help-icon" />
+                  </ElTooltip>
+                </div>
               </template>
               <ElInputNumber
                 v-model="jobSpecForm.backoffLimit"
@@ -218,13 +267,15 @@
 
             <ElFormItem label="活跃截止时间(秒)">
               <template #label>
-                <span>活跃截止时间(秒)</span>
-                <ElTooltip
-                  content="Job 运行的最长时间，超时后自动终止，0 或为空表示无限制"
-                  placement="top"
-                >
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
+                <div class="label-with-icon">
+                  <span>活跃截止时间(秒)</span>
+                  <ElTooltip
+                    content="Job 运行的最长时间，超时后自动终止，0 或为空表示无限制"
+                    placement="top"
+                  >
+                    <HelpCircle :size="14" class="label-help-icon" />
+                  </ElTooltip>
+                </div>
               </template>
               <ElInputNumber
                 v-model="jobSpecForm.activeDeadlineSeconds"
@@ -237,13 +288,15 @@
 
             <ElFormItem label="完成后保留(秒)">
               <template #label>
-                <span>完成后保留(秒)</span>
-                <ElTooltip
-                  content="Job 完成后自动清理的时间，0 表示立即清理，为空表示不自动清理"
-                  placement="top"
-                >
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
+                <div class="label-with-icon">
+                  <span>完成后保留(秒)</span>
+                  <ElTooltip
+                    content="Job 完成后自动清理的时间，0 表示立即清理，为空表示不自动清理"
+                    placement="top"
+                  >
+                    <HelpCircle :size="14" class="label-help-icon" />
+                  </ElTooltip>
+                </div>
               </template>
               <ElInputNumber
                 v-model="jobSpecForm.ttlSecondsAfterFinished"
@@ -261,66 +314,82 @@
 
             <ElFormItem label="完成模式">
               <template #label>
-                <span>完成模式</span>
-                <ElTooltip content="控制 Job 的完成方式" placement="top">
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
+                <div class="label-with-icon">
+                  <span>完成模式</span>
+                  <ElTooltip content="控制 Job 的完成方式" placement="top">
+                    <HelpCircle :size="14" class="label-help-icon" />
+                  </ElTooltip>
+                </div>
               </template>
               <ElRadioGroup v-model="jobSpecForm.completionMode">
                 <ElRadio value="NonIndexed">
-                  <span>NonIndexed</span>
-                  <ElTooltip content="标准模式，Pod 顺序执行" placement="top">
-                    <HelpCircle :size="12" class="inline-help-icon" />
-                  </ElTooltip>
+                  <div class="radio-content">
+                    <span>NonIndexed</span>
+                    <ElTooltip content="标准模式，Pod 顺序执行" placement="top">
+                      <HelpCircle :size="12" class="inline-help-icon" />
+                    </ElTooltip>
+                  </div>
                 </ElRadio>
                 <ElRadio value="Indexed">
-                  <span>Indexed</span>
-                  <ElTooltip content="索引模式，每个 Pod 有唯一索引" placement="top">
-                    <HelpCircle :size="12" class="inline-help-icon" />
-                  </ElTooltip>
+                  <div class="radio-content">
+                    <span>Indexed</span>
+                    <ElTooltip content="索引模式，每个 Pod 有唯一索引" placement="top">
+                      <HelpCircle :size="12" class="inline-help-icon" />
+                    </ElTooltip>
+                  </div>
                 </ElRadio>
               </ElRadioGroup>
             </ElFormItem>
 
             <ElFormItem label="Job 暂停">
               <template #label>
-                <span>Job 暂停</span>
-                <ElTooltip content="暂停创建的 Job 实例" placement="top">
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
+                <div class="label-with-icon">
+                  <span>Job 暂停</span>
+                  <ElTooltip content="暂停创建的 Job 实例" placement="top">
+                    <HelpCircle :size="14" class="label-help-icon" />
+                  </ElTooltip>
+                </div>
               </template>
               <ElSwitch v-model="jobSpecForm.suspend" active-text="已暂停" inactive-text="运行中" />
             </ElFormItem>
 
             <ElFormItem label="Pod 替换策略">
               <template #label>
-                <span>Pod 替换策略</span>
-                <ElTooltip content="控制何时创建替换 Pod" placement="top">
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
+                <div class="label-with-icon">
+                  <span>Pod 替换策略</span>
+                  <ElTooltip content="控制何时创建替换 Pod" placement="top">
+                    <HelpCircle :size="14" class="label-help-icon" />
+                  </ElTooltip>
+                </div>
               </template>
               <ElRadioGroup v-model="jobSpecForm.podReplacementPolicy">
                 <ElRadio value="TerminatingOrFailed">
-                  <span>TerminatingOrFailed</span>
-                  <ElTooltip content="正在终止或已失败时创建替换 Pod" placement="top">
-                    <HelpCircle :size="12" class="inline-help-icon" />
-                  </ElTooltip>
+                  <div class="radio-content">
+                    <span>TerminatingOrFailed</span>
+                    <ElTooltip content="正在终止或已失败时创建替换 Pod" placement="top">
+                      <HelpCircle :size="12" class="inline-help-icon" />
+                    </ElTooltip>
+                  </div>
                 </ElRadio>
                 <ElRadio value="Failed">
-                  <span>Failed</span>
-                  <ElTooltip content="仅失败时创建替换 Pod" placement="top">
-                    <HelpCircle :size="12" class="inline-help-icon" />
-                  </ElTooltip>
+                  <div class="radio-content">
+                    <span>Failed</span>
+                    <ElTooltip content="仅失败时创建替换 Pod" placement="top">
+                      <HelpCircle :size="12" class="inline-help-icon" />
+                    </ElTooltip>
+                  </div>
                 </ElRadio>
               </ElRadioGroup>
             </ElFormItem>
 
             <ElFormItem label="每索引失败限制" v-if="jobSpecForm.completionMode === 'Indexed'">
               <template #label>
-                <span>每索引失败限制</span>
-                <ElTooltip content="Indexed 模式下，每个索引的最大失败次数" placement="top">
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
+                <div class="label-with-icon">
+                  <span>每索引失败限制</span>
+                  <ElTooltip content="Indexed 模式下，每个索引的最大失败次数" placement="top">
+                    <HelpCircle :size="14" class="label-help-icon" />
+                  </ElTooltip>
+                </div>
               </template>
               <ElInputNumber
                 v-model="jobSpecForm.backoffLimitPerIndex"
@@ -333,10 +402,12 @@
 
             <ElFormItem label="最大失败索引数" v-if="jobSpecForm.completionMode === 'Indexed'">
               <template #label>
-                <span>最大失败索引数</span>
-                <ElTooltip content="Indexed 模式下，允许失败的最大索引数量" placement="top">
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
+                <div class="label-with-icon">
+                  <span>最大失败索引数</span>
+                  <ElTooltip content="Indexed 模式下，允许失败的最大索引数量" placement="top">
+                    <HelpCircle :size="14" class="label-help-icon" />
+                  </ElTooltip>
+                </div>
               </template>
               <ElInputNumber
                 v-model="jobSpecForm.maxFailedIndexes"
@@ -686,6 +757,7 @@
         .section-header {
           display: flex;
           align-items: center;
+          justify-content: space-between;
           gap: 8px;
           font-size: 14px;
           font-weight: 600;
@@ -696,6 +768,12 @@
 
           &:first-child {
             margin-top: 0;
+          }
+
+          .header-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
           }
         }
 
@@ -720,20 +798,32 @@
           }
         }
 
+        // Label 容器
+        .label-with-icon {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+        }
+
         // Label 后面的帮助图标
         .label-help-icon {
-          margin-left: 6px;
           color: var(--el-text-color-secondary);
           cursor: help;
-          vertical-align: middle;
+          flex-shrink: 0;
+        }
+
+        // Radio 内容容器
+        .radio-content {
+          display: flex;
+          align-items: center;
+          gap: 4px;
         }
 
         // Radio 选项内的帮助图标
         .inline-help-icon {
-          margin-left: 4px;
           color: var(--el-text-color-secondary);
           cursor: help;
-          vertical-align: middle;
+          flex-shrink: 0;
         }
 
         .form-actions {

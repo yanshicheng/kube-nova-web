@@ -234,8 +234,8 @@
           children: response || []
         }
       ]
-    } catch (error) {
-      console.error('加载分组树失败:', error)
+    } finally {
+      // 加载完成
     }
   }
 
@@ -369,9 +369,7 @@
       visible.value = false
       loading.value = false
     } catch (error: any) {
-      if (error === 'cancel') {
-        return
-      }
+      // 用户取消确认
       loading.value = false
     }
   }

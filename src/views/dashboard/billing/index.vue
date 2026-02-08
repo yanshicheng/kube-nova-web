@@ -487,9 +487,7 @@
     try {
       const res = await searchClusterApi({ pageSize: 100 })
       clusterList.value = res.items || []
-    } catch (e) {
-      console.error('加载集群列表失败:', e)
-    }
+    } catch (e) {}
   }
 
   // 加载项目列表
@@ -497,9 +495,7 @@
     try {
       const res = await getProjectsByUserApi()
       projectList.value = res || []
-    } catch (e) {
-      console.error('加载项目列表失败:', e)
-    }
+    } catch (e) {}
   }
 
   // 加载统计数据
@@ -513,9 +509,7 @@
         projectId: filterForm.projectId || undefined
       })
       statsData.value = res
-    } catch (e) {
-      console.error('加载统计数据失败:', e)
-    }
+    } catch (e) {}
   }
 
   // 加载费用构成数据
@@ -531,9 +525,7 @@
       compositionData.value = res
       await nextTick()
       renderCompositionChart()
-    } catch (e) {
-      console.error('加载费用构成数据失败:', e)
-    }
+    } catch (e) {}
   }
 
   // 加载费用趋势数据
@@ -547,9 +539,7 @@
       trendData.value = res
       await nextTick()
       renderTrendChart()
-    } catch (e) {
-      console.error('加载费用趋势数据失败:', e)
-    }
+    } catch (e) {}
   }
 
   // 加载排行榜数据
@@ -571,9 +561,7 @@
       ])
       projectTopData.value = projectRes
       clusterTopData.value = clusterRes
-    } catch (e) {
-      console.error('加载排行榜数据失败:', e)
-    }
+    } catch (e) {}
   }
 
   // 渲染费用构成图表

@@ -35,10 +35,10 @@
             <ElTooltip>
               <template #content>
                 <div style="max-width: 350px">
-                  <strong>IngressClass 是什么？</strong><br/>
-                  IngressClass 定义了 Ingress 控制器的类型，用于：<br/>
-                  • 指定处理 Ingress 资源的控制器<br/>
-                  • 支持集群中运行多个 Ingress 控制器<br/>
+                  <strong>IngressClass 是什么？</strong><br />
+                  IngressClass 定义了 Ingress 控制器的类型，用于：<br />
+                  • 指定处理 Ingress 资源的控制器<br />
+                  • 支持集群中运行多个 Ingress 控制器<br />
                   • 可设置默认 IngressClass
                 </div>
               </template>
@@ -142,7 +142,10 @@
 
         <ElAlert
           v-if="!currentUsage.canDelete"
-          :title="currentUsage.deleteWarning || '此 IngressClass 正在使用中，删除前请先删除或迁移相关 Ingress'"
+          :title="
+            currentUsage.deleteWarning ||
+            '此 IngressClass 正在使用中，删除前请先删除或迁移相关 Ingress'
+          "
           type="warning"
           :closable="false"
           style="margin-top: 16px"
@@ -168,7 +171,9 @@
             {{ currentControllerStatus.ingressClassName }}
           </ElDescriptionsItem>
           <ElDescriptionsItem label="控制器">
-            <code style="font-size: 12px; background: #f5f7fa; padding: 2px 8px; border-radius: 3px">
+            <code
+              style="font-size: 12px; background: #f5f7fa; padding: 2px 8px; border-radius: 3px"
+            >
               {{ currentControllerStatus.controllerName }}
             </code>
           </ElDescriptionsItem>
@@ -210,7 +215,10 @@
         </template>
 
         <ElAlert
-          v-if="!currentControllerStatus.controllerPods || currentControllerStatus.controllerPods.length === 0"
+          v-if="
+            !currentControllerStatus.controllerPods ||
+            currentControllerStatus.controllerPods.length === 0
+          "
           title="未找到控制器 Pod，请检查控制器是否已正确部署"
           type="warning"
           :closable="false"
@@ -307,9 +315,10 @@
     if (!searchText) {
       filteredData.value = data.value
     } else {
-      filteredData.value = data.value.filter(item =>
-        item.name.toLowerCase().includes(searchText) ||
-        item.controller.toLowerCase().includes(searchText)
+      filteredData.value = data.value.filter(
+        (item) =>
+          item.name.toLowerCase().includes(searchText) ||
+          item.controller.toLowerCase().includes(searchText)
       )
     }
     pagination.value.total = filteredData.value.length
@@ -335,7 +344,7 @@
 
       ElMessage.success('已设为默认 IngressClass')
       refresh()
-    } catch (error: any) {
+    } catch (error) {
       if (error !== 'cancel') {
       }
     }
@@ -343,15 +352,11 @@
 
   const handleUnsetDefault = async (row: IngressClassListItem) => {
     try {
-      await ElMessageBox.confirm(
-        `确定要取消 "${row.name}" 的默认状态吗？`,
-        '取消默认',
-        {
-          confirmButtonText: '确定',
-          cancelButtonText: '取消',
-          type: 'warning'
-        }
-      )
+      await ElMessageBox.confirm(`确定要取消 "${row.name}" 的默认状态吗？`, '取消默认', {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      })
 
       await unsetDefaultIngressClassApi({
         clusterUuid: props.clusterUuid,
@@ -360,7 +365,7 @@
 
       ElMessage.success('已取消默认状态')
       refresh()
-    } catch (error: any) {
+    } catch (error) {
       if (error !== 'cancel') {
       }
     }
@@ -399,16 +404,15 @@
     if (!props.clusterUuid) return
     if (hasLoaded.value && !force) return
 
+    loading.value = true
+
     try {
-      loading.value = true
       const response = await getIngressClassListApi({
         clusterUuid: props.clusterUuid
       })
       data.value = response.items || []
       filterData()
       hasLoaded.value = true
-    } catch (error: any) {
-      console.error('加载列表失败:', error)
     } finally {
       loading.value = false
     }
@@ -449,49 +453,37 @@
   const handleDialogSuccess = () => refresh()
 
   const viewYaml = async (row: IngressClassListItem) => {
-    try {
-      currentResourceName.value = row.name
-      currentYaml.value = await getIngressClassYamlApi({
-        clusterUuid: props.clusterUuid,
-        name: row.name
-      })
-      yamlDialogVisible.value = true
-    } catch (error: any) {
-    }
+    currentResourceName.value = row.name
+    currentYaml.value = await getIngressClassYamlApi({
+      clusterUuid: props.clusterUuid,
+      name: row.name
+    })
+    yamlDialogVisible.value = true
   }
 
   const viewDescribe = async (row: IngressClassListItem) => {
-    try {
-      currentResourceName.value = row.name
-      currentDescribe.value = await getIngressClassDescribeApi({
-        clusterUuid: props.clusterUuid,
-        name: row.name
-      })
-      describeDialogVisible.value = true
-    } catch (error: any) {
-    }
+    currentResourceName.value = row.name
+    currentDescribe.value = await getIngressClassDescribeApi({
+      clusterUuid: props.clusterUuid,
+      name: row.name
+    })
+    describeDialogVisible.value = true
   }
 
   const viewUsage = async (row: IngressClassListItem) => {
-    try {
-      currentUsage.value = await getIngressClassUsageApi({
-        clusterUuid: props.clusterUuid,
-        name: row.name
-      })
-      usageDialogVisible.value = true
-    } catch (error: any) {
-    }
+    currentUsage.value = await getIngressClassUsageApi({
+      clusterUuid: props.clusterUuid,
+      name: row.name
+    })
+    usageDialogVisible.value = true
   }
 
   const viewControllerStatus = async (row: IngressClassListItem) => {
-    try {
-      currentControllerStatus.value = await getIngressClassControllerStatusApi({
-        clusterUuid: props.clusterUuid,
-        name: row.name
-      })
-      controllerStatusDialogVisible.value = true
-    } catch (error: any) {
-    }
+    currentControllerStatus.value = await getIngressClassControllerStatusApi({
+      clusterUuid: props.clusterUuid,
+      name: row.name
+    })
+    controllerStatusDialogVisible.value = true
   }
 
   const handleDelete = async (row: IngressClassListItem) => {
@@ -525,7 +517,7 @@
 
       ElMessage.success('删除成功')
       refresh()
-    } catch (error: any) {
+    } catch (error) {
       if (error !== 'cancel') {
       }
     } finally {

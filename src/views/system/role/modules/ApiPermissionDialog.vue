@@ -1,161 +1,176 @@
 <template>
   <ElDialog
     v-model="visible"
-    title=""
-    width="90%"
-    top="5vh"
+    title="API 权限配置"
+    width="1100px"
+    top="6vh"
     :close-on-click-modal="false"
     :close-on-press-escape="false"
     @close="handleClose"
-    class="api-permission-dialog"
+    class="api-perm-dialog"
   >
-    <!-- 头部 -->
-    <template #header>
-      <div class="dialog-header">
-        <IconApi class="header-icon" />
-        <div class="header-info">
-          <h2>API权限配置 - 层级选择器</h2>
-          <p>为角色 <span class="role-name">{{ roleData?.name }}</span> 分配API权限</p>
-        </div>
-      </div>
-    </template>
-
-    <!-- 面包屑导航 -->
-    <div class="breadcrumb">
-      <span
-        v-for="(item, index) in breadcrumbs"
-        :key="index"
-        @click="navigateToBreadcrumb(index)"
-        :class="['breadcrumb-item', { current: index === breadcrumbs.length - 1 }]"
-      >
-        {{ item.icon }} {{ item.name }}
-      </span>
-    </div>
-
-    <!-- 工具栏 -->
-    <div class="toolbar">
-      <div class="toolbar-left">
-        <ElTag type="info" effect="plain" size="large">
-          <IconCheck />
-          已选择 <strong>{{ selectedCount }}</strong> 个API权限
-        </ElTag>
-        <ElTag type="success" effect="plain" size="large">
-          📁 <strong>{{ totalGroups }}</strong> 个分组
+    <div class="perm-header">
+      <div class="perm-header__left">
+        <ElTag type="info" effect="plain" class="tips-tag">
+          <ElIcon class="mr-1"><InfoFilled /></ElIcon>
+          左侧目录支持级联勾选，右侧管理接口明细
         </ElTag>
       </div>
-      <div class="toolbar-right">
-        <ElButton @click="clearAllSelections" :disabled="submitLoading" text>
-          🗑️ 清空选择
-        </ElButton>
+      <div class="perm-header__right">
+        <ElInput
+          v-model="filterText"
+          placeholder="输入关键字过滤..."
+          :prefix-icon="Search"
+          clearable
+          style="width: 260px"
+        />
       </div>
     </div>
 
-    <!-- 多列布局容器 -->
-    <div class="columns-container" v-loading="loading">
-      <div
-        v-for="(column, columnIndex) in displayColumns"
-        :key="columnIndex"
-        class="column"
-      >
-        <div class="column-header">
-          {{ column.title }}
+    <div class="perm-container" v-loading="loading">
+      <div class="perm-sider">
+        <div class="perm-sider__header">
+          <span>接口目录</span>
+          <div class="tree-actions">
+            <el-button link type="primary" size="small" @click="expandAllNodes">
+              {{ isExpandAll ? '折叠' : '展开' }}
+            </el-button>
+            <el-button link type="primary" size="small" @click="checkAllNodes"> 全选 </el-button>
+          </div>
         </div>
-        <div class="column-content">
-          <div
-            v-for="item in column.items"
-            :key="item.id"
-            :class="[
-              'column-item',
-              { active: item.id === selectedPath[columnIndex]?.id }
-            ]"
-            @click="handleItemClick(item, columnIndex)"
+
+        <ElScrollbar wrap-class="perm-sider__scroll">
+          <ElTree
+            ref="treeRef"
+            :data="treeData"
+            :props="defaultProps"
+            node-key="id"
+            show-checkbox
+            highlight-current
+            :filter-node-method="filterNode"
+            :expand-on-click-node="false"
+            :default-expanded-keys="expandedKeys"
+            @node-click="handleNodeClick"
+            @check="handleTreeCheck"
+            class="custom-tree"
           >
-            <ElCheckbox
-              v-model="item.checked"
-              @click.stop
-              @change="handleCheckChange(item)"
-            />
-            <span class="item-icon">
-              {{ item.isPermission === 0 ? '📁' : '🔗' }}
-            </span>
-            <div class="item-content">
-              <div class="item-name">{{ item.name }}</div>
-              <div v-if="item.isPermission === 1 && item.method" class="item-desc">
-                <ElTag
-                  size="small"
-                  :type="getMethodType(item.method)"
-                  effect="plain"
-                  class="method-tag"
+            <template #default="{ node, data }">
+              <span class="custom-tree-node">
+                <span class="icon">{{ data.isPermission === 0 ? '📁' : '⚡' }}</span>
+                <span class="label" :title="node.label">{{ node.label }}</span>
+
+                <span
+                  v-if="data.isPermission === 0"
+                  class="node-stat"
+                  :class="{
+                    'is-full': data._selectedCount === data._totalCount && data._totalCount > 0
+                  }"
                 >
-                  {{ item.method }}
-                </ElTag>
-                <span class="item-path">{{ item.path }}</span>
+                  [{{ data._selectedCount || 0 }}/{{ data._totalCount || 0 }}]
+                </span>
+
+                <span
+                  v-if="data.isPermission === 1"
+                  class="mini-method"
+                  :class="getMethodClass(data.Method)"
+                >
+                  {{ formatMethod(data.Method) }}
+                </span>
+              </span>
+            </template>
+          </ElTree>
+        </ElScrollbar>
+      </div>
+
+      <div class="perm-content">
+        <div class="perm-content__header" v-if="currentNode">
+          <div class="title-area">
+            <span class="current-node">{{ currentNode.name }}</span>
+            <span class="sub-text" v-if="currentNode.isPermission === 0">包含的接口列表</span>
+          </div>
+          <div class="stat-area">
+            <ElTag v-if="rightList.length > 0" size="small" effect="plain">
+              当前列表已选 {{ currentViewCheckedCount }} / {{ rightList.length }}
+            </ElTag>
+          </div>
+        </div>
+
+        <div class="perm-content__body">
+          <ElScrollbar style="height: 100%">
+            <div class="api-list-wrapper" v-if="rightList.length > 0">
+              <div
+                v-for="api in rightList"
+                :key="api.id"
+                class="api-row"
+                :class="{ 'is-checked': isApiChecked(api.id) }"
+                @click="toggleApiCheck(api)"
+              >
+                <div class="row-checkbox">
+                  <ElCheckbox
+                    :model-value="isApiChecked(api.id)"
+                    @change="toggleApiCheck(api)"
+                    @click.stop
+                  />
+                </div>
+
+                <div class="row-method">
+                  <span class="method-badge" :class="getMethodClass(api.Method)">
+                    {{ formatMethod(api.Method) }}
+                  </span>
+                </div>
+
+                <div class="row-info">
+                  <div class="row-path" v-if="api._parentName">
+                    {{ api._parentName }}
+                  </div>
+                  <div class="row-name" :title="api.path">{{ api.name }}</div>
+                  <div class="row-url">{{ api.path }}</div>
+                </div>
+
+                <div class="row-status">
+                  <ElIcon v-if="isApiChecked(api.id)" color="#67c23a"><Check /></ElIcon>
+                </div>
               </div>
-              <div v-else class="item-desc">{{ item.childCount || 0 }} 个子项</div>
             </div>
-            <span v-if="item.isPermission === 0 && item.children?.length" class="item-arrow">
-              ›
-            </span>
-          </div>
+
+            <div v-else-if="currentNode" class="empty-state">
+              <p>该目录下暂无 API 数据</p>
+            </div>
+
+            <div v-else class="empty-state placeholder">
+              <ElIcon :size="48" color="#dcdfe6"><Pointer /></ElIcon>
+              <p>请点击左侧目录查看详情</p>
+            </div>
+          </ElScrollbar>
         </div>
       </div>
     </div>
 
-    <!-- 已选区域 -->
-    <div class="selected-area">
-      <div class="selected-header">
-        <div class="selected-title">✓ 已选择的API权限</div>
-        <div class="selected-stats">
-          <div class="stat-item">
-            <span class="stat-label">GET:</span>
-            <span class="stat-value">{{ methodStats.GET }}</span>
-          </div>
-          <div class="stat-item">
-            <span class="stat-label">POST:</span>
-            <span class="stat-value">{{ methodStats.POST }}</span>
-          </div>
-          <div class="stat-item">
-            <span class="stat-label">PUT:</span>
-            <span class="stat-value">{{ methodStats.PUT }}</span>
-          </div>
-          <div class="stat-item">
-            <span class="stat-label">DELETE:</span>
-            <span class="stat-value">{{ methodStats.DELETE }}</span>
-          </div>
-        </div>
-      </div>
-      <div class="selected-list">
-        <div v-if="selectedItems.length === 0" class="empty-state">暂无选择</div>
-        <div
-          v-for="item in selectedItems"
-          :key="item.id"
-          class="selected-tag"
-        >
-          <span class="tag-icon">
-            {{ item.isPermission === 0 ? '📁' : '🔗' }}
-          </span>
-          <span class="tag-name">{{ item.name }}</span>
-          <span v-if="item.path" class="tag-path">{{ item.fullPath }}</span>
-          <ElIcon class="tag-remove" @click="removeSelection(item)">
-            <Close />
-          </ElIcon>
-        </div>
-      </div>
-    </div>
-
-    <!-- 底部操作 -->
     <template #footer>
-      <div class="dialog-footer">
-        <div class="footer-info">
-          <ElIcon :size="14" color="#409eff">
-            <InfoFilled />
-          </ElIcon>
-          <span>权限变更将在保存后立即生效</span>
+      <div class="perm-footer">
+        <div class="stats-bar">
+          <div class="main-stat">
+            已选总数：<span class="count-total">{{ totalSelectedCount }}</span>
+          </div>
+          <div class="sub-stats">
+            <span class="stat-item"><i class="dot all"></i> *: {{ methodStats['*'] || 0 }}</span>
+            <span class="stat-item"><i class="dot get"></i> GET: {{ methodStats.GET || 0 }}</span>
+            <span class="stat-item"
+              ><i class="dot post"></i> POST: {{ methodStats.POST || 0 }}</span
+            >
+            <span class="stat-item"><i class="dot put"></i> PUT: {{ methodStats.PUT || 0 }}</span>
+            <span class="stat-item"
+              ><i class="dot delete"></i> DEL: {{ methodStats.DELETE || 0 }}</span
+            >
+            <span class="stat-item" v-if="methodStats.OTHER > 0"
+              >其他: {{ methodStats.OTHER }}</span
+            >
+          </div>
         </div>
-        <div class="footer-actions">
-          <ElButton @click="handleCancel" :disabled="submitLoading">取消</ElButton>
-          <ElButton type="primary" @click="handleSubmit" :loading="submitLoading">
-            {{ submitLoading ? '保存中...' : '💾 保存权限' }}
+        <div class="actions">
+          <ElButton @click="handleCancel">取消</ElButton>
+          <ElButton type="primary" :loading="submitLoading" @click="handleSubmit">
+            保存配置
           </ElButton>
         </div>
       </div>
@@ -164,704 +179,675 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { InfoFilled, Close } from '@element-plus/icons-vue'
-import {
-  getApiTreeApi,
-  bindRoleApiApi,
-  getRoleApiApi,
-  type ApiSysAPITreeNode,
-  type RoleSysRole
-} from '@/api/portal'
+  import { ref, computed, watch, nextTick } from 'vue'
+  import { ElMessage, ElTree } from 'element-plus'
+  import { Search, InfoFilled, Pointer, Check } from '@element-plus/icons-vue'
+  import {
+    getApiTreeApi,
+    bindRoleApiApi,
+    getRoleApiApi,
+    type ApiSysAPITreeNode,
+    type RoleSysRole
+  } from '@/api/portal'
 
-// 自定义图标
-const IconApi = {
-  render() {
-    return h(
-      'svg',
-      {
-        viewBox: '0 0 24 24',
-        width: '20',
-        height: '20',
-        fill: 'currentColor'
-      },
-      [
-        h('path', {
-          d: 'M7 3C5.9 3 5 3.9 5 5v14c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2H7zm0 2h10v14H7V5zm2 2v2h6V7H9zm0 4v2h6v-2H9zm0 4v2h4v-2H9z'
-        })
-      ]
-    )
+  // --- 类型扩展 ---
+  interface ExtendedApiNode extends ApiSysAPITreeNode {
+    _parentName?: string // 父级路径名称
+    _totalCount?: number // 该节点下所有API总数
+    _selectedCount?: number // 该节点下已选API数
+    children: ExtendedApiNode[]
+    Method?: string // 兼容后端大小写
+    method?: string
   }
-}
 
-const IconCheck = {
-  render() {
-    return h(
-      'svg',
-      {
-        viewBox: '0 0 16 16',
-        width: '14',
-        height: '14',
-        fill: 'currentColor'
-      },
-      [
-        h('path', {
-          d: 'M13.854 3.646a.5.5 0 0 1 0 .708l-7 7a.5.5 0 0 1-.708 0l-3.5-3.5a.5.5 0 1 1 .708-.708L6.5 10.293l6.646-6.647a.5.5 0 0 1 .708 0z'
-        })
-      ]
-    )
+  interface Props {
+    modelValue: boolean
+    roleData?: RoleSysRole
   }
-}
 
-interface ExtendedApiNode extends ApiSysAPITreeNode {
-  checked?: boolean
-  childCount?: number
-  fullPath?: string
-  method?: string
-  path?: string
-}
+  const props = defineProps<Props>()
+  const emit = defineEmits(['update:modelValue', 'success'])
 
-interface Column {
-  title: string
-  items: ExtendedApiNode[]
-}
+  // --- 状态 ---
+  const visible = computed({
+    get: () => props.modelValue,
+    set: (val) => emit('update:modelValue', val)
+  })
 
-interface Props {
-  modelValue: boolean
-  roleData?: RoleSysRole
-}
+  const loading = ref(false)
+  const submitLoading = ref(false)
+  const filterText = ref('')
+  const treeData = ref<ExtendedApiNode[]>([])
+  const treeRef = ref<InstanceType<typeof ElTree>>()
 
-const props = defineProps<Props>()
-const emit = defineEmits(['update:modelValue', 'success'])
+  // 核心选中状态
+  const checkedKeys = ref<number[]>([]) // 仅包含选中的ID
+  const isExpandAll = ref(false)
+  const expandedKeys = ref<number[]>([])
 
-// 状态
-const visible = computed({
-  get: () => props.modelValue,
-  set: (val) => emit('update:modelValue', val)
-})
+  // 右侧视图
+  const currentNode = ref<ExtendedApiNode | null>(null)
+  const rightList = ref<ExtendedApiNode[]>([]) // 右侧扁平化列表
 
-const loading = ref(false)
-const submitLoading = ref(false)
-const treeData = ref<ExtendedApiNode[]>([])
-const selectedPath = ref<ExtendedApiNode[]>([])
-const allNodes = ref<Map<number, ExtendedApiNode>>(new Map())
-const checkedIds = ref<Set<number>>(new Set())
+  // 配置
+  const defaultProps = {
+    children: 'children',
+    label: 'name'
+  }
 
-// 面包屑
-const breadcrumbs = computed(() => {
-  const crumbs = [{ name: '根目录', icon: '🏠' }]
-  selectedPath.value.forEach((node, index) => {
-    crumbs.push({
-      name: node.name,
-      icon: node.isPermission === 0 ? '📁' : '🔗'
+  // --- 监听 ---
+  watch(visible, async (val) => {
+    if (val && props.roleData) {
+      await initData()
+    }
+  })
+
+  watch(filterText, (val) => {
+    treeRef.value?.filter(val)
+  })
+
+  // --- 初始化逻辑 ---
+  const initData = async () => {
+    loading.value = true
+    currentNode.value = null
+    rightList.value = []
+    checkedKeys.value = []
+
+    try {
+      // 1. 并发请求：获取树 + 获取角色权限
+      const [treeRes, roleIdsRes] = await Promise.all([
+        getApiTreeApi(),
+        getRoleApiApi(props.roleData!.id)
+      ])
+
+      // 2. 处理树数据 (计算总数，初始化统计)
+      treeData.value = (treeRes || []) as ExtendedApiNode[]
+      initTreeStats(treeData.value)
+
+      // 3. 处理回显 (关键修复：只设置叶子节点)
+      const serverIds = roleIdsRes || []
+      await nextTick()
+
+      if (treeRef.value) {
+        // 过滤出所有的叶子节点ID (isPermission === 1)
+        // 避免传入父节点ID导致下面的子节点全部被自动勾选
+        const leafIds = filterLeafIds(treeData.value, serverIds)
+        treeRef.value.setCheckedKeys(leafIds)
+
+        // 手动触发一次更新，计算统计数据
+        handleTreeCheck()
+      }
+    } finally {
+      loading.value = false
+    }
+  }
+
+  // 递归初始化节点的统计字段
+  const initTreeStats = (nodes: ExtendedApiNode[]) => {
+    nodes.forEach((node) => {
+      node._totalCount = countTotalApis(node)
+      node._selectedCount = 0
+      if (node.children) {
+        initTreeStats(node.children)
+      }
     })
-  })
-  return crumbs
-})
+  }
 
-// 显示的列
-const displayColumns = computed(() => {
-  const columns: Column[] = []
+  // 计算某节点下所有 API (isPermission=1) 的数量
+  const countTotalApis = (node: ExtendedApiNode): number => {
+    if (node.isPermission === 1) return 1
+    if (!node.children || node.children.length === 0) return 0
+    return node.children.reduce((sum, child) => sum + countTotalApis(child), 0)
+  }
 
-  // 第一列：根目录
-  columns.push({
-    title: '📂 根目录',
-    items: treeData.value
-  })
+  // 过滤出叶子节点ID
+  const filterLeafIds = (nodes: ExtendedApiNode[], ids: number[]): number[] => {
+    const idSet = new Set(ids)
+    const result: number[] = []
 
-  // 后续列：根据selectedPath添加
-  selectedPath.value.forEach((node, index) => {
-    if (node.children && node.children.length > 0) {
-      columns.push({
-        title: `${node.isPermission === 0 ? '📂' : '🔗'} ${node.name}`,
-        items: node.children as ExtendedApiNode[]
+    const traverse = (list: ExtendedApiNode[]) => {
+      list.forEach((node) => {
+        // 如果是 API 节点且在集合中
+        if (node.isPermission === 1 && idSet.has(node.id)) {
+          result.push(node.id)
+        }
+        if (node.children) traverse(node.children)
       })
     }
-  })
+    traverse(nodes)
+    return result
+  }
 
-  return columns
-})
+  // --- 交互逻辑 ---
 
-// 已选项
-const selectedItems = computed(() => {
-  const items: ExtendedApiNode[] = []
-  allNodes.value.forEach((node) => {
-    if (node.checked) {
-      items.push(node)
-    }
-  })
-  return items
-})
+  // 树节点点击 -> 生成右侧列表
+  const handleNodeClick = (data: ExtendedApiNode) => {
+    currentNode.value = data
+    const apis: ExtendedApiNode[] = []
 
-// 已选数量
-const selectedCount = computed(() => {
-  return Array.from(checkedIds.value).filter((id) => {
-    const node = allNodes.value.get(id)
-    return node?.isPermission === 1
-  }).length
-})
+    // 递归收集该节点下的所有 API
+    const collect = (node: ExtendedApiNode, parentName: string) => {
+      if (node.isPermission === 1) {
+        // 兼容 method/Method 字段
+        const m = node.Method || node.method || ''
+        apis.push({ ...node, Method: m, _parentName: parentName })
+      }
+      if (node.children) {
+        // 构建面包屑路径
+        const path =
+          node.isPermission === 0
+            ? parentName
+              ? `${parentName} / ${node.name}`
+              : node.name
+            : parentName
 
-// 总分组数
-const totalGroups = computed(() => {
-  let count = 0
-  allNodes.value.forEach((node) => {
-    if (node.isPermission === 0) count++
-  })
-  return count
-})
-
-// 方法统计
-const methodStats = computed(() => {
-  const stats = { GET: 0, POST: 0, PUT: 0, DELETE: 0 }
-  checkedIds.value.forEach((id) => {
-    const node = allNodes.value.get(id)
-    if (node?.isPermission === 1 && node.method) {
-      const method = node.method.toUpperCase()
-      if (method in stats) {
-        stats[method as keyof typeof stats]++
+        node.children.forEach((child) => collect(child, path))
       }
     }
-  })
-  return stats
-})
 
-// 监听弹窗显示
-watch(visible, async (val) => {
-  if (val && props.roleData) {
-    await initData()
-  }
-})
-
-// 初始化数据
-const initData = async () => {
-  try {
-    loading.value = true
-
-    // 获取API树
-    const apiRes = await getApiTreeApi()
-    const rawData = apiRes || []
-
-    // 处理树数据
-    treeData.value = processTreeData(rawData)
-
-    // 获取角色已有的API权限
-    const roleApiRes = await getRoleApiApi(props.roleData!.id)
-    const checkedApiIds = roleApiRes || []
-
-    // 设置选中状态
-    checkedIds.value = new Set(checkedApiIds)
-    updateCheckedState()
-  } catch (error) {
-    console.error('加载数据失败:', error)
-    ElMessage.error('加载数据失败')
-  } finally {
-    loading.value = false
-  }
-}
-
-// 处理树数据
-const processTreeData = (
-  nodes: ApiSysAPITreeNode[],
-  parentPath = ''
-): ExtendedApiNode[] => {
-  return nodes.map((node) => {
-    const fullPath = parentPath ? `${parentPath} / ${node.name}` : node.name
-    const extended: ExtendedApiNode = {
-      ...node,
-      checked: false,
-      childCount: node.children?.length || 0,
-      fullPath
+    if (data.isPermission === 1) {
+      // 点的是具体 API，显示它所在的组
+      apis.push({ ...data, Method: data.Method || data.method })
+    } else {
+      // 点的是目录
+      collect(data, '')
     }
 
-    // 存储到全局节点映射
-    allNodes.value.set(node.id, extended)
-
-    // 递归处理子节点
-    if (node.children && node.children.length > 0) {
-      extended.children = processTreeData(node.children, fullPath)
-    }
-
-    return extended
-  })
-}
-
-// 更新选中状态
-const updateCheckedState = () => {
-  allNodes.value.forEach((node) => {
-    node.checked = checkedIds.value.has(node.id)
-  })
-}
-
-// 处理项点击
-const handleItemClick = (item: ExtendedApiNode, columnIndex: number) => {
-  if (item.isPermission === 0 && item.children && item.children.length > 0) {
-    // 点击分组，展开下一列
-    selectedPath.value = selectedPath.value.slice(0, columnIndex)
-    selectedPath.value.push(item)
+    rightList.value = apis
   }
-}
 
-// 处理选中状态变更
-const handleCheckChange = (item: ExtendedApiNode) => {
-  if (item.checked) {
-    checkedIds.value.add(item.id)
-    // 如果是分组，同时选中所有子项
-    if (item.isPermission === 0) {
-      selectAllChildren(item, true)
-    }
-  } else {
-    checkedIds.value.delete(item.id)
-    // 如果是分组，取消所有子项
-    if (item.isPermission === 0) {
-      selectAllChildren(item, false)
-    }
+  // 树复选框变化 -> 更新统计
+  const handleTreeCheck = () => {
+    if (!treeRef.value) return
+
+    // 获取当前所有选中的 Key (包括叶子和半选，用于提交，但统计我们只看叶子)
+    // 获取所有选中的 API 节点
+    const checkedNodes = treeRef.value.getCheckedNodes(false, false) as ExtendedApiNode[]
+    const checkedApiIds = checkedNodes.filter((n) => n.isPermission === 1).map((n) => n.id)
+
+    checkedKeys.value = checkedApiIds // 更新响应式变量
+
+    // 递归更新树上每个节点的 _selectedCount
+    updateNodeSelectedCounts(treeData.value, new Set(checkedApiIds))
   }
-  updateCheckedState()
-}
 
-// 递归选中/取消所有子项
-const selectAllChildren = (node: ExtendedApiNode, checked: boolean) => {
-  if (node.children) {
-    node.children.forEach((child) => {
-      const childNode = child as ExtendedApiNode
-      childNode.checked = checked
-      if (checked) {
-        checkedIds.value.add(childNode.id)
+  // 递归更新已选数量 (核心统计逻辑)
+  const updateNodeSelectedCounts = (nodes: ExtendedApiNode[], idSet: Set<number>): number => {
+    let sum = 0
+    nodes.forEach((node) => {
+      if (node.isPermission === 1) {
+        if (idSet.has(node.id)) sum += 1
       } else {
-        checkedIds.value.delete(childNode.id)
-      }
-      if (childNode.children) {
-        selectAllChildren(childNode, checked)
+        // 是目录，递归计算子节点
+        const childSum = updateNodeSelectedCounts(node.children || [], idSet)
+        node._selectedCount = childSum // 赋值给节点，Vue 会响应式更新 UI
+        sum += childSum
       }
     })
+    return sum
   }
-}
 
-// 面包屑导航
-const navigateToBreadcrumb = (index: number) => {
-  if (index === 0) {
-    selectedPath.value = []
-  } else {
-    selectedPath.value = selectedPath.value.slice(0, index)
+  // 右侧列表点击 -> 切换选中
+  const toggleApiCheck = (api: ExtendedApiNode) => {
+    if (!treeRef.value) return
+    const isChecked = checkedKeys.value.includes(api.id)
+    // 切换状态，deep=true 确保状态一致性
+    treeRef.value.setChecked(api.id, !isChecked, true)
+    handleTreeCheck() // 触发统计更新
   }
-}
 
-// 清空所有选择
-const clearAllSelections = () => {
-  checkedIds.value.clear()
-  updateCheckedState()
-  ElMessage.success('已清空所有选择')
-}
-
-// 移除选择
-const removeSelection = (item: ExtendedApiNode) => {
-  item.checked = false
-  checkedIds.value.delete(item.id)
-  if (item.isPermission === 0) {
-    selectAllChildren(item, false)
+  // 树搜索
+  const filterNode = (value: string, data: ExtendedApiNode) => {
+    if (!value) return true
+    const name = data.name.toLowerCase()
+    const path = (data as any).path?.toLowerCase() || ''
+    const k = value.toLowerCase()
+    return name.includes(k) || path.includes(k)
   }
-}
 
-// 获取方法类型
-const getMethodType = (method: string) => {
-  const methodUpper = method.toUpperCase()
-  switch (methodUpper) {
-    case 'GET':
-      return 'success'
-    case 'POST':
-      return 'primary'
-    case 'PUT':
-      return 'warning'
-    case 'DELETE':
-      return 'danger'
-    default:
-      return 'info'
-  }
-}
+  // --- 统计计算属性 ---
 
-// 关闭
-const handleClose = () => {
-  if (submitLoading.value) return
-  selectedPath.value = []
-}
+  // 当前右侧视图的选中数
+  const currentViewCheckedCount = computed(() => {
+    return rightList.value.filter((item) => checkedKeys.value.includes(item.id)).length
+  })
 
-// 取消
-const handleCancel = () => {
-  visible.value = false
-}
+  // 总选中数
+  const totalSelectedCount = computed(() => checkedKeys.value.length)
 
-// 提交
-const handleSubmit = async () => {
-  try {
-    await ElMessageBox.confirm(
-      `确定要为角色"${props.roleData?.name}"更新API权限吗？`,
-      '确认操作',
-      {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning'
-      }
-    )
-
-    submitLoading.value = true
-
-    const allIds = Array.from(checkedIds.value)
-
-    await bindRoleApiApi({
-      roleId: props.roleData!.id,
-      apiIds: allIds
-    })
-
-    ElMessage.success('API权限保存成功')
-    emit('success')
-    visible.value = false
-  } catch (error: any) {
-    if (error !== 'cancel') {
-      console.error('保存失败:', error)
-      ElMessage.error('保存失败')
+  // 分类统计
+  const methodStats = computed(() => {
+    const stats: Record<string, number> = {
+      '*': 0,
+      GET: 0,
+      POST: 0,
+      PUT: 0,
+      DELETE: 0,
+      OTHER: 0
     }
-  } finally {
-    submitLoading.value = false
+
+    // 需要遍历整个树或者利用 checkedKeys 查找节点
+    // 为了性能，我们直接利用 treeRef 的 getCheckedNodes
+    if (!treeRef.value) return stats
+
+    const nodes = treeRef.value.getCheckedNodes(false, false) as ExtendedApiNode[]
+
+    nodes.forEach((node) => {
+      if (node.isPermission === 1) {
+        const m = (node.Method || node.method || '').toUpperCase()
+        if (m === '*') stats['*']++
+        else if (['GET', 'POST', 'PUT', 'DELETE'].includes(m)) stats[m]++
+        else stats.OTHER++
+      }
+    })
+
+    return stats
+  })
+
+  // --- 样式与辅助 ---
+
+  const isApiChecked = (id: number) => checkedKeys.value.includes(id)
+
+  const formatMethod = (m?: string) => (m ? m.toUpperCase() : 'N/A')
+
+  const getMethodClass = (method?: string) => {
+    const m = (method || '').toUpperCase()
+    switch (m) {
+      case 'GET':
+        return 'badge-get'
+      case 'POST':
+        return 'badge-post'
+      case 'PUT':
+        return 'badge-put'
+      case 'DELETE':
+        return 'badge-delete'
+      case '*':
+        return 'badge-all' // 通配符样式
+      case 'PATCH':
+        return 'badge-patch'
+      default:
+        return 'badge-gray'
+    }
   }
-}
+
+  // 展开/收起
+  const expandAllNodes = () => {
+    isExpandAll.value = !isExpandAll.value
+    const nodesMap = treeRef.value!.store.nodesMap
+    for (let key in nodesMap) {
+      nodesMap[key].expanded = isExpandAll.value
+    }
+  }
+
+  const checkAllNodes = () => {
+    if (!treeRef.value) return
+    treeRef.value.setCheckedNodes(treeData.value as any[])
+    handleTreeCheck()
+  }
+
+  const handleClose = () => {
+    filterText.value = ''
+  }
+
+  const handleCancel = () => {
+    visible.value = false
+  }
+
+  const handleSubmit = async () => {
+    submitLoading.value = true
+    try {
+      // 提交所有选中的ID（包括API和目录的半选状态，视后端需求而定）
+      // 通常权限系统只需要叶子节点ID，或者包含半选的完整路径
+      // 这里示例：提交所有选中的 API ID
+      const apiIds = checkedKeys.value
+
+      await bindRoleApiApi({
+        roleId: props.roleData!.id,
+        apiIds: apiIds
+      })
+
+      ElMessage.success('权限保存成功')
+      emit('success')
+      visible.value = false
+    } catch (e) {
+      console.error(e)
+    } finally {
+      submitLoading.value = false
+    }
+  }
 </script>
 
 <style lang="scss" scoped>
-.api-permission-dialog {
-  :deep(.el-dialog__header) {
-    padding: 0;
-    margin-right: 0;
+  /* 颜色变量 */
+  $border-color: #e4e7ed;
+  $bg-hover: #f5f7fa;
+  $primary: #409eff;
+  $text-main: #303133;
+  $text-sub: #606266;
+
+  .api-perm-dialog {
+    :deep(.el-dialog__body) {
+      padding: 0;
+    }
   }
 
-  :deep(.el-dialog__body) {
-    padding: 0;
-  }
-
-  :deep(.el-dialog__footer) {
-    padding: 0;
-  }
-}
-
-.dialog-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 20px 24px;
-  background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
-  color: white;
-
-  .header-icon {
+  .perm-header {
+    padding: 12px 20px;
+    border-bottom: 1px solid $border-color;
     display: flex;
+    justify-content: space-between;
     align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    background: rgba(255, 255, 255, 0.2);
-    border-radius: 8px;
-  }
-
-  .header-info {
-    h2 {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 600;
-    }
-
-    p {
-      margin: 4px 0 0;
-      font-size: 14px;
-      opacity: 0.9;
-
-      .role-name {
-        font-weight: 600;
-      }
+    .tips-tag {
+      font-size: 12px;
     }
   }
-}
 
-.breadcrumb {
-  padding: 12px 20px;
-  background: #fafbfc;
-  border-bottom: 1px solid #e5e7eb;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  flex-wrap: wrap;
-
-  .breadcrumb-item {
-    color: #409eff;
-    cursor: pointer;
-    transition: all 0.2s;
-    padding: 2px 6px;
-    border-radius: 4px;
-
-    &:hover {
-      background: #ecf5ff;
-    }
-
-    &.current {
-      color: #303133;
-      cursor: default;
-      font-weight: 500;
-
-      &:hover {
-        background: transparent;
-      }
-    }
-
-    &:not(:last-child)::after {
-      content: '/';
-      margin-left: 8px;
-      color: #909399;
-    }
-  }
-}
-
-.toolbar {
-  padding: 12px 20px;
-  background: white;
-  border-bottom: 1px solid #e5e7eb;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-
-  .toolbar-left {
+  .perm-container {
     display: flex;
-    gap: 12px;
-    align-items: center;
+    height: 580px;
+    border-bottom: 1px solid $border-color;
+    align-items: stretch;
   }
 
-  .toolbar-right {
-    display: flex;
-    gap: 12px;
-  }
-}
-
-.columns-container {
-  display: flex;
-  height: 420px;
-  overflow-x: auto;
-  background: #fafbfc;
-
-  .column {
-    min-width: 320px;
-    border-right: 1px solid #e5e7eb;
-    background: white;
+  /* 左侧 Sider */
+  .perm-sider {
+    width: 340px;
+    border-right: 1px solid $border-color;
     display: flex;
     flex-direction: column;
+    background-color: #fff;
+    flex-shrink: 0;
 
-    &:last-child {
-      border-right: none;
-    }
-
-    .column-header {
-      padding: 12px 16px;
-      background: #f5f7fa;
-      border-bottom: 1px solid #e5e7eb;
-      font-weight: 600;
-      font-size: 13px;
-      color: #303133;
-      position: sticky;
-      top: 0;
-      z-index: 10;
-    }
-
-    .column-content {
-      flex: 1;
-      overflow-y: auto;
-    }
-
-    .column-item {
+    &__header {
       padding: 10px 16px;
-      cursor: pointer;
+      background: $bg-hover;
+      border-bottom: 1px solid $border-color;
       display: flex;
+      justify-content: space-between;
       align-items: center;
-      gap: 10px;
-      transition: all 0.2s;
-      border-bottom: 1px solid #f5f7fa;
+      font-weight: 600;
+      color: $text-main;
+    }
+    &__scroll {
+      flex: 1;
+      overflow: hidden;
+    }
+  }
 
-      &:hover {
+  /* 自定义树节点 */
+  .custom-tree {
+    padding: 10px 0;
+    :deep(.el-tree-node__content) {
+      height: 34px;
+    }
+  }
+
+  .custom-tree-node {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    font-size: 13px;
+    padding-right: 8px;
+
+    .icon {
+      margin-right: 6px;
+      font-size: 14px;
+    }
+    .label {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      margin-right: 8px;
+    }
+
+    .node-stat {
+      font-size: 12px;
+      color: #909399;
+      font-family: monospace;
+      &.is-full {
+        color: $primary;
+        font-weight: bold;
+      }
+    }
+
+    .mini-method {
+      font-size: 10px;
+      padding: 1px 4px;
+      border-radius: 3px;
+      transform: scale(0.9);
+      font-family: monospace;
+      // 复用下面的样式
+      &.badge-get {
+        color: #409eff;
         background: #ecf5ff;
       }
-
-      &.active {
-        background: #e1f3ff;
-        border-left: 3px solid #409eff;
+      &.badge-post {
+        color: #67c23a;
+        background: #f0f9eb;
       }
-
-      .item-icon {
-        font-size: 16px;
+      &.badge-put {
+        color: #e6a23c;
+        background: #fdf6ec;
       }
-
-      .item-content {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        min-width: 0;
-
-        .item-name {
-          font-size: 14px;
-          color: #303133;
-          font-weight: 500;
-        }
-
-        .item-desc {
-          font-size: 12px;
-          color: #909399;
-          display: flex;
-          align-items: center;
-          gap: 6px;
-
-          .method-tag {
-            font-family: 'Courier New', monospace;
-            font-size: 11px;
-          }
-
-          .item-path {
-            font-family: 'Courier New', monospace;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-          }
-        }
+      &.badge-delete {
+        color: #f56c6c;
+        background: #fef0f0;
       }
-
-      .item-arrow {
-        color: #c0c4cc;
-        font-size: 18px;
+      &.badge-all {
+        color: #303133;
+        background: #f4f4f5;
+        font-weight: bold;
       }
     }
   }
-}
 
-.selected-area {
-  background: #fafbfc;
-  border-top: 1px solid #e5e7eb;
-  max-height: 180px;
-  display: flex;
-  flex-direction: column;
+  /* 右侧 Content */
+  .perm-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background-color: #fff;
+    overflow: hidden;
+    justify-content: flex-start !important;
 
-  .selected-header {
-    padding: 12px 20px;
-    background: white;
-    border-bottom: 1px solid #e5e7eb;
+    &__header {
+      padding: 12px 20px;
+      border-bottom: 1px solid $border-color;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+
+      .current-node {
+        font-size: 15px;
+        font-weight: 600;
+        color: $text-main;
+        margin-right: 10px;
+      }
+      .sub-text {
+        font-size: 12px;
+        color: $text-sub;
+      }
+    }
+
+    &__body {
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+    }
+  }
+
+  .api-list-wrapper {
+    padding: 0;
+  }
+
+  .api-row {
+    display: flex;
+    align-items: center;
+    padding: 10px 20px;
+    border-bottom: 1px solid #f5f7fa;
+    cursor: pointer;
+    transition: all 0.2s;
+
+    &:hover {
+      background-color: $bg-hover;
+    }
+    &.is-checked {
+      background-color: #f0f9eb;
+    }
+
+    .row-checkbox {
+      margin-right: 12px;
+    }
+
+    .row-method {
+      width: 70px;
+      flex-shrink: 0;
+      .method-badge {
+        display: inline-block;
+        width: 54px;
+        text-align: center;
+        font-size: 11px;
+        font-weight: bold;
+        padding: 2px 0;
+        border-radius: 4px;
+        font-family: monospace;
+
+        &.badge-get {
+          color: #409eff;
+          background: rgba(64, 158, 255, 0.1);
+          border: 1px solid rgba(64, 158, 255, 0.2);
+        }
+        &.badge-post {
+          color: #67c23a;
+          background: rgba(103, 194, 58, 0.1);
+          border: 1px solid rgba(103, 194, 58, 0.2);
+        }
+        &.badge-put {
+          color: #e6a23c;
+          background: rgba(230, 162, 60, 0.1);
+          border: 1px solid rgba(230, 162, 60, 0.2);
+        }
+        &.badge-delete {
+          color: #f56c6c;
+          background: rgba(245, 108, 108, 0.1);
+          border: 1px solid rgba(245, 108, 108, 0.2);
+        }
+        &.badge-all {
+          color: #303133;
+          background: #e9e9eb;
+          border: 1px solid #dcdfe6;
+        } // * 号样式
+        &.badge-patch {
+          color: #722ed1;
+          background: rgba(114, 46, 209, 0.1);
+        }
+        &.badge-gray {
+          color: #909399;
+          background: #f4f4f5;
+        }
+      }
+    }
+
+    .row-info {
+      flex: 1;
+      min-width: 0;
+      margin-left: 10px;
+
+      .row-path {
+        font-size: 12px;
+        color: #909399;
+        margin-bottom: 2px;
+      }
+      .row-name {
+        font-size: 14px;
+        color: $text-main;
+        font-weight: 500;
+      }
+      .row-url {
+        font-size: 12px;
+        color: #c0c4cc;
+        font-family: monospace;
+      }
+    }
+  }
+
+  /* 底部统计条 */
+  .perm-footer {
+    padding: 10px 20px;
+    border-top: 1px solid $border-color;
     display: flex;
     justify-content: space-between;
     align-items: center;
 
-    .selected-title {
-      font-size: 13px;
-      color: #606266;
-      font-weight: 600;
-    }
-
-    .selected-stats {
+    .stats-bar {
       display: flex;
-      gap: 16px;
+      flex-direction: column;
+      gap: 4px;
 
-      .stat-item {
-        font-size: 12px;
-        display: flex;
-        align-items: center;
-        gap: 4px;
-
-        .stat-label {
-          color: #909399;
-        }
-
-        .stat-value {
-          color: #409eff;
-          font-weight: 600;
-        }
-      }
-    }
-  }
-
-  .selected-list {
-    padding: 12px 20px;
-    overflow-y: auto;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-content: flex-start;
-
-    .empty-state {
-      width: 100%;
-      text-align: center;
-      padding: 20px;
-      color: #909399;
-      font-size: 13px;
-    }
-
-    .selected-tag {
-      padding: 6px 12px;
-      background: white;
-      border: 1px solid #e5e7eb;
-      border-radius: 4px;
-      font-size: 12px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.2s;
-      max-width: 400px;
-
-      &:hover {
-        border-color: #f56c6c;
-        background: #fef0f0;
-      }
-
-      .tag-icon {
+      .main-stat {
         font-size: 14px;
+        color: $text-main;
+        .count-total {
+          color: $primary;
+          font-weight: bold;
+          font-size: 16px;
+          margin-left: 4px;
+        }
       }
 
-      .tag-name {
-        color: #303133;
-        font-weight: 500;
-      }
+      .sub-stats {
+        display: flex;
+        gap: 12px;
+        font-size: 12px;
+        color: $text-sub;
 
-      .tag-path {
-        color: #909399;
-        font-size: 11px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      .tag-remove {
-        cursor: pointer;
-        color: #f56c6c;
-        margin-left: auto;
-
-        &:hover {
-          color: #f45454;
+        .stat-item {
+          display: flex;
+          align-items: center;
+          .dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            margin-right: 4px;
+            &.all {
+              background: #303133;
+            }
+            &.get {
+              background: #409eff;
+            }
+            &.post {
+              background: #67c23a;
+            }
+            &.put {
+              background: #e6a23c;
+            }
+            &.delete {
+              background: #f56c6c;
+            }
+          }
         }
       }
     }
   }
-}
 
-.dialog-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 16px 20px;
-  background: #fafbfc;
-  border-top: 1px solid #e5e7eb;
-
-  .footer-info {
-    display: flex;
-    align-items: center;
-    gap: 6px;
+  /* 空状态 */
+  .empty-state {
+    padding: 40px;
+    text-align: center;
     color: #909399;
-    font-size: 13px;
-  }
 
-  .footer-actions {
-    display: flex;
-    gap: 12px;
+    &.placeholder {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      p {
+        margin-top: 12px;
+      }
+    }
   }
-}
 </style>

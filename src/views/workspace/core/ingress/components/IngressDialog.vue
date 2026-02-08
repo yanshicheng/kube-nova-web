@@ -927,6 +927,39 @@
 
                 <div class="config-item">
                   <div class="config-header">
+                    <span class="config-label">速率限制</span>
+                    <ElTooltip content="全局速率限制（请求/秒），留空不限制" placement="top">
+                      <HelpCircle :size="11" class="help-icon" />
+                    </ElTooltip>
+                  </div>
+                  <ElInputNumber
+                    v-model="annotations.rateLimit"
+                    :min="1"
+                    :max="100000"
+                    placeholder="留空不限制"
+                    clearable
+                    controls-position="right"
+                    style="width: 100%"
+                  />
+                </div>
+
+                <div class="config-item">
+                  <div class="config-header">
+                    <span class="config-label">速率限制窗口</span>
+                    <ElTooltip content="速率限制的时间窗口，例如: 1m, 1h" placement="top">
+                      <HelpCircle :size="11" class="help-icon" />
+                    </ElTooltip>
+                  </div>
+                  <ElInput
+                    v-model="annotations.rateLimitWindow"
+                    placeholder="例如: 1m"
+                    clearable
+                    style="width: 100%"
+                  />
+                </div>
+
+                <div class="config-item">
+                  <div class="config-header">
                     <span class="config-label">白名单 IP</span>
                     <ElTooltip content="这些 IP 不受限流限制，逗号分隔" placement="top">
                       <HelpCircle :size="11" class="help-icon" />
@@ -1027,6 +1060,63 @@
                     type="textarea"
                     :rows="2"
                     placeholder="192.168.1.0/24, 10.0.0.0/8"
+                    clearable
+                    style="width: 100%"
+                  />
+                </div>
+
+                <div class="config-item">
+                  <div class="config-header">
+                    <span class="config-label">认证类型</span>
+                    <ElTooltip content="启用 HTTP 基本认证" placement="top">
+                      <HelpCircle :size="11" class="help-icon" />
+                    </ElTooltip>
+                  </div>
+                  <ElSelect
+                    v-model="annotations.authType"
+                    placeholder="选择认证类型"
+                    clearable
+                    style="width: 100%"
+                  >
+                    <ElOption label="Basic 认证" value="basic" />
+                  </ElSelect>
+                </div>
+
+                <div class="config-item" v-if="annotations.authType">
+                  <div class="config-header">
+                    <span class="config-label">认证 Secret</span>
+                    <ElTooltip content="包含认证信息的 Secret 名称" placement="top">
+                      <HelpCircle :size="11" class="help-icon" />
+                    </ElTooltip>
+                  </div>
+                  <ElSelect
+                    v-model="annotations.authSecret"
+                    placeholder="选择 Secret"
+                    clearable
+                    filterable
+                    style="width: 100%"
+                    :loading="secretLoading"
+                    @visible-change="handleSecretVisibleChange"
+                  >
+                    <ElOption
+                      v-for="secret in availableSecrets"
+                      :key="secret.name"
+                      :label="secret.name"
+                      :value="secret.name"
+                    />
+                  </ElSelect>
+                </div>
+
+                <div class="config-item" v-if="annotations.authType">
+                  <div class="config-header">
+                    <span class="config-label">认证提示信息</span>
+                    <ElTooltip content="认证对话框显示的提示信息" placement="top">
+                      <HelpCircle :size="11" class="help-icon" />
+                    </ElTooltip>
+                  </div>
+                  <ElInput
+                    v-model="annotations.authRealm"
+                    placeholder="例如: Authentication Required"
                     clearable
                     style="width: 100%"
                   />
@@ -1157,31 +1247,82 @@
           </ElTabs>
         </div>
 
-        <!-- 标签 -->
-        <div class="form-section">
-          <div class="section-header">
-            <Tag :size="14" />
-            <span>标签 (Labels)</span>
-            <span class="optional-mark">可选</span>
-          </div>
+        <!-- 标签和注解（可选） -->
+        <ElCollapse v-model="activeMetadataCollapse" class="metadata-collapse">
+          <ElCollapseItem name="metadata">
+            <template #title>
+              <div class="collapse-title">
+                <Tag :size="16" />
+                <span>标签和注解</span>
+                <span class="optional-mark">可选</span>
+              </div>
+            </template>
 
-          <div v-if="formData.labels.length > 0" class="labels-list">
-            <div v-for="(item, index) in formData.labels" :key="index" class="label-row">
-              <ElInput v-model="item.key" placeholder="键" style="width: 180px" maxlength="63" />
-              <span class="separator">=</span>
-              <ElInput v-model="item.value" placeholder="值" style="flex: 1" maxlength="63" />
-              <ElButton
-                type="danger"
-                :icon="Trash2"
-                circle
-                size="small"
-                @click="removeLabel(index)"
-              />
+            <!-- 标签 -->
+            <div class="metadata-section">
+              <div class="metadata-header">
+                <span class="metadata-label">标签 (Labels)</span>
+                <ElButton type="primary" :icon="Plus" size="small" text @click="addLabel">
+                  添加
+                </ElButton>
+              </div>
+              <div v-if="formData.labels.length > 0" class="metadata-list">
+                <div v-for="(item, index) in formData.labels" :key="index" class="metadata-row">
+                  <ElInput
+                    v-model="item.key"
+                    placeholder="键"
+                    style="width: 180px"
+                    maxlength="63"
+                  />
+                  <span class="separator">=</span>
+                  <ElInput v-model="item.value" placeholder="值" style="flex: 1" maxlength="63" />
+                  <ElButton
+                    type="danger"
+                    :icon="Trash2"
+                    circle
+                    size="small"
+                    @click="removeLabel(index)"
+                  />
+                </div>
+              </div>
+              <ElEmpty v-else description="暂无标签" :image-size="40" />
             </div>
-          </div>
 
-          <ElButton type="primary" :icon="Plus" plain @click="addLabel"> 添加标签 </ElButton>
-        </div>
+            <!-- 注解 -->
+            <div class="metadata-section">
+              <div class="metadata-header">
+                <span class="metadata-label">注解 (Annotations)</span>
+                <ElButton type="primary" :icon="Plus" size="small" text @click="addAnnotation">
+                  添加
+                </ElButton>
+              </div>
+              <div v-if="formData.annotations.length > 0" class="metadata-list">
+                <div
+                  v-for="(item, index) in formData.annotations"
+                  :key="index"
+                  class="metadata-row"
+                >
+                  <ElInput
+                    v-model="item.key"
+                    placeholder="键"
+                    style="width: 180px"
+                    maxlength="253"
+                  />
+                  <span class="separator">=</span>
+                  <ElInput v-model="item.value" placeholder="值" style="flex: 1" />
+                  <ElButton
+                    type="danger"
+                    :icon="Trash2"
+                    circle
+                    size="small"
+                    @click="removeAnnotation(index)"
+                  />
+                </div>
+              </div>
+              <ElEmpty v-else description="暂无注解" :image-size="40" />
+            </div>
+          </ElCollapseItem>
+        </ElCollapse>
       </ElForm>
     </div>
 
@@ -1236,6 +1377,7 @@
   } from '@/api'
   import ArtYamlEditor from '@/components/yaml-editor-pro/index.vue'
   import { getIngressClassListApi } from '@/api/workload/cluster-resource'
+  import { createDns1123LabelRules } from '../../utils/k8s-validator'
   interface Props {
     visible: boolean
     dialogType: 'add' | 'edit'
@@ -1274,6 +1416,11 @@
     servicePort: string | number
   }
 
+  interface IngressClassListItem {
+    name: string
+    isDefault?: boolean
+  }
+
   const props = withDefaults(defineProps<Props>(), {
     ingressData: undefined
   })
@@ -1292,6 +1439,7 @@
   const dataLoading = ref(false)
   const yamlContent = ref('')
   const activeAnnotationTab = ref<string>('basic')
+  const activeMetadataCollapse = ref<string[]>(['metadata'])
 
   // 加载状态
   const ingressClassLoading = ref(false)
@@ -1319,7 +1467,8 @@
       servicePort: ''
     } as DefaultBackend,
     tls: [] as TLS[],
-    labels: [] as KeyValue[]
+    labels: [] as KeyValue[],
+    annotations: [] as KeyValue[]
   })
 
   // Annotations - 超时默认值设置为 60
@@ -1355,6 +1504,10 @@
     limitConnections: undefined as number | undefined,
     limitWhitelist: '',
 
+    // 速率限制
+    rateLimit: undefined as number | undefined,
+    rateLimitWindow: '',
+
     proxyConnectTimeout: 60,
     proxyReadTimeout: 60,
     proxySendTimeout: 60,
@@ -1368,14 +1521,16 @@
     proxyBuffersNumber: undefined as number | undefined,
     customHttpErrors: '',
 
+    // 认证配置
+    authType: '',
+    authSecret: '',
+    authRealm: '',
+
     customAnnotations: [] as KeyValue[]
   })
 
   const formRules = {
-    name: [
-      { required: true, message: '请输入 Ingress 名称', trigger: 'blur' },
-      { pattern: /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/, message: '名称格式不正确', trigger: 'blur' }
-    ],
+    name: createDns1123LabelRules(true, 'Ingress 名称'),
     ingressClassName: [{ required: true, message: '请选择 IngressClass', trigger: 'change' }]
   }
 
@@ -1736,6 +1891,14 @@
     formData.value.labels.splice(index, 1)
   }
 
+  const addAnnotation = () => {
+    formData.value.annotations.push({ key: '', value: '' })
+  }
+
+  const removeAnnotation = (index: number) => {
+    formData.value.annotations.splice(index, 1)
+  }
+
   const addCustomAnnotation = () => {
     annotations.value.customAnnotations.push({ key: '', value: '' })
   }
@@ -1814,6 +1977,12 @@
     if (annotations.value.limitWhitelist)
       result[`${prefix}limit-whitelist`] = annotations.value.limitWhitelist
 
+    // 速率限制
+    if (annotations.value.rateLimit)
+      result[`${prefix}limit-rate`] = String(annotations.value.rateLimit)
+    if (annotations.value.rateLimitWindow)
+      result[`${prefix}limit-rate-window`] = annotations.value.rateLimitWindow
+
     if (annotations.value.proxyConnectTimeout && annotations.value.proxyConnectTimeout !== 60)
       result[`${prefix}proxy-connect-timeout`] = String(annotations.value.proxyConnectTimeout)
     if (annotations.value.proxyReadTimeout && annotations.value.proxyReadTimeout !== 60)
@@ -1825,6 +1994,12 @@
       result[`${prefix}ssl-protocols`] = annotations.value.sslProtocols
     if (annotations.value.whitelistSourceRange)
       result[`${prefix}whitelist-source-range`] = annotations.value.whitelistSourceRange
+
+    // 认证配置
+    if (annotations.value.authType) result[`${prefix}auth-type`] = annotations.value.authType
+    if (annotations.value.authSecret) result[`${prefix}auth-secret`] = annotations.value.authSecret
+    if (annotations.value.authRealm) result[`${prefix}auth-realm`] = annotations.value.authRealm
+
     if (annotations.value.websocketServices)
       result[`${prefix}websocket-services`] = annotations.value.websocketServices
     if (annotations.value.clientBodyBufferSize)
@@ -1837,6 +2012,11 @@
       result[`${prefix}custom-http-errors`] = annotations.value.customHttpErrors
 
     annotations.value.customAnnotations.forEach((anno) => {
+      if (anno.key && anno.value) result[anno.key.trim()] = anno.value
+    })
+
+    // 添加用户自定义的 annotations（从表单中的 annotations 字段）
+    formData.value.annotations.forEach((anno) => {
       if (anno.key && anno.value) result[anno.key.trim()] = anno.value
     })
 
@@ -1892,6 +2072,11 @@
       annotations.value.limitConnections = parseInt(annos[`${prefix}limit-connections`])
     annotations.value.limitWhitelist = annos[`${prefix}limit-whitelist`] || ''
 
+    // 速率限制
+    if (annos[`${prefix}limit-rate`])
+      annotations.value.rateLimit = parseInt(annos[`${prefix}limit-rate`])
+    annotations.value.rateLimitWindow = annos[`${prefix}limit-rate-window`] || ''
+
     annotations.value.proxyConnectTimeout = annos[`${prefix}proxy-connect-timeout`]
       ? parseInt(annos[`${prefix}proxy-connect-timeout`])
       : 60
@@ -1904,6 +2089,12 @@
 
     annotations.value.sslProtocols = annos[`${prefix}ssl-protocols`] || ''
     annotations.value.whitelistSourceRange = annos[`${prefix}whitelist-source-range`] || ''
+
+    // 认证配置
+    annotations.value.authType = annos[`${prefix}auth-type`] || ''
+    annotations.value.authSecret = annos[`${prefix}auth-secret`] || ''
+    annotations.value.authRealm = annos[`${prefix}auth-realm`] || ''
+
     annotations.value.websocketServices = annos[`${prefix}websocket-services`] || ''
     annotations.value.clientBodyBufferSize = annos[`${prefix}client-body-buffer-size`] || ''
     annotations.value.proxyBufferSize = annos[`${prefix}proxy-buffer-size`] || ''
@@ -1937,11 +2128,16 @@
       'limit-rpm',
       'limit-connections',
       'limit-whitelist',
+      'limit-rate',
+      'limit-rate-window',
       'proxy-connect-timeout',
       'proxy-read-timeout',
       'proxy-send-timeout',
       'ssl-protocols',
       'whitelist-source-range',
+      'auth-type',
+      'auth-secret',
+      'auth-realm',
       'websocket-services',
       'client-body-buffer-size',
       'proxy-buffer-size',
@@ -1949,6 +2145,13 @@
       'custom-http-errors'
     ].map((k) => `${prefix}${k}`)
 
+    // 将所有 annotations 解析到 formData.annotations（包括已知和未知的）
+    formData.value.annotations = Object.entries(annos).map(([key, value]) => ({
+      key,
+      value
+    }))
+
+    // 同时保留原有的 customAnnotations 逻辑（仅包含未知的 nginx annotations）
     Object.entries(annos).forEach(([key, value]) => {
       if (!knownKeys.includes(key)) {
         annotations.value.customAnnotations.push({ key, value })
@@ -2123,6 +2326,7 @@
       formData.value.labels = objectToArray(obj.metadata?.labels)
 
       annotations.value.customAnnotations = []
+      formData.value.annotations = []
 
       if (obj.metadata?.annotations) {
         parseAnnotations(obj.metadata.annotations)
@@ -2162,7 +2366,7 @@
       yamlContent.value = yamlStr
       yamlToForm(yamlStr)
     } catch (error: any) {
-      console.error('❌ [loadIngressYAML] 加载失败:', error)
+      console.error('加载 Ingress 失败:', error)
       emit('close')
     } finally {
       dataLoading.value = false
@@ -2200,6 +2404,8 @@
   })
 
   watch(editMode, (newMode, oldMode) => {
+    if (dataLoading.value) return
+
     if (newMode === 'yaml' && oldMode === 'form') {
       formToYaml()
     } else if (newMode === 'form' && oldMode === 'yaml') {
@@ -2243,7 +2449,7 @@
     if (editMode.value === 'form') {
       try {
         await formRef.value?.validate()
-      } catch (error) {
+      } catch {
         return
       }
 
@@ -2299,8 +2505,6 @@
 
       emit('success')
       emit('close')
-    } catch (error: any) {
-      console.error('提交失败:', error)
     } finally {
       submitting.value = false
     }
@@ -2322,7 +2526,8 @@
         servicePort: ''
       },
       tls: [],
-      labels: []
+      labels: [],
+      annotations: []
     }
     annotations.value = {
       useRegex: false,
@@ -2351,11 +2556,16 @@
       limitRpm: undefined,
       limitConnections: undefined,
       limitWhitelist: '',
+      rateLimit: undefined,
+      rateLimitWindow: '',
       proxyConnectTimeout: 60,
       proxyReadTimeout: 60,
       proxySendTimeout: 60,
       sslProtocols: '',
       whitelistSourceRange: '',
+      authType: '',
+      authSecret: '',
+      authRealm: '',
       websocketServices: '',
       clientBodyBufferSize: '',
       proxyBufferSize: '',
@@ -2418,11 +2628,10 @@
 
   .form-section {
     margin-bottom: 16px;
-    padding: 16px;
-    background: #ffffff;
-    border-radius: 8px;
+    padding: 12px 16px;
+    background: #fafafa;
+    border-radius: 4px;
     border: 1px solid #e4e7ed;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 
     .section-header {
       display: flex;
@@ -2458,21 +2667,142 @@
   }
 
   .rules-container,
-  .tls-list,
-  .labels-list {
+  .tls-list {
     display: flex;
     flex-direction: column;
     gap: 12px;
     margin-bottom: 8px;
   }
 
+  // 标签和注解折叠面板样式
+  .metadata-collapse {
+    border: none;
+    background: transparent;
+
+    :deep(.el-collapse-item) {
+      background: #fff;
+      border: 1px solid #dcdfe6;
+      border-radius: 4px;
+      overflow: hidden;
+
+      &.is-active {
+        border-color: #409eff;
+      }
+    }
+
+    :deep(.el-collapse-item__header) {
+      height: 48px;
+      line-height: 48px;
+      background: #f5f7fa;
+      border-bottom: 1px solid #e4e7ed;
+      padding: 0 16px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #303133;
+      transition: all 0.3s;
+
+      &:hover {
+        background: #ecf5ff;
+      }
+
+      .el-collapse-item__arrow {
+        margin-right: 8px;
+        color: #909399;
+        transition: transform 0.3s;
+      }
+
+      &.is-active {
+        .el-collapse-item__arrow {
+          transform: rotate(90deg);
+          color: #409eff;
+        }
+      }
+    }
+
+    :deep(.el-collapse-item__wrap) {
+      background: #fff;
+      border-bottom: none;
+    }
+
+    :deep(.el-collapse-item__content) {
+      padding: 16px 20px;
+    }
+
+    .collapse-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+
+      svg {
+        color: #409eff;
+      }
+
+      .optional-mark {
+        margin-left: 4px;
+        font-size: 11px;
+        font-weight: 400;
+        color: #909399;
+        background: #f4f4f5;
+        padding: 2px 6px;
+        border-radius: 2px;
+      }
+    }
+  }
+
+  .metadata-section {
+    margin-bottom: 16px;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+
+    .metadata-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+
+      .metadata-label {
+        font-size: 13px;
+        font-weight: 500;
+        color: #606266;
+      }
+    }
+
+    .metadata-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .metadata-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: #fafafa;
+      border-radius: 4px;
+      border: 1px solid #e4e7ed;
+      transition: border-color 0.2s;
+
+      &:hover {
+        border-color: #409eff;
+      }
+
+      .separator {
+        color: #909399;
+        font-weight: 500;
+        flex-shrink: 0;
+      }
+    }
+  }
+
   .rule-card,
   .tls-item {
     background: #f8f9fa;
-    border-radius: 8px;
+    border-radius: 4px;
     border: 1px solid #e4e7ed;
     overflow: hidden;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
   }
 
   .rule-card-header,
@@ -2481,8 +2811,9 @@
     align-items: center;
     justify-content: space-between;
     padding: 10px 14px;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: white;
+    background: #f5f7fa;
+    border-bottom: 1px solid #e4e7ed;
+    color: #303133;
     font-weight: 600;
     font-size: 13px;
   }
@@ -2515,7 +2846,7 @@
     margin-top: 8px;
     padding: 8px 12px;
     background: #f0f9ff;
-    border-radius: 6px;
+    border-radius: 4px;
     border: 1px solid #bfdbfe;
     font-size: 12px;
     color: #1e40af;
@@ -2534,7 +2865,7 @@
     margin-top: 8px;
     padding: 8px 12px;
     background: #fef2f2;
-    border-radius: 6px;
+    border-radius: 4px;
     border: 1px solid #fecaca;
     font-size: 12px;
     color: #dc2626;
@@ -2574,7 +2905,7 @@
 
   .path-card {
     background: #fafafa;
-    border-radius: 6px;
+    border-radius: 4px;
     border: 1px solid #e4e7ed;
     overflow: hidden;
     margin-bottom: 10px;
@@ -2644,13 +2975,12 @@
     gap: 8px;
     padding: 14px;
     background: #fafbfc;
-    border-radius: 6px;
+    border-radius: 4px;
     border: 1px solid #e5e7eb;
     transition: all 0.2s;
 
     &:hover {
       border-color: #d0d3d9;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
     }
   }
 
@@ -2698,7 +3028,7 @@
     gap: 10px;
     padding: 12px;
     background: #fafbfc;
-    border-radius: 6px;
+    border-radius: 4px;
     border: 1px solid #e4e7ed;
 
     .separator {
@@ -2757,7 +3087,7 @@
   :deep(.el-alert) {
     padding: 10px 14px;
     font-size: 12px;
-    border-radius: 6px;
+    border-radius: 4px;
 
     .el-alert__title {
       font-size: 12px;

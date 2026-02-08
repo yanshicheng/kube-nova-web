@@ -513,8 +513,14 @@
     return timestamp ? dayjs(timestamp).format('YYYY-MM-DD HH:mm:ss') : '-'
   }
 
-  // 加载服务摘要信息
+  /**
+   * 加载服务摘要信息
+   * 添加防重复加载机制：如果正在加载中则直接返回
+   */
   const loadSummary = async () => {
+    // 防止重复加载
+    if (loadingSummary.value) return
+
     if (!props.application?.id || !props.workspace || !props.cluster) {
       console.warn('[BasicInfo] 缺少必要参数，无法加载摘要信息')
       return
@@ -548,6 +554,7 @@
       await navigator.clipboard.writeText(text)
       ElMessage.success('已复制到剪贴板')
     } catch {
+      // 复制失败时静默处理
     } finally {
       setTimeout(() => {
         copyingAddress.value = ''
@@ -593,7 +600,11 @@
     }
   }
 
-  // 监听 application 变化
+  /**
+   * 监听 application 变化
+   * 更新表单数据并重新加载摘要
+   * 由于 loadSummary 内部有防重复机制，不会导致重复请求
+   */
   watch(
     () => props.application,
     (newApp) => {
@@ -603,16 +614,24 @@
     { deep: true }
   )
 
-  // 监听刷新触发器
+  /**
+   * 监听 refreshTrigger 变化
+   * 只在 refreshTrigger 真正变化且大于0时才触发刷新
+   */
   watch(
     () => props.refreshTrigger,
-    (newVal) => {
-      if (newVal > 0) {
+    (newVal, oldVal) => {
+      // 只有当值真正变化且新值大于0时才刷新，避免与 onMounted 重复
+      if (newVal > 0 && newVal !== oldVal) {
         loadSummary()
       }
     }
   )
 
+  /**
+   * 组件挂载时加载数据
+   * 由于 loadSummary 内部有防重复机制，即使 watch 也触发也不会重复请求
+   */
   onMounted(() => {
     loadSummary()
   })

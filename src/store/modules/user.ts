@@ -12,6 +12,7 @@ import { LanguageEnum } from '@/enums/appEnum'
 import { router } from '@/router'
 import { useSettingStore } from './setting'
 import { useWorktabStore } from './worktab'
+import { usePlatformStore } from './platform'
 import { AppRouteRecord } from '@/types/router'
 import { setPageTitle } from '@/utils/router'
 import { resetRouterState } from '@/router/guards/beforeEach'
@@ -47,6 +48,10 @@ function clearAllPageStorage(): void {
     'cluster-resource-selected-cluster',
     'cluster-resource-active-tab',
 
+    // 集群节点管理页面
+    'cluster-node-selected-cluster',
+    'cluster-node-view-mode',
+
     // 应用管理页面
     'app-mgmt-selected-cluster',
     'app-mgmt-selected-workspace',
@@ -79,7 +84,11 @@ function clearAllPageStorage(): void {
     'project_resource_pool_selected_project_id',
     'repositories-view-mode',
     'project_resource_pool_view_mode',
-    'kube_nova_demo_dialog_shown'
+    'kube_nova_demo_dialog_shown',
+
+    // NetworkPolicy 管理页面
+    'networkpolicy-selected-cluster',
+    'networkpolicy-selected-workspace'
   ]
 
   // 批量清理所有存储键
@@ -97,6 +106,18 @@ function clearAllPageStorage(): void {
     try {
       // 清理应用管理页面的动态状态
       if (key.startsWith('art-app-management-')) {
+        localStorage.removeItem(key)
+      }
+      // 清理镜像仓库视图模式缓存
+      if (key.startsWith('repo-')) {
+        localStorage.removeItem(key)
+      }
+      // 清理监控相关缓存
+      if (key.startsWith('monitor-')) {
+        localStorage.removeItem(key)
+      }
+      // 清理图表时间范围缓存
+      if (key.endsWith('-time-range')) {
         localStorage.removeItem(key)
       }
     } catch (error) {
@@ -271,6 +292,10 @@ export const useUserStore = defineStore(
       worktabStore.opened = []
       worktabStore.current = {}
       worktabStore.keepAliveExclude = []
+
+      // 清理平台状态
+      const platformStore = usePlatformStore()
+      platformStore.clearPlatformState()
 
       // 清空用户信息
       info.value = {}

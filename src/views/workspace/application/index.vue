@@ -14,6 +14,7 @@
             placeholder="选择集群"
             clearable
             size="default"
+            filterable
             :disabled="!selectedProject"
             :loading="loadingClusters"
             @change="handleClusterChange"
@@ -29,9 +30,6 @@
             >
               <div class="cluster-option">
                 <span class="option-name">{{ cluster.clusterName }}</span>
-                <span class="option-meta">
-                  CPU {{ cluster.cpuCapacity }}核 · 内存 {{ cluster.memCapacity }}GB
-                </span>
               </div>
             </ElOption>
           </ElSelect>
@@ -54,6 +52,7 @@
             size="default"
             :disabled="!managementStore.selectedClusterId"
             :loading="loadingWorkspaces"
+            filterable
             @change="handleWorkspaceChange"
             @clear="handleWorkspaceClear"
             popper-class="workspace-dropdown"
@@ -169,16 +168,16 @@
             @click="handleCreate"
           />
         </ElTooltip>
-        <ElTooltip content="刷新数据" placement="bottom">
-          <ElButton
-            :icon="RefreshCw"
-            circle
-            size="default"
-            :disabled="!managementStore.selectedWorkspace"
-            :loading="loadingApplications"
-            @click="handleRefresh"
-          />
-        </ElTooltip>
+        <!--        <ElTooltip content="刷新数据" placement="bottom">-->
+        <!--          <ElButton-->
+        <!--            :icon="RefreshCw"-->
+        <!--            circle-->
+        <!--            size="default"-->
+        <!--            :disabled="!managementStore.selectedWorkspace"-->
+        <!--            :loading="loadingApplications"-->
+        <!--            @click="handleRefresh"-->
+        <!--          />-->
+        <!--        </ElTooltip>-->
       </div>
     </div>
 
@@ -241,7 +240,7 @@
                   />
                 </ElTabPane>
 
-                <ElTabPane label="服务管理" name="service">
+                <ElTabPane v-if="!isCronJob" label="服务管理" name="service">
                   <ServiceManagement
                     v-if="loadedTabs.service"
                     :application="managementStore.selectedApplication"
@@ -251,7 +250,7 @@
                   />
                 </ElTabPane>
 
-                <ElTabPane label="Ingress管理" name="ingress">
+                <ElTabPane v-if="!isCronJob" label="Ingress管理" name="ingress">
                   <IngressManagement
                     v-if="loadedTabs.ingress"
                     :application="managementStore.selectedApplication"
@@ -260,7 +259,7 @@
                     :refresh-trigger="refreshTriggers.ingress"
                   />
                 </ElTabPane>
-                <ElTabPane label="Flagger 发布" name="flagger">
+                <ElTabPane v-if="!isCronJob" label="Flagger 发布" name="flagger">
                   <FlaggerManagement
                     v-if="loadedTabs.flagger"
                     :application="managementStore.selectedApplication"
@@ -419,6 +418,12 @@
   const normalizeResourceType = (type: string): string => {
     return type?.toLowerCase() || ''
   }
+
+  // 检查当前应用是否为 cronjob 类型
+  const isCronJob = computed(() => {
+    if (!managementStore.selectedApplication) return false
+    return normalizeResourceType(managementStore.selectedApplication.resourceType) === 'cronjob'
+  })
 
   // 懒加载标记，每个 tab 只有点击过才会加载
   const loadedTabs = ref({
@@ -600,14 +605,18 @@
 
       // 只在初始化时恢复缓存的集群
       if (isInitializing.value) {
-        const savedClusterId = loadFromStorage(STORAGE_KEY_CLUSTER)
+        // 优先使用 store 中的 ID，其次使用 localStorage
+        const savedClusterId =
+          managementStore.selectedClusterId || loadFromStorage(STORAGE_KEY_CLUSTER)
         if (savedClusterId && typeof savedClusterId === 'number') {
           const cluster = clusters.value.find((c) => c.id === savedClusterId)
           if (cluster) {
             // 静默设置，不触发watch
             managementStore.setCluster(cluster, true)
+            saveToStorage(STORAGE_KEY_CLUSTER, cluster.id)
           } else {
             console.warn('缓存的集群不存在，清空选择')
+            managementStore.setCluster(null, true)
             saveToStorage(STORAGE_KEY_CLUSTER, null)
             saveToStorage(STORAGE_KEY_WORKSPACE, null)
             saveToStorage(STORAGE_KEY_APPLICATION, null)
@@ -627,23 +636,31 @@
   const handleClusterChange = async (clusterId: number | null) => {
     saveToStorage(STORAGE_KEY_CLUSTER, clusterId)
 
+    // 【修复】切换或更换集群时，先清空工作空间和服务
+    managementStore.setWorkspace(null)
+    managementStore.setApplication(null)
+    workspaces.value = []
+    applications.value = []
+    resetLoadedTabs()
+
+    saveToStorage(STORAGE_KEY_WORKSPACE, null)
+    saveToStorage(STORAGE_KEY_APPLICATION, null)
+    saveToStorage(STORAGE_KEY_TAB, null)
+
     if (clusterId) {
       const cluster = clusters.value.find((c) => c.id === clusterId)
       if (cluster) {
         managementStore.setCluster(cluster)
-        resetLoadedTabs()
         await loadWorkspaces()
       }
-    } else {
-      saveToStorage(STORAGE_KEY_WORKSPACE, null)
-      saveToStorage(STORAGE_KEY_APPLICATION, null)
-      saveToStorage(STORAGE_KEY_TAB, null)
     }
   }
 
   // 清空集群
   const handleClusterClear = () => {
     managementStore.setCluster(null)
+    managementStore.setWorkspace(null)
+    managementStore.setApplication(null)
     workspaces.value = []
     applications.value = []
     resetLoadedTabs()
@@ -675,14 +692,18 @@
 
       // 只在初始化时恢复缓存的工作空间
       if (isInitializing.value) {
-        const savedWorkspaceId = loadFromStorage(STORAGE_KEY_WORKSPACE)
+        // 优先使用 store 中的 ID，其次使用 localStorage
+        const savedWorkspaceId =
+          managementStore.selectedWorkspaceId || loadFromStorage(STORAGE_KEY_WORKSPACE)
         if (savedWorkspaceId && typeof savedWorkspaceId === 'number') {
           const workspace = workspaces.value.find((w) => w.id === savedWorkspaceId)
           if (workspace) {
             // 静默设置，不触发watch
             managementStore.setWorkspace(workspace, true)
+            saveToStorage(STORAGE_KEY_WORKSPACE, workspace.id)
           } else {
             console.warn('缓存的工作空间不存在，清空选择')
+            managementStore.setWorkspace(null, true)
             saveToStorage(STORAGE_KEY_WORKSPACE, null)
             saveToStorage(STORAGE_KEY_APPLICATION, null)
             saveToStorage(STORAGE_KEY_TAB, null)
@@ -698,25 +719,33 @@
   }
 
   // 工作空间切换
-  const handleWorkspaceChange = (workspaceId: number | null) => {
+  const handleWorkspaceChange = async (workspaceId: number | null) => {
     saveToStorage(STORAGE_KEY_WORKSPACE, workspaceId)
+
+    // 【修复】切换或更换工作空间时，先清空服务
+    managementStore.setApplication(null)
+    applications.value = []
+    resetLoadedTabs()
+
+    saveToStorage(STORAGE_KEY_APPLICATION, null)
+    saveToStorage(STORAGE_KEY_TAB, null)
 
     if (workspaceId) {
       const workspace = workspaces.value.find((w) => w.id === workspaceId)
       if (workspace) {
-        managementStore.setWorkspace(workspace)
-        resetLoadedTabs()
-        loadApplications()
+        // 使用 silent=true 避免触发额外的 watch
+        managementStore.setWorkspace(workspace, true)
+        await loadApplications()
       }
     } else {
-      saveToStorage(STORAGE_KEY_APPLICATION, null)
-      saveToStorage(STORAGE_KEY_TAB, null)
+      managementStore.setWorkspace(null)
     }
   }
 
   // 清空工作空间
   const handleWorkspaceClear = () => {
     managementStore.setWorkspace(null)
+    managementStore.setApplication(null)
     applications.value = []
     resetLoadedTabs()
 

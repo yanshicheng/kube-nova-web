@@ -230,12 +230,11 @@
         page: pagination.current,
         pageSize: pagination.size,
         username: searchKeyword.value || undefined,
-        nickname: searchKeyword.value || undefined,
+        nickname: searchKeyword.value || undefined
       })
       allUsers.value = response.items || []
       pagination.total = response.total || 0
     } catch (error) {
-      console.error('获取用户列表失败:', error)
       allUsers.value = []
     } finally {
       loading.value = false
@@ -271,7 +270,6 @@
         })
       }
     } catch (error) {
-      console.error('获取项目成员失败:', error)
       currentMemberIds.value = []
       selectedUserIds.value = []
     }

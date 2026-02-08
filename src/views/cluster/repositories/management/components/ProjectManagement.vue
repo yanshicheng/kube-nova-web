@@ -343,7 +343,6 @@
 
   // 查看项目 - 跳转到制品管理页面，传递 registryUrl 和 registryName
   const handleViewProject = (project: RegistryProject) => {
-
     // 验证必需参数
     if (!props.registryUrl) {
       return
@@ -378,7 +377,7 @@
 
   // 绑定成功
   const handleBindSuccess = () => {
-    ElMessage.success('绑定成功')
+    // ElMessage.success('绑定成功')
     fetchProjects()
   }
 

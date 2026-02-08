@@ -76,8 +76,6 @@
       )
 
       emit('search', params)
-    } catch (error) {
-      console.error('搜索失败:', error)
-    }
+    } catch (error) {}
   }
 </script>

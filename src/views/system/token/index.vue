@@ -127,9 +127,7 @@
       ElMessage.success('删除成功')
       refreshData()
     } catch (error: any) {
-      if (error !== 'cancel') {
-        console.error('删除失败:', error)
-      }
+      // 用户取消操作
     } finally {
       if (loadingRef) loadingRef.value = false
     }
@@ -154,8 +152,6 @@
       const response = await searchTokenApi(params)
       data.value = response.items || []
       pagination.value.total = response.total || 0
-    } catch (error) {
-      console.error('获取Token列表失败:', error)
     } finally {
       loading.value = false
     }
@@ -228,9 +224,7 @@
       selectedRows.value = []
       refreshData()
     } catch (error: any) {
-      if (error !== 'cancel') {
-        console.error('批量删除失败:', error)
-      }
+      // 用户取消操作
     } finally {
       batchDeleteLoading.value = false
     }

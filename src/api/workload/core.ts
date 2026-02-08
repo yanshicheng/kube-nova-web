@@ -1518,16 +1518,13 @@ export async function getRoleBindingAssociationApi(params: ClusterNamespaceResou
   })
 }
 
-
-
 export async function getNamespaceConfigMapApi(clusterUuid: string, namespace: string) {
   return request.get<string[]>({
     url: `${CONFIG_BASE_PATH}/${clusterUuid}/${namespace}/configmaps`
   })
 }
 
-
-export async function getNamespaceSecretMapApi(clusterUuid: string, namespace:  string) {
+export async function getNamespaceSecretMapApi(clusterUuid: string, namespace: string) {
   return request.get<string[]>({
     url: `${CONFIG_BASE_PATH}/${clusterUuid}/${namespace}/secrets`
   })

@@ -9,7 +9,6 @@
     @closed="handleClosed"
   >
     <div class="log-viewer-container">
-      <!-- 🔥 核心工具栏 - 更紧凑 -->
       <div class="log-toolbar-main">
         <!-- 容器选择 -->
         <div class="control-item">
@@ -78,9 +77,7 @@
         <!-- 弹性空间 -->
         <div style="flex: 1"></div>
 
-        <!-- 🔥 主操作按钮区域 -->
         <div class="main-actions">
-          <!-- 加载日志 / 停止加载 -->
           <ElButton
             v-if="!isStreaming && autoRefreshInterval === 0"
             type="primary"
@@ -147,16 +144,12 @@
         </div>
       </div>
 
-      <!-- 🔥 高级选项面板 - 可折叠 -->
       <transition name="slide-down">
         <div v-if="showAdvanced" class="log-toolbar-advanced">
           <div class="advanced-content">
             <!-- 时间范围 -->
             <div class="control-item">
-              <label class="control-label">
-                <Clock :size="13" />
-                时间
-              </label>
+              <label class="control-label"> 时间 </label>
               <ElSelect
                 v-model="logOptions.sinceSeconds"
                 placeholder="时间范围"
@@ -176,10 +169,7 @@
 
             <!-- 自动刷新间隔 -->
             <div class="control-item" v-if="!isStreaming">
-              <label class="control-label">
-                <RefreshCw :size="13" />
-                刷新
-              </label>
+              <label class="control-label"> 刷新 </label>
               <ElSelect
                 v-model="autoRefreshInterval"
                 placeholder="刷新间隔"
@@ -195,20 +185,13 @@
             </div>
 
             <!-- 选项开关 -->
-            <ElCheckbox v-model="logOptions.timestamps" border size="small">
-              <Clock :size="12" style="margin-right: 4px" />
-              时间戳
-            </ElCheckbox>
+            <ElCheckbox v-model="logOptions.timestamps" border size="small"> 时间戳 </ElCheckbox>
 
             <ElCheckbox v-model="logOptions.previous" border size="small" :disabled="isStreaming">
-              <RotateCcw :size="12" style="margin-right: 4px" />
               上次实例
             </ElCheckbox>
 
-            <ElCheckbox v-model="autoScroll" border size="small">
-              <ScrollText :size="12" style="margin-right: 4px" />
-              自动滚动
-            </ElCheckbox>
+            <ElCheckbox v-model="autoScroll" border size="small"> 自动滚动 </ElCheckbox>
 
             <!-- 清空按钮 -->
             <ElButton :icon="Trash2" size="small" @click="handleClear"> 清空 </ElButton>
@@ -283,43 +266,52 @@
         </div>
       </div>
 
-      <!-- 🔥 日志内容 - 优化高度 -->
-      <div class="log-content-wrapper">
-        <ElScrollbar ref="logScrollbarRef" :height="logHeight" @scroll="handleScroll">
-          <div
-            class="log-content"
-            :class="{ 'wrap-lines': wrapLines }"
-            v-loading="loadingLogs"
-            element-loading-text="加载日志中..."
-          >
-            <div
-              v-for="(log, index) in displayLogs"
-              :key="index"
-              class="log-line"
-              :class="{
-                highlight: log.highlight,
-                'current-match': currentMatchIndex === log.matchIndex
-              }"
-              @click="handleLineClick(index)"
-            >
-              <span class="line-number">{{ log.lineNumber }}</span>
-              <span v-if="log.timestamp" class="line-timestamp">{{ log.timestamp }}</span>
-              <span class="line-content" v-html="log.html" />
-            </div>
-            <div v-if="!logLines.length && !loadingLogs" class="log-empty">
-              <FileText :size="40" />
-              <p>暂无日志数据</p>
-              <p class="empty-tip">请选择容器并点击"加载日志"或"实时日志"</p>
-            </div>
+      <div
+        ref="logScrollContainerRef"
+        class="log-content-wrapper"
+        :class="{ 'wrap-mode': wrapLines }"
+        :style="{ height: logHeight }"
+        @scroll="handleScroll"
+      >
+        <div
+          class="log-content"
+          v-loading="loadingLogs"
+          element-loading-text="加载日志中..."
+          element-loading-background="rgba(30, 30, 30, 0.8)"
+        >
+          <table v-if="logLines.length" class="log-table">
+            <tbody>
+              <tr
+                v-for="(log, index) in displayLogs"
+                :key="index"
+                class="log-line"
+                :class="{
+                  highlight: log.highlight,
+                  'current-match': currentMatchIndex === log.matchIndex
+                }"
+                @click="handleLineClick(index)"
+              >
+                <td class="line-number">{{ log.lineNumber }}</td>
+                <td v-if="logOptions.timestamps && log.timestamp" class="line-timestamp">{{
+                  log.timestamp
+                }}</td>
+                <td class="line-content" v-html="log.html"></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div v-if="!logLines.length && !loadingLogs" class="log-empty">
+            <FileText :size="40" />
+            <p>暂无日志数据</p>
+            <p class="empty-tip">请选择容器并点击"加载日志"或"实时日志"</p>
           </div>
-        </ElScrollbar>
+        </div>
       </div>
     </div>
   </ElDialog>
 </template>
 
 <script setup lang="ts">
-  // ... 所有的 script 内容保持不变
   import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
   import { ElMessage } from 'element-plus'
   import {
@@ -413,7 +405,7 @@
 
   const logOptions = ref({
     tailLines: 1000,
-    timestamps: true,
+    timestamps: false,
     previous: false,
     sinceSeconds: 0
   })
@@ -445,7 +437,7 @@
   const wrapLines = ref(false)
   const downloadingLog = ref(false)
 
-  const logScrollbarRef = ref()
+  const logScrollContainerRef = ref<HTMLElement | null>(null)
   const userScrolling = ref(false)
 
   interface LogLine {
@@ -767,7 +759,6 @@
   }
 
   function handleStreamClose(event: CloseEvent) {
-
     if (wsCloseRequested.value) {
     } else if (event.code === 1000) {
     } else if (event.code === 1006) {
@@ -782,7 +773,6 @@
   }
 
   function handleStopStream() {
-
     wsCloseRequested.value = true
 
     if (ws) {
@@ -877,23 +867,23 @@
     const lineIndex = filteredIndices.value[currentMatchIndex.value]
     const lineElement = document.querySelectorAll('.log-line')[lineIndex] as HTMLElement
 
-    if (lineElement && logScrollbarRef.value) {
+    if (lineElement && logScrollContainerRef.value) {
       lineElement.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }
   }
 
   function scrollToBottom() {
-    if (logScrollbarRef.value) {
-      const scrollbar = logScrollbarRef.value
-      scrollbar.setScrollTop(scrollbar.wrapRef.scrollHeight)
+    if (logScrollContainerRef.value) {
+      const container = logScrollContainerRef.value
+      container.scrollTop = container.scrollHeight
     }
   }
 
   function handleScroll() {
-    if (!logScrollbarRef.value) return
+    if (!logScrollContainerRef.value) return
 
-    const scrollbar = logScrollbarRef.value
-    const { scrollTop, scrollHeight, clientHeight } = scrollbar.wrapRef
+    const container = logScrollContainerRef.value
+    const { scrollTop, scrollHeight, clientHeight } = container
 
     const isAtBottom = scrollHeight - scrollTop - clientHeight < 10
 
@@ -904,11 +894,9 @@
     }
   }
 
-  function handleLineClick(index: number) {
-  }
+  function handleLineClick(index: number) {}
 
   function handleClosed() {
-
     handleStopStream()
     stopAutoRefresh()
 
@@ -919,7 +907,6 @@
     containerData.value = null
     showAdvanced.value = false
     autoRefreshInterval.value = 0
-
   }
 
   watch(
@@ -965,16 +952,16 @@
     .log-viewer-container {
       display: flex;
       flex-direction: column;
-      gap: 8px; // 🔥 从 10px 改为 8px
+      gap: 8px;
       height: 100%;
     }
 
     .log-toolbar-main {
       display: flex;
       align-items: center;
-      gap: 8px; // 🔥 从 10px 改为 8px
+      gap: 8px;
       flex-wrap: wrap;
-      padding: 10px; // 🔥 从 12px 改为 10px
+      padding: 10px;
       background: #f9fafb;
       border-radius: 6px;
 
@@ -1029,7 +1016,7 @@
     }
 
     .log-toolbar-advanced {
-      padding: 10px; // 🔥 从 12px 改为 10px
+      padding: 10px;
       background: #f5f7fa;
       border-radius: 6px;
       overflow: hidden;
@@ -1037,7 +1024,7 @@
       .advanced-content {
         display: flex;
         align-items: center;
-        gap: 8px; // 🔥 从 10px 改为 8px
+        gap: 8px;
         flex-wrap: wrap;
 
         .control-item {
@@ -1075,7 +1062,7 @@
     .log-search-bar {
       display: flex;
       align-items: center;
-      gap: 8px; // 🔥 从 10px 改为 8px
+      gap: 8px;
 
       .search-stats {
         display: flex;
@@ -1091,7 +1078,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 5px 10px; // 🔥 从 6px 12px 改为 5px 10px
+      padding: 5px 10px;
       background: #f5f7fa;
       border-radius: 4px;
       font-size: 12px;
@@ -1101,7 +1088,7 @@
       .status-right {
         display: flex;
         align-items: center;
-        gap: 10px; // 🔥 从 12px 改为 10px
+        gap: 10px;
       }
 
       .status-item {
@@ -1133,38 +1120,93 @@
     }
 
     .log-content-wrapper {
-      flex: 1;
       border: 1px solid #dcdfe6;
       border-radius: 6px;
-      overflow: hidden;
       background: #1e1e1e;
+      overflow: auto !important;
+
+      &::-webkit-scrollbar {
+        width: 12px;
+        height: 12px;
+      }
+
+      &::-webkit-scrollbar-track {
+        background: #2d2d2d;
+        border-radius: 6px;
+      }
+
+      &::-webkit-scrollbar-thumb {
+        background: #5a5a5a;
+        border-radius: 6px;
+        border: 2px solid #2d2d2d;
+
+        &:hover {
+          background: #6a6a6a;
+        }
+      }
+
+      &::-webkit-scrollbar-corner {
+        background: #2d2d2d;
+      }
 
       .log-content {
-        padding: 10px 8px 8px 8px; // 🔥 优化内边距
+        display: inline-block;
+        min-width: 100%;
+        padding: 8px;
         font-family: 'SF Mono', Monaco, Consolas, 'Courier New', monospace;
         font-size: 12px;
-        line-height: 1.5;
+        line-height: 1.6;
         color: #d4d4d4;
+      }
 
-        &.wrap-lines {
-          .line-content {
-            white-space: pre-wrap;
-            word-break: break-all;
-          }
+      &.wrap-mode {
+        overflow-x: hidden !important; /* 换行模式下隐藏水平滚动 */
+
+        .log-content {
+          display: block;
+          width: 100%;
         }
 
+        .log-table {
+          table-layout: fixed;
+          width: 100%;
+
+          .line-number {
+            width: 50px;
+            min-width: 50px;
+            max-width: 50px;
+          }
+
+          .line-timestamp {
+            width: 210px;
+            min-width: 210px;
+            max-width: 210px;
+          }
+
+          .line-content {
+            width: auto;
+            white-space: pre-wrap !important;
+            word-break: break-all !important;
+            overflow-wrap: break-word !important;
+          }
+        }
+      }
+
+      .log-table {
+        border-collapse: collapse;
+        border-spacing: 0;
+        white-space: nowrap;
+
         .log-line {
-          display: flex;
-          padding: 1px 0;
-          transition: background-color 0.2s;
           cursor: pointer;
+          transition: background-color 0.15s;
 
           &:hover {
             background: rgba(255, 255, 255, 0.05);
           }
 
           &.highlight {
-            background: rgba(255, 235, 59, 0.1);
+            background: rgba(255, 235, 59, 0.15);
 
             :deep(mark) {
               background: #ffeb3b;
@@ -1176,68 +1218,71 @@
           }
 
           &.current-match {
-            background: rgba(33, 150, 243, 0.2);
-            border-left: 2px solid #2196f3;
-            padding-left: 8px;
+            background: rgba(33, 150, 243, 0.25);
+
+            .line-number {
+              border-left: 3px solid #2196f3;
+              padding-left: 9px;
+            }
+          }
+
+          td {
+            padding: 2px 0;
+            vertical-align: top;
           }
 
           .line-number {
-            display: inline-block;
             min-width: 50px;
+            padding-left: 12px;
             padding-right: 12px;
             text-align: right;
             color: #858585;
             user-select: none;
-            flex-shrink: 0;
             font-size: 11px;
           }
 
           .line-timestamp {
-            display: inline-block;
-            min-width: 190px;
-            padding-right: 12px;
+            min-width: 210px;
+            padding-right: 16px;
             color: #4ec9b0;
             user-select: none;
-            flex-shrink: 0;
             font-size: 11px;
           }
 
           .line-content {
-            flex: 1;
+            padding-right: 20px;
             white-space: pre;
-            overflow-x: auto;
           }
         }
+      }
 
-        .log-empty {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          height: 460px;
-          color: #909399;
+      .log-empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 400px;
+        color: #909399;
 
-          p {
-            margin: 12px 0 6px;
-            font-size: 14px;
-          }
+        p {
+          margin: 12px 0 6px;
+          font-size: 14px;
+        }
 
-          .empty-tip {
-            font-size: 12px;
-            color: #c0c4cc;
-          }
+        .empty-tip {
+          font-size: 12px;
+          color: #c0c4cc;
         }
       }
     }
 
     :deep(.el-dialog__header) {
       border-bottom: 1px solid #e4e7ed;
-      padding: 12px 16px; // 🔥 从 14px 20px 改为 12px 16px
+      padding: 12px 16px;
     }
 
     :deep(.el-dialog__body) {
-      padding: 6px 16px 16px 16px !important; // 🔥 覆盖全局的 padding: 25px 0 !important
-
+      padding: 6px 16px 16px 16px !important;
       overflow: hidden;
     }
 

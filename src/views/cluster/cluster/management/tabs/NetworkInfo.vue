@@ -37,7 +37,6 @@
     try {
       networkInfo.value = await getClusterNetworkApi(props.clusterUuid)
       isFirstLoad.value = false
-    } catch (error) {
     } finally {
       loading.value = false
     }
@@ -243,16 +242,16 @@
             <label>MTU 大小</label>
             <span class="value">{{ networkInfo.mtuSize || '-' }}</span>
           </div>
-<!--          <div class="info-item">-->
-<!--            <label>NodePort 支持</label>-->
-<!--            <el-tag :type="networkInfo.enableNodePort ? 'success' : 'info'" size="small">-->
-<!--              <div class="tag-content">-->
-<!--                <CheckCircle v-if="networkInfo.enableNodePort" />-->
-<!--                <XCircle v-else />-->
-<!--                <span>{{ networkInfo.enableNodePort ? '已启用' : '未启用' }}</span>-->
-<!--              </div>-->
-<!--            </el-tag>-->
-<!--          </div>-->
+          <!--          <div class="info-item">-->
+          <!--            <label>NodePort 支持</label>-->
+          <!--            <el-tag :type="networkInfo.enableNodePort ? 'success' : 'info'" size="small">-->
+          <!--              <div class="tag-content">-->
+          <!--                <CheckCircle v-if="networkInfo.enableNodePort" />-->
+          <!--                <XCircle v-else />-->
+          <!--                <span>{{ networkInfo.enableNodePort ? '已启用' : '未启用' }}</span>-->
+          <!--              </div>-->
+          <!--            </el-tag>-->
+          <!--          </div>-->
           <div class="info-item">
             <label>NodePort 端口范围</label>
             <span class="value">{{ networkInfo.nodePortRange || '-' }}</span>

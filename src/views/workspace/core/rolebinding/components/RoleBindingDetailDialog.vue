@@ -55,10 +55,7 @@
               show-word-limit
             >
               <template #suffix>
-                <ElTooltip
-                  content="小写字母、数字、连字符，以字母或数字开头结尾"
-                  placement="top"
-                >
+                <ElTooltip content="小写字母、数字、连字符，以字母或数字开头结尾" placement="top">
                   <HelpCircle :size="13" class="help-icon" />
                 </ElTooltip>
               </template>
@@ -131,11 +128,7 @@
           </div>
 
           <div v-if="formData.subjects.length > 0" class="subjects-list">
-            <div
-              v-for="(subject, index) in formData.subjects"
-              :key="index"
-              class="subject-card"
-            >
+            <div v-for="(subject, index) in formData.subjects" :key="index" class="subject-card">
               <div class="subject-card-header">
                 <span>主体 {{ index + 1 }}</span>
                 <ElButton
@@ -199,9 +192,7 @@
             </div>
           </div>
 
-          <ElButton type="primary" :icon="Plus" plain @click="addSubject">
-            添加主体
-          </ElButton>
+          <ElButton type="primary" :icon="Plus" plain @click="addSubject"> 添加主体 </ElButton>
         </div>
 
         <!-- 标签 -->
@@ -244,12 +235,7 @@
 
           <div v-if="formData.annotations.length > 0" class="annotations-list">
             <div v-for="(item, index) in formData.annotations" :key="index" class="annotation-row">
-              <ElInput
-                v-model="item.key"
-                placeholder="键"
-                style="width: 240px"
-                maxlength="253"
-              />
+              <ElInput v-model="item.key" placeholder="键" style="width: 240px" maxlength="253" />
               <span class="separator">=</span>
               <ElInput v-model="item.value" placeholder="值" style="flex: 1" />
               <ElButton
@@ -262,9 +248,7 @@
             </div>
           </div>
 
-          <ElButton type="primary" :icon="Plus" plain @click="addAnnotation">
-            添加注解
-          </ElButton>
+          <ElButton type="primary" :icon="Plus" plain @click="addAnnotation"> 添加注解 </ElButton>
         </div>
       </ElForm>
     </div>

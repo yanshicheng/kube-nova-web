@@ -94,7 +94,6 @@
     loading.value = true
     try {
       clusterDetail.value = await getClusterDetailApi(clusterId.value)
-    } catch (error) {
     } finally {
       loading.value = false
     }
@@ -108,7 +107,6 @@
       await syncClusterApi(clusterDetail.value.id)
       ElMessage.success('集群同步任务已触发')
       await fetchClusterDetail()
-    } catch (error) {
     } finally {
       syncLoading.value = false
     }

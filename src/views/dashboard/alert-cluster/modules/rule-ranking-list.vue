@@ -76,15 +76,17 @@
         topN: 10
       })
       rankingList.value = res.items || []
-    } catch (error) {
-      console.error('加载规则排行数据失败:', error)
-    }
+    } catch (error) {}
   }
 
   // 刷新
   const refresh = () => loadData()
 
-  watch(() => props.filter, () => loadData(), { deep: true, immediate: true })
+  watch(
+    () => props.filter,
+    () => loadData(),
+    { deep: true, immediate: true }
+  )
 
   defineExpose({ refresh })
 </script>

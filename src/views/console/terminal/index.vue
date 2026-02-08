@@ -221,12 +221,10 @@
     type: 'init' | 'container' | 'ephemeral'
   }
 
-  // 🔥 修复：优先返回主容器
   const allContainers = computed<ExtendedContainer[]>(() => {
     if (!containerData.value) return []
     const containers: ExtendedContainer[] = []
 
-    // 🔥 重要：先添加主容器
     containerData.value.containers?.forEach((c) => {
       containers.push({ ...c, type: 'container' })
     })
@@ -294,12 +292,10 @@
       })
       containerData.value = response
 
-      // 🔥 修复：优先选择第一个主容器
       if (allContainers.value.length > 0) {
         selectedContainer.value = allContainers.value[0].name
       }
     } catch (error) {
-      console.error('加载容器列表失败:', error)
     } finally {
       loadingContainers.value = false
     }
@@ -421,16 +417,14 @@
     disconnectReason.value = ''
 
     try {
-      // 🔥 修复：优先使用 bash，如果不存在则使用 sh
       const url = getPodExecTerminalUrl({
         workloadId: workloadId.value,
         podName: podName.value,
         container: selectedContainer.value,
-        command: ['/bin/bash'], // 🔥 修复：默认使用 bash
+        command: ['/bin/bash'],
         rows: terminal?.rows || 24,
         cols: terminal?.cols || 80
       })
-
 
       ws = createWebSocket(url, handleWSMessage, handleWSError, handleWSClose)
 
@@ -447,7 +441,6 @@
         terminal?.focus()
       })
     } catch (error) {
-      console.error('[终端] 连接失败:', error)
       isConnecting.value = false
     }
   }
@@ -487,9 +480,7 @@
     }
   }
 
-  function handleWSError(error: Event) {
-    console.error('[终端] WebSocket 错误:', error)
-  }
+  function handleWSError(error: Event) {}
 
   function handleWSClose(event: CloseEvent) {
     isConnected.value = false
@@ -540,7 +531,6 @@
     }
   }
 
-  // 🔥 优化：切换容器自动重连
   function handleContainerChange() {
     if (isConnected.value) {
       // 断开当前连接
@@ -602,8 +592,7 @@
         .then(() => {
           ElMessage.success('已复制到剪贴板')
         })
-        .catch(() => {
-        })
+        .catch(() => {})
     }
   }
 
@@ -626,8 +615,7 @@
           }
         }
       }
-    } catch (error) {
-    }
+    } catch (error) {}
   }
 
   function handleSelectAll() {
@@ -695,7 +683,6 @@
     }
   }
 
-  // 🔥 页面关闭时清理
   const handleBeforeUnload = () => {
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.close(1000, 'Page unloading')
@@ -721,7 +708,6 @@
     // 点击其他地方关闭右键菜单
     document.addEventListener('click', hideContextMenu)
 
-    // 🔥 监听页面关闭
     window.addEventListener('beforeunload', handleBeforeUnload)
 
     // 延迟自动连接

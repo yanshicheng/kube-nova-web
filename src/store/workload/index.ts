@@ -1,5 +1,5 @@
 // store/workload/index.ts
-import { useMetadataStore, type MetadataConfig } from './metadata'
+import { useMetadataStore, type MetadataConfig, type TargetLocation } from './metadata'
 import { useContainersStore, type ContainerWithId } from './containers'
 import { useVolumesStore } from './volumes'
 import { useSchedulingStore } from './scheduling'
@@ -11,7 +11,7 @@ import { useJobStore } from './job'
 import { useCronJobStore } from './cronjob'
 
 // 导出所有 store 和类型
-export { useMetadataStore, type MetadataConfig }
+export { useMetadataStore, type MetadataConfig, type TargetLocation }
 export { useContainersStore, type ContainerWithId }
 export { useVolumesStore }
 export { useSchedulingStore }

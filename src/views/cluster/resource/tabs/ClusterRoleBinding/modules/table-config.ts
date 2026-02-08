@@ -33,17 +33,17 @@ export function useClusterRoleBindingTableConfig() {
             h('span', { class: 'resource-name' }, row.name),
             isSystem
               ? h(
-                ElTooltip,
-                { content: '系统内置绑定，不建议修改', placement: 'top' },
-                {
-                  default: () =>
-                    h(
-                      ElTag,
-                      { type: 'info', size: 'small', style: 'margin-left: 8px' },
-                      () => '系统'
-                    )
-                }
-              )
+                  ElTooltip,
+                  { content: '系统内置绑定，不建议修改', placement: 'top' },
+                  {
+                    default: () =>
+                      h(
+                        ElTag,
+                        { type: 'info', size: 'small', style: 'margin-left: 8px' },
+                        () => '系统'
+                      )
+                  }
+                )
               : null
           ])
         }

@@ -39,7 +39,7 @@ export function useWorkloadAssembler() {
 
     // 组装完整的 annotations
     const annotations: Record<string, string> = {
-      'ikubeops.com/project-name': metadata.nameCn,
+      'ikubeops.com/service-name': metadata.nameCn,
       'created-by': 'kube-nova',
       ...metadata.annotations
     }
@@ -85,7 +85,7 @@ export function useWorkloadAssembler() {
 
     // 组装完整的 annotations
     const annotations: Record<string, string> = {
-      'ikubeops.com/project-name': metadata.nameCn,
+      'ikubeops.com/service-name': metadata.nameCn,
       'created-by': 'kube-nova',
       ...metadata.annotations
     }
@@ -145,7 +145,7 @@ export function useWorkloadAssembler() {
 
     // 组装完整的 annotations
     const annotations: Record<string, string> = {
-      'ikubeops.com/project-name': metadata.nameCn,
+      'ikubeops.com/service-name': metadata.nameCn,
       'created-by': 'kube-nova',
       ...metadata.annotations
     }
@@ -194,7 +194,7 @@ export function useWorkloadAssembler() {
   function loadPod(pod: V1Pod) {
     // 加载元数据
     metadataStore.loadFromExisting({
-      nameCn: pod.metadata?.annotations?.['ikubeops.com/project-name'] || '',
+      nameCn: pod.metadata?.annotations?.['ikubeops.com/service-name'] || '',
       nameEn: pod.metadata?.labels?.['app'] || '',
       version: pod.metadata?.labels?.['version'] || '',
       desc: pod.metadata?.annotations?.['description'] || '',
@@ -226,7 +226,7 @@ export function useWorkloadAssembler() {
   function loadDeployment(deployment: V1Deployment) {
     // 加载元数据
     metadataStore.loadFromExisting({
-      nameCn: deployment.metadata?.annotations?.['ikubeops.com/project-name'] || '',
+      nameCn: deployment.metadata?.annotations?.['ikubeops.com/service-name'] || '',
       nameEn: deployment.metadata?.labels?.['app'] || '',
       version: deployment.metadata?.labels?.['version'] || '',
       desc: deployment.metadata?.annotations?.['description'] || '',
@@ -260,7 +260,7 @@ export function useWorkloadAssembler() {
   function loadStatefulSet(statefulSet: V1StatefulSet) {
     // 加载元数据
     metadataStore.loadFromExisting({
-      nameCn: statefulSet.metadata?.annotations?.['ikubeops.com/project-name'] || '',
+      nameCn: statefulSet.metadata?.annotations?.['ikubeops.com/service-name'] || '',
       nameEn: statefulSet.metadata?.labels?.['app'] || '',
       version: statefulSet.metadata?.labels?.['version'] || '',
       desc: statefulSet.metadata?.annotations?.['description'] || '',

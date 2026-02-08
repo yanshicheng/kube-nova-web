@@ -200,9 +200,7 @@
         <el-option :value="1" label="成功"
           ><span class="status-option success">成功</span></el-option
         >
-        <el-option :value="2" label="失败"
-          ><span class="status-option fail"> 失败</span></el-option
-        >
+        <el-option :value="2" label="失败"><span class="status-option fail"> 失败</span></el-option>
       </el-select>
       <div class="total-badge" v-if="total > 0">共 {{ total }} 条</div>
     </div>
@@ -220,8 +218,7 @@
               <div class="item-meta">
                 <span class="time">{{ formatTime(log.createdAt).split(' ')[1] }}</span>
                 <div class="status-line">
-                  <div class="status-dot" :class="log.status === 1 ? 'success' : 'fail'">
-                  </div>
+                  <div class="status-dot" :class="log.status === 1 ? 'success' : 'fail'"> </div>
                   <div class="line"></div>
                 </div>
               </div>

@@ -1,5 +1,6 @@
 <template>
   <div class="operation-audit-timeline">
+    <!-- 头部区域 -->
     <div class="audit-header">
       <div class="header-left">
         <div class="icon-wrapper">
@@ -18,114 +19,111 @@
       </div>
     </div>
 
-    <div class="timeline-container" v-loading="loading">
-      <ElEmpty v-if="!canLoadData" description="请先选择项目、集群和工作空间" :image-size="120" />
+    <!-- 内容区域 -->
+    <div class="timeline-wrapper" v-loading="loading">
+      <ElEmpty v-if="!canLoadData" description="请先选择项目、集群和工作空间" :image-size="100" />
 
-      <ElEmpty v-else-if="!loading && auditLogs.length === 0" description="暂无审计记录" />
+      <ElEmpty
+        v-else-if="!loading && auditLogs.length === 0"
+        description="暂无审计记录"
+        :image-size="100"
+      />
 
-      <ElTimeline v-else>
-        <ElTimelineItem
-          v-for="log in auditLogs"
-          :key="log.id"
-          :timestamp="formatTime(log.createdAt)"
-          placement="top"
-          :color="getTimelineColor(log.status)"
-          :hollow="log.status !== 1"
-          :type="log.status === 1 ? 'success' : 'danger'"
-        >
-          <ElCard class="timeline-card" shadow="hover">
-            <div class="card-content">
-              <div class="card-main">
-                <div class="card-header">
-                  <div class="title-row">
-                    <div :class="['action-icon-wrapper', `action-${getIconType(log.title)}`]">
-                      <component :is="getActionIcon(log.title)" :size="16" />
+      <template v-else>
+        <!-- 时间线滚动区域 -->
+        <div class="timeline-scroll-area">
+          <ElTimeline>
+            <ElTimelineItem
+              v-for="log in auditLogs"
+              :key="log.id"
+              :timestamp="formatTime(log.createdAt)"
+              placement="top"
+              :color="getTimelineColor(log.status)"
+              :hollow="log.status !== 1"
+            >
+              <div class="timeline-card">
+                <div class="card-content">
+                  <!-- 左侧主体内容 -->
+                  <div class="card-main">
+                    <div class="card-header">
+                      <div class="title-row">
+                        <div :class="['action-icon-wrapper', `action-${getIconType(log.title)}`]">
+                          <component :is="getActionIcon(log.title)" :size="14" />
+                        </div>
+                        <h3 class="card-title">{{ log.title }}</h3>
+                        <ElTag :type="getStatusTagType(log.status)" size="small" effect="light">
+                          {{ formatStatus(log.status) }}
+                        </ElTag>
+                      </div>
+
+                      <div class="meta-row">
+                        <div class="meta-item">
+                          <User :size="12" />
+                          <span>{{ log.operatorName }}</span>
+                        </div>
+                        <ElDivider direction="vertical" />
+                        <div class="meta-item" v-if="log.applicationName">
+                          <Package :size="12" />
+                          <span>{{ log.applicationName }}</span>
+                        </div>
+                      </div>
                     </div>
 
-                    <h3 class="card-title">{{ log.title }}</h3>
-
-                    <ElTag :type="getStatusTagType(log.status)" size="small" effect="light">
-                      {{ formatStatus(log.status) }}
-                    </ElTag>
+                    <div class="card-body">
+                      <div class="action-detail-box">
+                        {{ formatDetailPreview(log.actionDetail) }}
+                      </div>
+                    </div>
                   </div>
 
-                  <div class="meta-row">
-                    <div class="meta-item">
-                      <User :size="12" />
-                      <span>{{ log.operatorName }}</span>
-                    </div>
-                    <ElDivider direction="vertical" />
-                    <div class="meta-item" v-if="log.applicationName">
-                      <Package :size="12" />
-                      <span>{{ log.applicationName }}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="card-body">
-                  <div class="action-detail-box">
-                    {{ formatDetailPreview(log.actionDetail) }}
+                  <!-- 右侧操作按钮 -->
+                  <div class="card-actions">
+                    <ElTooltip content="查看详情" placement="top">
+                      <ElButton
+                        type="primary"
+                        text
+                        bg
+                        circle
+                        size="small"
+                        :icon="Eye"
+                        @click="handleView(log)"
+                      />
+                    </ElTooltip>
                   </div>
                 </div>
               </div>
+            </ElTimelineItem>
+          </ElTimeline>
+        </div>
 
-              <div class="card-actions">
-                <ElTooltip content="查看详情" placement="top">
-                  <ElButton type="primary" text bg circle :icon="Eye" @click="handleView(log)" />
-                </ElTooltip>
-
-                <ElPopconfirm
-                  title="确定要删除这条审计记录吗？"
-                  confirm-button-text="确定"
-                  cancel-button-text="取消"
-                  width="200"
-                  @confirm="handleDelete(log)"
-                >
-                  <template #reference>
-                    <div style="display: inline-block">
-                      <ElTooltip content="删除记录" placement="top">
-                        <ElButton
-                          type="danger"
-                          text
-                          bg
-                          circle
-                          :icon="Trash2"
-                          :loading="deletingAudit === log.id"
-                        />
-                      </ElTooltip>
-                    </div>
-                  </template>
-                </ElPopconfirm>
-              </div>
-            </div>
-          </ElCard>
-        </ElTimelineItem>
-      </ElTimeline>
-
-      <div class="pagination-wrapper" v-if="pagination.total > 0">
-        <ElPagination
-          v-model:current-page="pagination.current"
-          v-model:page-size="pagination.size"
-          :page-sizes="[10, 20, 50, 100]"
-          :total="pagination.total"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="handleSizeChange"
-          @current-change="handleCurrentChange"
-          background
-        />
-      </div>
+        <!-- 分页固定在底部 -->
+        <div class="pagination-footer" v-if="pagination.total > 0">
+          <ElPagination
+            v-model:current-page="pagination.current"
+            v-model:page-size="pagination.size"
+            :page-sizes="[10, 20, 50, 100]"
+            :total="pagination.total"
+            layout="total, sizes, prev, pager, next, jumper"
+            @size-change="handleSizeChange"
+            @current-change="handleCurrentChange"
+            background
+            small
+          />
+        </div>
+      </template>
     </div>
 
+    <!-- 详情弹窗 -->
     <ElDialog v-model="detailVisible" title="审计详情" width="650px" align-center destroy-on-close>
       <div class="detail-content" v-if="currentAudit">
-        <ElDescriptions :column="2" border size="large">
+        <ElDescriptions :column="2" border size="default">
           <ElDescriptionsItem label="操作人" label-class-name="desc-label">
             <div class="desc-value"><User :size="14" /> {{ currentAudit.operatorName }}</div>
           </ElDescriptionsItem>
           <ElDescriptionsItem label="操作状态" label-class-name="desc-label">
-            <ElTag :type="getStatusTagType(currentAudit.status)">{{
-              formatStatus(currentAudit.status)
-            }}</ElTag>
+            <ElTag :type="getStatusTagType(currentAudit.status)" size="small">
+              {{ formatStatus(currentAudit.status) }}
+            </ElTag>
           </ElDescriptionsItem>
           <ElDescriptionsItem label="操作时间" label-class-name="desc-label">
             {{ formatTime(currentAudit.createdAt) }}
@@ -162,7 +160,6 @@
     History,
     RefreshCw,
     Eye,
-    Trash2,
     User,
     Package,
     Plus,
@@ -176,7 +173,6 @@
   import { useApplicationManagementStore } from '@/store/modules/applicationManagement'
   import {
     searchProjectAuditLogApi,
-    deleteProjectAuditLogApi,
     getAuditStatusInfo,
     type ProjectAuditLog,
     type OnecProjectApplication,
@@ -196,7 +192,6 @@
   const managementStore = useApplicationManagementStore()
 
   const selectedProject = computed(() => projectStore.selectedProject)
-  // 获取 Store 中的集群信息
   const currentCluster = computed(() => managementStore.selectedCluster)
 
   const canLoadData = computed(() => {
@@ -209,7 +204,6 @@
   const loading = ref(false)
   const detailVisible = ref(false)
   const currentAudit = ref<ProjectAuditLog | null>(null)
-  const deletingAudit = ref<number | null>(null)
 
   const pagination = reactive({
     current: 1,
@@ -217,7 +211,7 @@
     total: 0
   })
 
-  // --- 样式逻辑 ---
+  // 样式逻辑
   const getTimelineColor = (status: number) => (status === 1 ? '#10b981' : '#ef4444')
 
   const getIconType = (title?: string) => {
@@ -250,35 +244,21 @@
 
   const formatDetailPreview = (detail: string) => {
     if (!detail) return '无详细信息'
-    return detail.length > 120 ? detail.substring(0, 120) + '...' : detail
+    return detail.length > 100 ? detail.substring(0, 100) + '...' : detail
   }
 
-  // --- 数据操作逻辑 ---
+  // 数据操作
   const handleView = (audit: ProjectAuditLog) => {
     currentAudit.value = audit
     detailVisible.value = true
   }
 
-  const handleDelete = async (audit: ProjectAuditLog) => {
-    try {
-      deletingAudit.value = audit.id
-      await deleteProjectAuditLogApi(audit.id)
-      ElMessage.success('删除成功')
-      if (auditLogs.value.length === 1 && pagination.current > 1) {
-        pagination.current--
-      }
-      loadAuditLogs()
-    } catch (error) {
-      console.error('删除失败:', error)
-    } finally {
-      deletingAudit.value = null
-    }
-  }
-
+  // 🔧 修复：添加防重复加载检查
   const loadAuditLogs = async () => {
-    if (!canLoadData.value) {
-      return
-    }
+    // 防止重复加载
+    if (loading.value) return
+
+    if (!canLoadData.value) return
 
     loading.value = true
     try {
@@ -293,10 +273,10 @@
       }
 
       const response = await searchProjectAuditLogApi(params as any)
-
       auditLogs.value = response.items || []
       pagination.total = response.total || 0
     } catch (error) {
+      console.error('加载审计日志失败:', error)
     } finally {
       loading.value = false
     }
@@ -318,12 +298,17 @@
     loadAuditLogs()
   }
 
-  // --- 监听器 ---
+  // 🔧 修复：watch 添加条件判断，避免初始化时触发
   watch(
     () => props.refreshTrigger,
-    () => loadAuditLogs()
+    (newVal, oldVal) => {
+      if (newVal > 0 && newVal !== oldVal) {
+        loadAuditLogs()
+      }
+    }
   )
 
+  // 🔧 修复：依赖项变化时的 watch，添加 immediate: false
   watch(
     [
       () => selectedProject.value?.id,
@@ -331,9 +316,13 @@
       () => props.workspace?.id,
       () => props.application.id
     ],
-    () => {
-      pagination.current = 1
-      loadAuditLogs()
+    (newValues, oldValues) => {
+      // 只有当值真正变化时才重新加载（排除初始化）
+      const hasOldValues = oldValues.some((v) => v !== undefined)
+      if (hasOldValues) {
+        pagination.current = 1
+        loadAuditLogs()
+      }
     }
   )
 
@@ -345,204 +334,264 @@
 <style lang="scss" scoped>
   .operation-audit-timeline {
     height: 100%;
+    min-height: 400px;
+    max-height: 800px;
     display: flex;
     flex-direction: column;
-    padding: 20px;
-    background: #f8fafc;
+    background: #fff;
+    border-radius: 8px;
+    overflow: hidden;
 
+    // 头部区域
     .audit-header {
+      flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 20px;
-      padding: 16px 24px;
-      background: white;
-      border-radius: 12px;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+      padding: 16px 20px;
+      background: linear-gradient(to right, #f8fafc, #fff);
+      border-bottom: 1px solid #eef2f6;
 
       .header-left {
         display: flex;
         align-items: center;
-        gap: 16px;
+        gap: 12px;
 
         .icon-wrapper {
           width: 36px;
           height: 36px;
-          border-radius: 8px;
-          background: #eff6ff;
+          border-radius: 10px;
+          background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
           display: flex;
           align-items: center;
           justify-content: center;
+          box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+
           .header-icon {
-            color: #3b82f6;
+            color: #fff;
           }
         }
 
         .title-group {
           display: flex;
           flex-direction: column;
+
           .header-title {
             margin: 0;
-            font-size: 18px;
+            font-size: 16px;
             font-weight: 600;
             color: #1e293b;
           }
+
           .header-subtitle {
             font-size: 12px;
-            color: #64748b;
+            color: #94a3b8;
             margin-top: 2px;
           }
         }
 
         .count-tag {
-          margin-left: 8px;
+          margin-left: 4px;
           font-weight: 500;
         }
       }
     }
 
-    .timeline-container {
+    // 内容包裹层
+    .timeline-wrapper {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    // 时间线滚动区域
+    .timeline-scroll-area {
       flex: 1;
       overflow-y: auto;
-      padding: 10px 24px 24px 24px;
+      padding: 20px 24px;
+
+      // 自定义滚动条
+      &::-webkit-scrollbar {
+        width: 6px;
+      }
+
+      &::-webkit-scrollbar-track {
+        background: #f1f5f9;
+        border-radius: 3px;
+      }
+
+      &::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 3px;
+
+        &:hover {
+          background: #94a3b8;
+        }
+      }
 
       :deep(.el-timeline) {
-        padding-left: 2px;
+        padding-left: 0;
       }
+
       :deep(.el-timeline-item__timestamp) {
-        font-family: monospace;
-        font-size: 13px;
+        font-family: 'SF Mono', 'Monaco', 'Menlo', monospace;
+        font-size: 12px;
         color: #94a3b8;
       }
 
-      .timeline-card {
-        margin-top: 8px;
-        border: none;
-        border-radius: 12px;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-        transition:
-          transform 0.2s,
-          box-shadow 0.2s;
-
-        &:hover {
-          transform: translateY(-1px);
-          box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-        }
-
-        :deep(.el-card__body) {
-          padding: 16px 20px;
-        }
-
-        .card-content {
-          display: flex;
-          justify-content: space-between;
-          gap: 20px;
-
-          .card-main {
-            flex: 1;
-            min-width: 0;
-
-            .card-header {
-              display: flex;
-              justify-content: space-between;
-              align-items: center;
-              margin-bottom: 12px;
-
-              .title-row {
-                display: flex;
-                align-items: center;
-                gap: 12px;
-
-                .action-icon-wrapper {
-                  width: 32px;
-                  height: 32px;
-                  border-radius: 8px;
-                  display: flex;
-                  align-items: center;
-                  justify-content: center;
-                  &.action-create {
-                    background: #d1fae5;
-                    color: #10b981;
-                  }
-                  &.action-update {
-                    background: #dbeafe;
-                    color: #3b82f6;
-                  }
-                  &.action-delete {
-                    background: #fee2e2;
-                    color: #ef4444;
-                  }
-                  &.action-scale {
-                    background: #ffedd5;
-                    color: #f97316;
-                  }
-                  &.action-default {
-                    background: #f1f5f9;
-                    color: #64748b;
-                  }
-                }
-
-                .card-title {
-                  margin: 0;
-                  font-size: 15px;
-                  font-weight: 600;
-                  color: #334155;
-                }
-              }
-
-              .meta-row {
-                display: flex;
-                align-items: center;
-                gap: 12px;
-                .meta-item {
-                  display: flex;
-                  align-items: center;
-                  gap: 6px;
-                  font-size: 13px;
-                  color: #64748b;
-                }
-              }
-            }
-
-            .card-body {
-              .action-detail-box {
-                background: #f8fafc;
-                border: 1px solid #e2e8f0;
-                border-radius: 6px;
-                padding: 10px 12px;
-                font-family: 'Menlo', 'Monaco', 'Courier New', monospace;
-                font-size: 12px;
-                color: #475569;
-                line-height: 1.5;
-                word-break: break-all;
-              }
-            }
-          }
-
-          .card-actions {
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            gap: 8px;
-            padding-left: 12px;
-            border-left: 1px solid #f1f5f9;
-          }
-        }
-      }
-
-      .pagination-wrapper {
-        margin-top: 24px;
-        display: flex;
-        justify-content: center;
+      :deep(.el-timeline-item__wrapper) {
+        padding-left: 24px;
       }
     }
 
+    // 时间线卡片
+    .timeline-card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-top: 6px;
+      transition: all 0.2s ease;
+
+      &:hover {
+        border-color: #cbd5e1;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+      }
+
+      .card-content {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+
+        .card-main {
+          flex: 1;
+          min-width: 0;
+
+          .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+            gap: 8px;
+
+            .title-row {
+              display: flex;
+              align-items: center;
+              gap: 10px;
+
+              .action-icon-wrapper {
+                width: 28px;
+                height: 28px;
+                border-radius: 6px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+
+                &.action-create {
+                  background: #dcfce7;
+                  color: #16a34a;
+                }
+
+                &.action-update {
+                  background: #dbeafe;
+                  color: #2563eb;
+                }
+
+                &.action-delete {
+                  background: #fee2e2;
+                  color: #dc2626;
+                }
+
+                &.action-scale {
+                  background: #ffedd5;
+                  color: #ea580c;
+                }
+
+                &.action-restart {
+                  background: #fef3c7;
+                  color: #d97706;
+                }
+
+                &.action-default {
+                  background: #f1f5f9;
+                  color: #64748b;
+                }
+              }
+
+              .card-title {
+                margin: 0;
+                font-size: 14px;
+                font-weight: 600;
+                color: #334155;
+              }
+            }
+
+            .meta-row {
+              display: flex;
+              align-items: center;
+              gap: 8px;
+
+              .meta-item {
+                display: flex;
+                align-items: center;
+                gap: 4px;
+                font-size: 12px;
+                color: #64748b;
+              }
+
+              :deep(.el-divider--vertical) {
+                margin: 0;
+                height: 12px;
+              }
+            }
+          }
+
+          .card-body {
+            .action-detail-box {
+              background: #f8fafc;
+              border: 1px solid #e2e8f0;
+              border-radius: 6px;
+              padding: 10px 12px;
+              font-family: 'SF Mono', 'Monaco', 'Menlo', 'Courier New', monospace;
+              font-size: 12px;
+              color: #475569;
+              line-height: 1.5;
+              word-break: break-all;
+            }
+          }
+        }
+
+        .card-actions {
+          flex-shrink: 0;
+          display: flex;
+          align-items: center;
+        }
+      }
+    }
+
+    // 分页固定在底部
+    .pagination-footer {
+      flex-shrink: 0;
+      padding: 12px 20px;
+      background: #fafbfc;
+      border-top: 1px solid #eef2f6;
+      display: flex;
+      justify-content: center;
+    }
+
+    // 详情弹窗
     .detail-content {
       :deep(.desc-label) {
-        width: 100px;
+        width: 90px;
         color: #64748b;
         font-weight: 500;
+        background: #f8fafc;
       }
+
       .desc-value {
         display: flex;
         align-items: center;
@@ -550,14 +599,14 @@
       }
 
       .detail-json-wrapper {
-        margin-top: 20px;
+        margin-top: 16px;
         border: 1px solid #e2e8f0;
         border-radius: 8px;
         overflow: hidden;
 
         .detail-json-header {
-          padding: 8px 12px;
-          background: #f1f5f9;
+          padding: 10px 14px;
+          background: #f8fafc;
           font-size: 13px;
           font-weight: 600;
           color: #475569;
@@ -565,15 +614,15 @@
         }
 
         .detail-json-content {
-          padding: 16px;
-          background: #0f172a;
+          padding: 14px;
+          background: #1e293b;
           color: #e2e8f0;
-          font-family: monospace;
-          font-size: 13px;
+          font-family: 'SF Mono', 'Monaco', 'Menlo', monospace;
+          font-size: 12px;
           line-height: 1.6;
           white-space: pre-wrap;
           word-break: break-all;
-          max-height: 400px;
+          max-height: 350px;
           overflow-y: auto;
         }
       }

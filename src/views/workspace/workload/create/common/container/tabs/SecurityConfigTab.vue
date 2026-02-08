@@ -361,376 +361,376 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import { useContainersStore } from '@/store/workload'
-import { Shield, Zap, RotateCw, Trash2, Plus } from 'lucide-vue-next'
-import { ElMessage } from 'element-plus'
+  import { ref, computed, watch } from 'vue'
+  import { useContainersStore } from '@/store/workload'
+  import { Shield, Zap, RotateCw, Trash2, Plus } from 'lucide-vue-next'
+  import { ElMessage } from 'element-plus'
 
-const containersStore = useContainersStore()
+  const containersStore = useContainersStore()
 
-// 获取当前容器
-const container = computed(() => containersStore.selectedContainer)
+  // 获取当前容器
+  const container = computed(() => containersStore.selectedContainer)
 
-// 当前激活的标签页
-const activeTab = ref('basic')
+  // 当前激活的标签页
+  const activeTab = ref('basic')
 
-// 可用的 Capabilities 列表
-const availableCapabilities = [
-  { value: 'ALL', label: 'ALL', description: '所有能力' },
-  { value: 'CHOWN', label: 'CHOWN', description: '改变文件所有者' },
-  { value: 'DAC_OVERRIDE', label: 'DAC_OVERRIDE', description: '忽略文件 DAC 访问限制' },
-  { value: 'FOWNER', label: 'FOWNER', description: '忽略文件属主 ID 的限制' },
-  { value: 'FSETID', label: 'FSETID', description: '允许设置文件 setuid 位' },
-  { value: 'KILL', label: 'KILL', description: '允许对不属于自己的进程发送信号' },
-  { value: 'SETGID', label: 'SETGID', description: '允许改变进程的组 ID' },
-  { value: 'SETUID', label: 'SETUID', description: '允许改变进程的用户 ID' },
-  { value: 'SETPCAP', label: 'SETPCAP', description: '修改进程的 capabilities' },
-  { value: 'NET_BIND_SERVICE', label: 'NET_BIND_SERVICE', description: '绑定小于 1024 的端口' },
-  { value: 'NET_RAW', label: 'NET_RAW', description: '使用 RAW 和 PACKET socket' },
-  { value: 'SYS_CHROOT', label: 'SYS_CHROOT', description: '允许使用 chroot()' },
-  { value: 'MKNOD', label: 'MKNOD', description: '允许使用 mknod()' },
-  { value: 'AUDIT_WRITE', label: 'AUDIT_WRITE', description: '写入审计日志' },
-  { value: 'SETFCAP', label: 'SETFCAP', description: '设置文件 capabilities' },
-  { value: 'NET_ADMIN', label: 'NET_ADMIN', description: '执行网络管理任务' },
-  { value: 'SYS_ADMIN', label: 'SYS_ADMIN', description: '执行系统管理操作' },
-  { value: 'SYS_PTRACE', label: 'SYS_PTRACE', description: '跟踪任意进程' },
-  { value: 'SYS_TIME', label: 'SYS_TIME', description: '修改系统时钟' }
-]
+  // 可用的 Capabilities 列表
+  const availableCapabilities = [
+    { value: 'ALL', label: 'ALL', description: '所有能力' },
+    { value: 'CHOWN', label: 'CHOWN', description: '改变文件所有者' },
+    { value: 'DAC_OVERRIDE', label: 'DAC_OVERRIDE', description: '忽略文件 DAC 访问限制' },
+    { value: 'FOWNER', label: 'FOWNER', description: '忽略文件属主 ID 的限制' },
+    { value: 'FSETID', label: 'FSETID', description: '允许设置文件 setuid 位' },
+    { value: 'KILL', label: 'KILL', description: '允许对不属于自己的进程发送信号' },
+    { value: 'SETGID', label: 'SETGID', description: '允许改变进程的组 ID' },
+    { value: 'SETUID', label: 'SETUID', description: '允许改变进程的用户 ID' },
+    { value: 'SETPCAP', label: 'SETPCAP', description: '修改进程的 capabilities' },
+    { value: 'NET_BIND_SERVICE', label: 'NET_BIND_SERVICE', description: '绑定小于 1024 的端口' },
+    { value: 'NET_RAW', label: 'NET_RAW', description: '使用 RAW 和 PACKET socket' },
+    { value: 'SYS_CHROOT', label: 'SYS_CHROOT', description: '允许使用 chroot()' },
+    { value: 'MKNOD', label: 'MKNOD', description: '允许使用 mknod()' },
+    { value: 'AUDIT_WRITE', label: 'AUDIT_WRITE', description: '写入审计日志' },
+    { value: 'SETFCAP', label: 'SETFCAP', description: '设置文件 capabilities' },
+    { value: 'NET_ADMIN', label: 'NET_ADMIN', description: '执行网络管理任务' },
+    { value: 'SYS_ADMIN', label: 'SYS_ADMIN', description: '执行系统管理操作' },
+    { value: 'SYS_PTRACE', label: 'SYS_PTRACE', description: '跟踪任意进程' },
+    { value: 'SYS_TIME', label: 'SYS_TIME', description: '修改系统时钟' }
+  ]
 
-// 表单数据 - 使用 K8s 默认值
-const formData = ref({
-  // 基本安全设置 - K8s 默认值
-  privileged: false,
-  allowPrivilegeEscalation: true,
-  runAsNonRoot: false,
-  readOnlyRootFilesystem: false,
-
-  // 用户与组
-  runAsUser: undefined as number | undefined,
-  runAsGroup: undefined as number | undefined,
-  fsGroup: undefined as number | undefined,
-  supplementalGroups: [] as number[],
-
-  // Capabilities
-  capabilitiesAdd: [] as string[],
-  capabilitiesDrop: [] as string[],
-
-  // SELinux
-  seLinuxLevel: '',
-  seLinuxRole: '',
-  seLinuxType: '',
-  seLinuxUser: '',
-
-  // 高级选项
-  procMount: 'Default',
-  seccompProfileType: 'RuntimeDefault',
-  seccompLocalhostProfile: ''
-})
-
-// 从容器加载配置
-watch(
-  () => container.value,
-  (newContainer) => {
-    if (newContainer && newContainer.securityContext) {
-      const sc = newContainer.securityContext
-
-      // 基本设置
-      formData.value.privileged = sc.privileged || false
-      formData.value.allowPrivilegeEscalation = sc.allowPrivilegeEscalation !== false
-      formData.value.runAsNonRoot = sc.runAsNonRoot || false
-      formData.value.readOnlyRootFilesystem = sc.readOnlyRootFilesystem || false
-
-      // 用户与组
-      formData.value.runAsUser = sc.runAsUser
-      formData.value.runAsGroup = sc.runAsGroup
-      formData.value.fsGroup = sc.fsGroup
-      formData.value.supplementalGroups = sc.supplementalGroups || []
-
-      // Capabilities
-      formData.value.capabilitiesAdd = sc.capabilities?.add || []
-      formData.value.capabilitiesDrop = sc.capabilities?.drop || []
-
-      // SELinux
-      formData.value.seLinuxLevel = sc.seLinuxOptions?.level || ''
-      formData.value.seLinuxRole = sc.seLinuxOptions?.role || ''
-      formData.value.seLinuxType = sc.seLinuxOptions?.type || ''
-      formData.value.seLinuxUser = sc.seLinuxOptions?.user || ''
-
-      // 高级选项
-      formData.value.procMount = sc.procMount || 'Default'
-      formData.value.seccompProfileType = sc.seccompProfile?.type || 'RuntimeDefault'
-      formData.value.seccompLocalhostProfile = sc.seccompProfile?.localhostProfile || ''
-    } else {
-      resetToDefaults()
-    }
-  },
-  { immediate: true }
-)
-
-// 重置为 K8s 默认值
-function resetToDefaults() {
-  formData.value = {
+  // 表单数据 - 使用 K8s 默认值
+  const formData = ref({
+    // 基本安全设置 - K8s 默认值
     privileged: false,
     allowPrivilegeEscalation: true,
     runAsNonRoot: false,
     readOnlyRootFilesystem: false,
-    runAsUser: undefined,
-    runAsGroup: undefined,
-    fsGroup: undefined,
-    supplementalGroups: [],
-    capabilitiesAdd: [],
-    capabilitiesDrop: [],
+
+    // 用户与组
+    runAsUser: undefined as number | undefined,
+    runAsGroup: undefined as number | undefined,
+    fsGroup: undefined as number | undefined,
+    supplementalGroups: [] as number[],
+
+    // Capabilities
+    capabilitiesAdd: [] as string[],
+    capabilitiesDrop: [] as string[],
+
+    // SELinux
     seLinuxLevel: '',
     seLinuxRole: '',
     seLinuxType: '',
     seLinuxUser: '',
+
+    // 高级选项
     procMount: 'Default',
     seccompProfileType: 'RuntimeDefault',
     seccompLocalhostProfile: ''
-  }
-}
+  })
 
-// 更新安全上下文
-function updateSecurity() {
-  if (!container.value) return
+  // 从容器加载配置
+  watch(
+    () => container.value,
+    (newContainer) => {
+      if (newContainer && newContainer.securityContext) {
+        const sc = newContainer.securityContext
 
-  const securityContext: any = {}
+        // 基本设置
+        formData.value.privileged = sc.privileged || false
+        formData.value.allowPrivilegeEscalation = sc.allowPrivilegeEscalation !== false
+        formData.value.runAsNonRoot = sc.runAsNonRoot || false
+        formData.value.readOnlyRootFilesystem = sc.readOnlyRootFilesystem || false
 
-  // 基本设置
-  if (formData.value.privileged) {
-    securityContext.privileged = true
-  }
-  if (!formData.value.allowPrivilegeEscalation) {
-    securityContext.allowPrivilegeEscalation = false
-  }
-  if (formData.value.runAsNonRoot) {
-    securityContext.runAsNonRoot = true
-  }
-  if (formData.value.readOnlyRootFilesystem) {
-    securityContext.readOnlyRootFilesystem = true
-  }
+        // 用户与组
+        formData.value.runAsUser = sc.runAsUser
+        formData.value.runAsGroup = sc.runAsGroup
+        formData.value.fsGroup = sc.fsGroup
+        formData.value.supplementalGroups = sc.supplementalGroups || []
 
-  // 用户与组
-  if (formData.value.runAsUser !== undefined) {
-    securityContext.runAsUser = formData.value.runAsUser
-  }
-  if (formData.value.runAsGroup !== undefined) {
-    securityContext.runAsGroup = formData.value.runAsGroup
-  }
-  if (formData.value.fsGroup !== undefined) {
-    securityContext.fsGroup = formData.value.fsGroup
-  }
-  if (formData.value.supplementalGroups.length > 0) {
-    securityContext.supplementalGroups = formData.value.supplementalGroups
-  }
+        // Capabilities
+        formData.value.capabilitiesAdd = sc.capabilities?.add || []
+        formData.value.capabilitiesDrop = sc.capabilities?.drop || []
 
-  // Capabilities
-  if (formData.value.capabilitiesAdd.length > 0 || formData.value.capabilitiesDrop.length > 0) {
-    securityContext.capabilities = {}
-    if (formData.value.capabilitiesAdd.length > 0) {
-      securityContext.capabilities.add = formData.value.capabilitiesAdd
+        // SELinux
+        formData.value.seLinuxLevel = sc.seLinuxOptions?.level || ''
+        formData.value.seLinuxRole = sc.seLinuxOptions?.role || ''
+        formData.value.seLinuxType = sc.seLinuxOptions?.type || ''
+        formData.value.seLinuxUser = sc.seLinuxOptions?.user || ''
+
+        // 高级选项
+        formData.value.procMount = sc.procMount || 'Default'
+        formData.value.seccompProfileType = sc.seccompProfile?.type || 'RuntimeDefault'
+        formData.value.seccompLocalhostProfile = sc.seccompProfile?.localhostProfile || ''
+      } else {
+        resetToDefaults()
+      }
+    },
+    { immediate: true }
+  )
+
+  // 重置为 K8s 默认值
+  function resetToDefaults() {
+    formData.value = {
+      privileged: false,
+      allowPrivilegeEscalation: true,
+      runAsNonRoot: false,
+      readOnlyRootFilesystem: false,
+      runAsUser: undefined,
+      runAsGroup: undefined,
+      fsGroup: undefined,
+      supplementalGroups: [],
+      capabilitiesAdd: [],
+      capabilitiesDrop: [],
+      seLinuxLevel: '',
+      seLinuxRole: '',
+      seLinuxType: '',
+      seLinuxUser: '',
+      procMount: 'Default',
+      seccompProfileType: 'RuntimeDefault',
+      seccompLocalhostProfile: ''
     }
-    if (formData.value.capabilitiesDrop.length > 0) {
-      securityContext.capabilities.drop = formData.value.capabilitiesDrop
+  }
+
+  // 更新安全上下文
+  function updateSecurity() {
+    if (!container.value) return
+
+    const securityContext: any = {}
+
+    // 基本设置
+    if (formData.value.privileged) {
+      securityContext.privileged = true
     }
-  }
-
-  // SELinux
-  if (
-    formData.value.seLinuxLevel ||
-    formData.value.seLinuxRole ||
-    formData.value.seLinuxType ||
-    formData.value.seLinuxUser
-  ) {
-    securityContext.seLinuxOptions = {}
-    if (formData.value.seLinuxLevel)
-      securityContext.seLinuxOptions.level = formData.value.seLinuxLevel
-    if (formData.value.seLinuxRole)
-      securityContext.seLinuxOptions.role = formData.value.seLinuxRole
-    if (formData.value.seLinuxType)
-      securityContext.seLinuxOptions.type = formData.value.seLinuxType
-    if (formData.value.seLinuxUser)
-      securityContext.seLinuxOptions.user = formData.value.seLinuxUser
-  }
-
-  // 高级选项
-  if (formData.value.procMount && formData.value.procMount !== 'Default') {
-    securityContext.procMount = formData.value.procMount
-  }
-
-  if (formData.value.seccompProfileType) {
-    securityContext.seccompProfile = {
-      type: formData.value.seccompProfileType
+    if (!formData.value.allowPrivilegeEscalation) {
+      securityContext.allowPrivilegeEscalation = false
     }
+    if (formData.value.runAsNonRoot) {
+      securityContext.runAsNonRoot = true
+    }
+    if (formData.value.readOnlyRootFilesystem) {
+      securityContext.readOnlyRootFilesystem = true
+    }
+
+    // 用户与组
+    if (formData.value.runAsUser !== undefined) {
+      securityContext.runAsUser = formData.value.runAsUser
+    }
+    if (formData.value.runAsGroup !== undefined) {
+      securityContext.runAsGroup = formData.value.runAsGroup
+    }
+    if (formData.value.fsGroup !== undefined) {
+      securityContext.fsGroup = formData.value.fsGroup
+    }
+    if (formData.value.supplementalGroups.length > 0) {
+      securityContext.supplementalGroups = formData.value.supplementalGroups
+    }
+
+    // Capabilities
+    if (formData.value.capabilitiesAdd.length > 0 || formData.value.capabilitiesDrop.length > 0) {
+      securityContext.capabilities = {}
+      if (formData.value.capabilitiesAdd.length > 0) {
+        securityContext.capabilities.add = formData.value.capabilitiesAdd
+      }
+      if (formData.value.capabilitiesDrop.length > 0) {
+        securityContext.capabilities.drop = formData.value.capabilitiesDrop
+      }
+    }
+
+    // SELinux
     if (
-      formData.value.seccompProfileType === 'Localhost' &&
-      formData.value.seccompLocalhostProfile
+      formData.value.seLinuxLevel ||
+      formData.value.seLinuxRole ||
+      formData.value.seLinuxType ||
+      formData.value.seLinuxUser
     ) {
-      securityContext.seccompProfile.localhostProfile = formData.value.seccompLocalhostProfile
+      securityContext.seLinuxOptions = {}
+      if (formData.value.seLinuxLevel)
+        securityContext.seLinuxOptions.level = formData.value.seLinuxLevel
+      if (formData.value.seLinuxRole)
+        securityContext.seLinuxOptions.role = formData.value.seLinuxRole
+      if (formData.value.seLinuxType)
+        securityContext.seLinuxOptions.type = formData.value.seLinuxType
+      if (formData.value.seLinuxUser)
+        securityContext.seLinuxOptions.user = formData.value.seLinuxUser
     }
+
+    // 高级选项
+    if (formData.value.procMount && formData.value.procMount !== 'Default') {
+      securityContext.procMount = formData.value.procMount
+    }
+
+    if (formData.value.seccompProfileType) {
+      securityContext.seccompProfile = {
+        type: formData.value.seccompProfileType
+      }
+      if (
+        formData.value.seccompProfileType === 'Localhost' &&
+        formData.value.seccompLocalhostProfile
+      ) {
+        securityContext.seccompProfile.localhostProfile = formData.value.seccompLocalhostProfile
+      }
+    }
+
+    containersStore.updateContainer(container.value.id, {
+      securityContext: Object.keys(securityContext).length > 0 ? securityContext : undefined
+    })
   }
 
-  containersStore.updateContainer(container.value.id, {
-    securityContext: Object.keys(securityContext).length > 0 ? securityContext : undefined
-  })
-}
+  // 添加附加组
+  function addSupplementalGroup() {
+    formData.value.supplementalGroups.push(0)
+  }
 
-// 添加附加组
-function addSupplementalGroup() {
-  formData.value.supplementalGroups.push(0)
-}
+  // 删除附加组
+  function removeSupplementalGroup(index: number) {
+    formData.value.supplementalGroups.splice(index, 1)
+    updateSecurity()
+  }
 
-// 删除附加组
-function removeSupplementalGroup(index: number) {
-  formData.value.supplementalGroups.splice(index, 1)
-  updateSecurity()
-}
+  // 应用安全加固配置
+  function applySecureTemplate() {
+    formData.value.privileged = false
+    formData.value.allowPrivilegeEscalation = false
+    formData.value.runAsNonRoot = true
+    formData.value.readOnlyRootFilesystem = true
+    formData.value.runAsUser = 1000
+    formData.value.runAsGroup = 1000
+    formData.value.capabilitiesAdd = []
+    formData.value.capabilitiesDrop = ['ALL']
+    formData.value.seccompProfileType = 'RuntimeDefault'
+    updateSecurity()
+    ElMessage.success('已应用安全加固配置')
+  }
 
-// 应用安全加固配置
-function applySecureTemplate() {
-  formData.value.privileged = false
-  formData.value.allowPrivilegeEscalation = false
-  formData.value.runAsNonRoot = true
-  formData.value.readOnlyRootFilesystem = true
-  formData.value.runAsUser = 1000
-  formData.value.runAsGroup = 1000
-  formData.value.capabilitiesAdd = []
-  formData.value.capabilitiesDrop = ['ALL']
-  formData.value.seccompProfileType = 'RuntimeDefault'
-  updateSecurity()
-  ElMessage.success('已应用安全加固配置')
-}
+  // 恢复默认配置
+  function applyDefaultTemplate() {
+    resetToDefaults()
+    updateSecurity()
+    ElMessage.success('已恢复 K8s 默认配置')
+  }
 
-// 恢复默认配置
-function applyDefaultTemplate() {
-  resetToDefaults()
-  updateSecurity()
-  ElMessage.success('已恢复 K8s 默认配置')
-}
-
-// 清空配置
-function clearSecurity() {
-  if (!container.value) return
-  containersStore.updateContainer(container.value.id, {
-    securityContext: undefined
-  })
-  resetToDefaults()
-  ElMessage.success('已清空安全上下文配置')
-}
+  // 清空配置
+  function clearSecurity() {
+    if (!container.value) return
+    containersStore.updateContainer(container.value.id, {
+      securityContext: undefined
+    })
+    resetToDefaults()
+    ElMessage.success('已清空安全上下文配置')
+  }
 </script>
 
 <style lang="scss" scoped>
-.security-config-tab {
-  .quick-actions-bar {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 12px 16px;
-    margin-bottom: 16px;
-    background: #f5f7fa;
-    border: 1px solid #e4e7ed;
-    border-radius: 8px;
-
-    .actions-title {
+  .security-config-tab {
+    .quick-actions-bar {
       display: flex;
       align-items: center;
-      gap: 6px;
-      font-size: 14px;
-      font-weight: 600;
-      color: #606266;
-      white-space: nowrap;
+      gap: 16px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      background: #f5f7fa;
+      border: 1px solid #e4e7ed;
+      border-radius: 8px;
 
-      :deep(svg) {
-        color: #409eff;
-      }
-    }
+      .actions-title {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 14px;
+        font-weight: 600;
+        color: #606266;
+        white-space: nowrap;
 
-    .actions-buttons {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex: 1;
-
-      .el-button {
         :deep(svg) {
-          margin-right: 4px;
+          color: #409eff;
+        }
+      }
+
+      .actions-buttons {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 1;
+
+        .el-button {
+          :deep(svg) {
+            margin-right: 4px;
+          }
         }
       }
     }
-  }
 
-  .security-tabs {
-    ::v-deep(.el-tabs__content) {
-      padding: 0;
-    }
+    .security-tabs {
+      ::v-deep(.el-tabs__content) {
+        padding: 0;
+      }
 
-    .tab-content {
-      padding: 20px;
-      min-height: 400px;
-    }
-  }
-
-  .switch-with-desc {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-
-    .switch-desc {
-      font-size: 13px;
-      color: #606266;
-    }
-  }
-
-  .field-hint {
-    font-size: 12px;
-    color: #909399;
-    margin-top: 4px;
-    line-height: 1.5;
-  }
-
-  .array-input-list {
-    width: 100%;
-
-    .array-input-item {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 8px;
-
-      .item-index {
-        min-width: 28px;
-        height: 28px;
-        line-height: 28px;
-        text-align: center;
-        background: #409eff;
-        color: white;
-        border-radius: 50%;
-        font-size: 12px;
-        font-weight: 600;
-        flex-shrink: 0;
+      .tab-content {
+        padding: 20px;
+        min-height: 400px;
       }
     }
-  }
 
-  .capability-option {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+    .switch-with-desc {
+      display: flex;
+      align-items: center;
+      gap: 12px;
 
-    .cap-name {
-      font-size: 13px;
-      font-weight: 600;
-      color: #303133;
+      .switch-desc {
+        font-size: 13px;
+        color: #606266;
+      }
     }
 
-    .cap-desc {
-      font-size: 11px;
+    .field-hint {
+      font-size: 12px;
       color: #909399;
+      margin-top: 4px;
+      line-height: 1.5;
+    }
+
+    .array-input-list {
+      width: 100%;
+
+      .array-input-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+
+        .item-index {
+          min-width: 28px;
+          height: 28px;
+          line-height: 28px;
+          text-align: center;
+          background: #409eff;
+          color: white;
+          border-radius: 50%;
+          font-size: 12px;
+          font-weight: 600;
+          flex-shrink: 0;
+        }
+      }
+    }
+
+    .capability-option {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+
+      .cap-name {
+        font-size: 13px;
+        font-weight: 600;
+        color: #303133;
+      }
+
+      .cap-desc {
+        font-size: 11px;
+        color: #909399;
+      }
+    }
+
+    ::v-deep(.el-form-item) {
+      margin-bottom: 18px;
     }
   }
-
-  ::v-deep(.el-form-item) {
-    margin-bottom: 18px;
-  }
-}
 </style>

@@ -57,7 +57,7 @@
     nextTick
   } from 'vue'
   import { useRouter, useRoute } from 'vue-router'
-  import { ElMessage, ElMessageBox } from 'element-plus'
+  import { ElMessage, ElMessageBox, ElLoading } from 'element-plus'
   import YamlEditor from '@/components/yaml-editor-pro/index.vue'
   import yaml from 'js-yaml'
   import WorkloadStepsCard from '../common/components/WorkloadStepsCard.vue'
@@ -84,11 +84,9 @@
     validateRouteParams,
     initWorkloadByMode,
     isFieldEditable,
-    getModeText,
     ensureNamespace,
     ensureRequiredLabelsInResource,
-    type RouteParams,
-    type WorkloadMode
+    type RouteParams
   } from '../common/utils/modeHandler'
 
   // 导入统一提交处理
@@ -108,7 +106,9 @@
   const metadataStore = useMetadataStore()
   const containersStore = useContainersStore()
   const volumesStore = useVolumesStore()
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const schedulingStore = useSchedulingStore()
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const advancedStore = useAdvancedStore()
   const statefulSetStore = useStatefulSetStore()
 
@@ -140,6 +140,9 @@
 
   // 组件key，用于强制刷新
   const componentKey = ref(0)
+
+  // 原始 YAML 对象（用于编辑模式下保留未被表单管理的字段）
+  const originalYamlObj = ref<any>(null)
 
   // 步骤配置接口
   interface StepConfig {
@@ -441,6 +444,89 @@
 
   // ==================== 保存逻辑 ====================
 
+  /**
+   * 智能合并原始 YAML 和表单数据
+   * 策略：表单管理的字段使用表单数据，其他字段保留原始值
+   */
+  const mergeWithOriginalYaml = (formData: any): any => {
+    if (!originalYamlObj.value || mode.value !== 'editAppVersion') {
+      return formData
+    }
+
+    const original = originalYamlObj.value
+
+    // 深度合并 metadata（保留原始中表单没有的字段）
+    const mergedMetadata = {
+      ...original.metadata,
+      ...formData.metadata,
+      name: formData.metadata.name,
+      namespace: formData.metadata.namespace,
+      labels: formData.metadata.labels,
+      annotations: formData.metadata.annotations
+    }
+    delete mergedMetadata.uid
+    delete mergedMetadata.resourceVersion
+    delete mergedMetadata.generation
+    delete mergedMetadata.creationTimestamp
+    delete mergedMetadata.managedFields
+
+    // 深度合并 spec.template.spec（Pod 模板）
+    const originalPodSpec = original.spec?.template?.spec || {}
+    const formPodSpec = formData.spec?.template?.spec || {}
+
+    // 合并容器：基于 name 匹配
+    const mergedContainers =
+      formPodSpec.containers?.map((formContainer: any) => {
+        const originalContainer = originalPodSpec.containers?.find(
+          (c: any) => c.name === formContainer.name
+        )
+        if (originalContainer) {
+          return { ...originalContainer, ...formContainer }
+        }
+        return formContainer
+      }) || []
+
+    // 合并 initContainers
+    const mergedInitContainers = formPodSpec.initContainers?.map((formContainer: any) => {
+      const originalContainer = originalPodSpec.initContainers?.find(
+        (c: any) => c.name === formContainer.name
+      )
+      if (originalContainer) {
+        return { ...originalContainer, ...formContainer }
+      }
+      return formContainer
+    })
+
+    // 合并 Pod Spec
+    const mergedPodSpec = {
+      ...originalPodSpec,
+      ...formPodSpec,
+      containers: mergedContainers
+    }
+    if (mergedInitContainers && mergedInitContainers.length > 0) {
+      mergedPodSpec.initContainers = mergedInitContainers
+    }
+
+    // 合并 spec
+    const mergedSpec = {
+      ...original.spec,
+      ...formData.spec,
+      template: {
+        ...original.spec?.template,
+        ...formData.spec?.template,
+        metadata: formData.spec?.template?.metadata,
+        spec: mergedPodSpec
+      }
+    }
+
+    return {
+      apiVersion: formData.apiVersion,
+      kind: formData.kind,
+      metadata: mergedMetadata,
+      spec: mergedSpec
+    }
+  }
+
   // 表单模式保存
   const handleSave = async () => {
     // 使用统一的验证函数验证所有配置
@@ -469,18 +555,40 @@
     creating.value = true
 
     try {
+      // createNewService 模式下，获取用户选择的目标位置
+      const targetLocation = metadataStore.getTargetLocation()
+      const finalClusterId =
+        mode.value === 'createNewService' && targetLocation
+          ? targetLocation.clusterId
+          : resourceClusterId.value
+      const finalClusterUuid =
+        mode.value === 'createNewService' && targetLocation
+          ? targetLocation.clusterUuid
+          : clusterUuid.value
+      const finalWorkspaceId =
+        mode.value === 'createNewService' && targetLocation
+          ? targetLocation.workspaceId
+          : workspaceId.value
+      const finalNamespace =
+        mode.value === 'createNewService' && targetLocation
+          ? targetLocation.namespace
+          : currentNamespace.value
+
       // 使用统一的生成函数生成 StatefulSet 对象
-      const statefulSet = generateStatefulSetFromStores()
+      let statefulSet = generateStatefulSetFromStores()
+
+      // 编辑模式下与原始 YAML 合并，保留未被表单管理的字段
+      statefulSet = mergeWithOriginalYaml(statefulSet)
 
       // 确保 namespace 和标签正确
-      ensureNamespace(statefulSet, currentNamespace.value)
+      ensureNamespace(statefulSet, finalNamespace)
       ensureRequiredLabelsInResource(
         statefulSet,
         metadataStore.metadata.nameEn,
         metadataStore.metadata.version
       )
 
-      // ✅ 确保 metadata.name 与 resourceName 一致
+      // 确保 metadata.name 与 resourceName 一致
       statefulSet.metadata.name = metadataStore.metadata.resourceName
 
       // 生成YAML字符串
@@ -495,12 +603,12 @@
       const result = await submitWorkload({
         mode: mode.value,
         resourceType: ResourceType.STATEFULSET,
-        resourceClusterId: resourceClusterId.value,
-        clusterUuid: clusterUuid.value,
-        workspaceId: workspaceId.value,
-        namespace: currentNamespace.value,
+        resourceClusterId: finalClusterId,
+        clusterUuid: finalClusterUuid,
+        workspaceId: finalWorkspaceId,
+        namespace: finalNamespace,
         nameCn: metadataStore.metadata.nameCn,
-        resourceName: metadataStore.metadata.resourceName, // ✅ 添加 resourceName
+        resourceName: metadataStore.metadata.resourceName,
         nameEn: metadataStore.metadata.nameEn,
         version: metadataStore.metadata.version,
         description: metadataStore.metadata.desc,
@@ -525,13 +633,59 @@
     creating.value = true
 
     try {
-      // ✅ 先解析 YAML 获取 resourceName
+      // ✅ 编辑模式下的无损更新策略
+      let finalYamlStr = yamlContent.value
       let resourceNameFromYaml = ''
-      try {
-        const parsedStatefulSet = yaml.load(yamlContent.value) as any
-        resourceNameFromYaml = parsedStatefulSet?.metadata?.name || ''
-      } catch (error) {
-        console.error('解析 YAML 失败:', error)
+
+      if (mode.value === 'editAppVersion') {
+        // 编辑模式：需要合并原始 YAML 的字段（如 status、managedFields 等）
+        try {
+          const currentYamlObj = yaml.load(yamlContent.value) as any
+          resourceNameFromYaml = currentYamlObj?.metadata?.name || ''
+
+          // 重新生成表单数据作为基础
+          const formDataObj = generateStatefulSetFromStores()
+
+          // ✅ 深度合并：保留原始 YAML 中表单没有的字段（如 status、managedFields 等）
+          // 策略：formData 覆盖 metadata 和 spec，其他字段保留
+          const mergedObj: any = {
+            apiVersion: currentYamlObj.apiVersion || formDataObj.apiVersion,
+            kind: currentYamlObj.kind || formDataObj.kind,
+            metadata: {
+              ...currentYamlObj.metadata, // 保留原始 metadata 中的所有字段
+              ...formDataObj.metadata, // 表单数据覆盖
+              name: formDataObj.metadata.name, // 确保资源名正确
+              namespace: currentNamespace.value
+            },
+            spec: formDataObj.spec // spec 完全由表单生成
+          }
+
+          // 保留原始 YAML 中 spec 之外的其他字段（如 status）
+          if (currentYamlObj.status) {
+            mergedObj.status = currentYamlObj.status
+          }
+
+          // 重新生成 YAML
+          finalYamlStr = yaml.dump(mergedObj, {
+            indent: 2,
+            lineWidth: -1,
+            noRefs: true,
+            sortKeys: false
+          })
+        } catch (mergeError) {
+          console.error('合并 YAML 失败，使用原始内容:', mergeError)
+          // 合并失败时使用原始 YAML
+          const parsedStatefulSet = yaml.load(yamlContent.value) as any
+          resourceNameFromYaml = parsedStatefulSet?.metadata?.name || ''
+        }
+      } else {
+        // 非编辑模式：直接解析 YAML 获取 resourceName
+        try {
+          const parsedStatefulSet = yaml.load(yamlContent.value) as any
+          resourceNameFromYaml = parsedStatefulSet?.metadata?.name || ''
+        } catch (error) {
+          console.error('解析 YAML 失败:', error)
+        }
       }
 
       const result = await submitWorkloadFromYaml(
@@ -545,10 +699,10 @@
           applicationId: applicationId.value,
           applicationVersionId: applicationVersionId.value
         },
-        yamlContent.value,
+        finalYamlStr,
         {
           nameCn: metadataStore.metadata.nameCn,
-          resourceName: resourceNameFromYaml || metadataStore.metadata.resourceName, // ✅ 使用从 YAML 提取的 resourceName
+          resourceName: resourceNameFromYaml || metadataStore.metadata.resourceName,
           nameEn: metadataStore.metadata.nameEn,
           version: metadataStore.metadata.version,
           desc: metadataStore.metadata.desc
@@ -630,6 +784,7 @@
     currentStep.value = 0
     editMode.value = 'form'
     yamlContent.value = ''
+    originalYamlObj.value = null
 
     steps.value.forEach((step) => {
       step.touched = false
@@ -659,7 +814,9 @@
   watch(editMode, async (newMode, oldMode) => {
     if (newMode === 'yaml') {
       // 切换到 YAML 模式：从 stores 生成 YAML
-      const statefulSet = generateStatefulSetFromStores()
+      let statefulSet = generateStatefulSetFromStores()
+      // 编辑模式下与原始 YAML 合并，保留未被表单管理的字段
+      statefulSet = mergeWithOriginalYaml(statefulSet)
       yamlContent.value = yaml.dump(statefulSet, {
         indent: 2,
         lineWidth: -1,
@@ -726,7 +883,7 @@
           const parsedResourceName = yamlMetadata.name || ''
           const parsedDesc =
             yamlAnnotations.description || yamlAnnotations['ikubeops.com/description'] || ''
-          const parsedNameCn = yamlAnnotations['ikubeops.com/project-name'] || ''
+          const parsedNameCn = yamlAnnotations['ikubeops.com/service-name'] || ''
 
           console.log('📝 从 YAML 解析的元数据:', {
             nameEn: parsedNameEn,
@@ -797,10 +954,115 @@
     }
   })
 
-  // ==================== 生命周期 ====================
+  // ==================== YAML 配置加载 ====================
 
-  // 组件挂载时
-  // StatefulSet 页面 - 修复元数据覆盖问题的 onMounted 代码
+  /**
+   * 加载 YAML 配置并填充到各个 store
+   * @param versionId 版本ID
+   * @param mode 工作模式
+   */
+  const loadYamlConfig = async (versionId: number, mode: string) => {
+    // ✅ 添加全局 loading 状态
+    const loadingInstance = ElLoading.service({
+      lock: true,
+      text: '正在加载配置...',
+      background: 'rgba(0, 0, 0, 0.7)'
+    })
+
+    try {
+      // ✅ 编辑模式和复制模式下，从 API 获取的元数据优先（不允许修改 ns、nameCn、nameEn、version）
+      const savedMetadata = {
+        nameCn: metadataStore.metadata.nameCn,
+        nameEn: metadataStore.metadata.nameEn,
+        version: metadataStore.metadata.version,
+        resourceName: metadataStore.metadata.resourceName,
+        desc: metadataStore.metadata.desc,
+        namespace: currentNamespace.value
+      }
+
+      const { loadWorkloadYamlForEdit } = await import('../common/utils/modeHandler')
+      const yamlStr = await loadWorkloadYamlForEdit(versionId)
+
+      if (!yamlStr) {
+        throw new Error('YAML 配置为空')
+      }
+
+      const documents = yaml.loadAll(yamlStr)
+      if (documents.length === 0) {
+        throw new Error('YAML 内容为空')
+      }
+      if (documents.length > 1) {
+        console.warn(`检测到 ${documents.length} 个 YAML 文档，将使用第一个 StatefulSet`)
+      }
+
+      const parsedStatefulSet = documents[0] as any
+
+      if (!parsedStatefulSet || parsedStatefulSet.kind !== 'StatefulSet') {
+        throw new Error(`期望 StatefulSet 类型，但得到: ${parsedStatefulSet?.kind || '未知'}`)
+      }
+
+      // 编辑模式下保存原始 YAML 对象（深拷贝）
+      if (mode === 'editAppVersion') {
+        originalYamlObj.value = JSON.parse(JSON.stringify(parsedStatefulSet))
+      }
+
+      // 从 YAML 中提取原始 resourceName
+      const parsedResourceName = parsedStatefulSet.metadata?.name || ''
+
+      // ✅ 确保 namespace 正确（编辑模式和复制模式下使用当前 namespace）
+      if (parsedStatefulSet.metadata) {
+        parsedStatefulSet.metadata.namespace = currentNamespace.value
+      }
+
+      updateStoresFromStatefulSet(parsedStatefulSet)
+
+      // ✅ 根据模式决定最终的元数据（关键：编辑模式和复制模式下 ns、nameCn、nameEn、version 不允许修改）
+      let finalResourceName = savedMetadata.resourceName
+      if (mode === 'editAppVersion') {
+        // 编辑模式：使用 YAML 中的原始 resourceName，不允许修改
+        finalResourceName = parsedResourceName
+      } else if (mode === 'copyAppVersion') {
+        // 复制模式：生成新的 resourceName
+        finalResourceName = `${savedMetadata.nameEn}-${savedMetadata.version}`
+      } else if (mode === 'createNewService') {
+        // 创建新服务模式：所有字段可编辑，resourceName 自动生成
+        finalResourceName = `${savedMetadata.nameEn}-${savedMetadata.version}`
+      }
+
+      // ✅ 更新元数据（编辑模式和复制模式下使用 API 返回的数据，不允许用户修改）
+      // createNewService 模式下所有字段可编辑，使用 API 返回的数据作为默认值
+      metadataStore.updateMetadata({
+        nameCn: savedMetadata.nameCn, // createNewService 模式下可编辑
+        nameEn: savedMetadata.nameEn, // createNewService 模式下可编辑
+        version: savedMetadata.version, // createNewService 模式下可编辑
+        resourceName: finalResourceName,
+        desc: savedMetadata.desc
+      })
+
+      // 确保 namespace 正确
+      metadataStore.setNamespace(savedMetadata.namespace)
+
+      // 强制刷新组件
+      componentKey.value++
+
+      // 等待组件更新完成后，强制验证所有步骤
+      await nextTick()
+      await validateAllStepsAfterYamlImport()
+
+      ElMessage.success('配置加载完成')
+    } catch (error) {
+      console.error('加载完整配置失败:', error)
+      ElMessage.error({
+        message: `加载配置失败：${error instanceof Error ? error.message : '未知错误'}`,
+        duration: 5000,
+        showClose: true
+      })
+    } finally {
+      loadingInstance.close()
+    }
+  }
+
+  // ==================== 生命周期 ====================
 
   onMounted(async () => {
     const params = validateRouteParams(route.query)
@@ -813,7 +1075,7 @@
 
     routeParams.value = params
 
-    // 第一步：初始化基础元数据
+    // 初始化基础元数据
     const success = await initWorkloadByMode(params)
 
     if (!success) {
@@ -823,79 +1085,46 @@
       return
     }
 
-    // ✅ 第二步：如果是编辑或复制模式，加载完整的 YAML 配置
+    // 如果是编辑、复制或创建新服务模式，加载完整的 YAML 配置
     if (
-      (params.mode === 'editAppVersion' || params.mode === 'copyAppVersion') &&
+      (params.mode === 'editAppVersion' ||
+        params.mode === 'copyAppVersion' ||
+        params.mode === 'createNewService') &&
       params.applicationVersionId
     ) {
-      try {
-        // ⭐ 保存当前的元数据（避免被 YAML 覆盖）
-        const savedMetadata = {
-          nameCn: metadataStore.metadata.nameCn,
-          nameEn: metadataStore.metadata.nameEn,
-          version: metadataStore.metadata.version,
-          resourceName: metadataStore.metadata.resourceName,
-          desc: metadataStore.metadata.desc
-        }
-
-        const { loadWorkloadYamlForEdit } = await import('../common/utils/modeHandler')
-        const yamlStr = await loadWorkloadYamlForEdit(params.applicationVersionId)
-
-        if (!yamlStr) {
-          throw new Error('YAML 配置为空')
-        }
-
-        const documents = yaml.loadAll(yamlStr)
-        if (documents.length === 0) {
-          throw new Error('YAML 内容为空')
-        }
-        if (documents.length > 1) {
-          console.warn(`检测到 ${documents.length} 个 YAML 文档，将使用第一个 StatefulSet`)
-        }
-
-        const parsedStatefulSet = documents[0] as any
-
-        if (!parsedStatefulSet || parsedStatefulSet.kind !== 'StatefulSet') {
-          throw new Error(`期望 StatefulSet 类型，但得到: ${parsedStatefulSet?.kind || '未知'}`)
-        }
-
-        if (parsedStatefulSet.metadata) {
-          parsedStatefulSet.metadata.namespace = params.namespace
-        }
-
-        // ✅ 使用统一的函数从 StatefulSet YAML 加载到各个 store
-        updateStoresFromStatefulSet(parsedStatefulSet)
-
-        // ⭐ 关键修复：恢复元数据（防止被 YAML 覆盖）
-        metadataStore.updateMetadata({
-          nameCn: savedMetadata.nameCn,
-          nameEn: savedMetadata.nameEn,
-          version: savedMetadata.version,
-          resourceName: savedMetadata.resourceName,
-          desc: savedMetadata.desc
-        })
-
-        // 强制刷新组件
-        componentKey.value++
-
-        // 等待组件更新完成后，强制验证所有步骤
-        await nextTick()
-        await validateAllStepsAfterYamlImport()
-
-        ElMessage.success('配置加载完成')
-      } catch (error) {
-        console.error('❌ 加载完整配置失败:', error)
-        ElMessage.error({
-          message: `加载配置失败：${error instanceof Error ? error.message : '未知错误'}`,
-          duration: 5000,
-          showClose: true
-        })
-      }
+      await loadYamlConfig(params.applicationVersionId, params.mode)
     }
 
     hasUnsavedChanges.value = false
     window.addEventListener('beforeunload', handleBeforeUnload)
   })
+
+  // 监听路由变化，重新加载配置
+  watch(
+    () => route.query,
+    async (newQuery, oldQuery) => {
+      const newVersionId = Number(newQuery.applicationVersionId)
+      const oldVersionId = Number(oldQuery?.applicationVersionId)
+      const newMode = newQuery.mode as string
+
+      // 如果是编辑、复制或创建新服务模式，且版本ID变化了
+      if (
+        (newMode === 'editAppVersion' ||
+          newMode === 'copyAppVersion' ||
+          newMode === 'createNewService') &&
+        newVersionId !== oldVersionId &&
+        newVersionId > 0
+      ) {
+        const params = validateRouteParams(newQuery)
+        if (params) {
+          routeParams.value = params
+          await initWorkloadByMode(params)
+          await loadYamlConfig(newVersionId, newMode)
+        }
+      }
+    },
+    { deep: true }
+  )
 
   // 组件卸载时清理
   onBeforeUnmount(() => {

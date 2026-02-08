@@ -4,6 +4,7 @@ import { ShieldCheck } from 'lucide-vue-next'
 import ArtButtonMore from '@/components/core/forms/art-button-more/index.vue'
 import { ButtonMoreItem } from '@/components/core/forms/art-button-more/index.vue'
 import type { RoleListItem } from '@/api/workload/core'
+import { formatK8sAge } from '../../utils/format'
 
 export function useRoleTableConfig() {
   const loading = ref(true)
@@ -46,9 +47,14 @@ export function useRoleTableConfig() {
       },
       {
         prop: 'age',
-        label: '创建时间',
-        minWidth: 150,
-        visible: true
+        label: '运行时长',
+        width: 140,
+        align: 'center' as const,
+        visible: true,
+        formatter: (row: Record<string, any>) => {
+          const roleRow = row as RoleListItem
+          return formatK8sAge(roleRow.age)
+        }
       },
       {
         prop: 'operation',

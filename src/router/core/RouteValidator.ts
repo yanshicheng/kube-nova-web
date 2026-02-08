@@ -27,7 +27,6 @@ export class RouteValidator {
     const errors: string[] = []
     const warnings: string[] = []
 
-    // 🔥 修复：参数顺序要和方法定义一致
     this.checkDuplicates(routes, warnings)
 
     // 检测组件配置
@@ -45,7 +44,6 @@ export class RouteValidator {
 
   /**
    * 检测重复路由
-   * 🔥 修复：移除了 errors 参数，只保留 warnings
    */
   private checkDuplicates(routes: AppRouteRecord[], warnings: string[], parentPath = ''): void {
     const routeNameMap = new Map<string, string>()
@@ -55,7 +53,6 @@ export class RouteValidator {
       routes.forEach((route) => {
         const currentPath = route.path || ''
 
-        // 🔥 修复：确保 parentPath 是字符串
         const safeParentPath = String(parentPath || '')
         const fullPath = this.resolvePath(safeParentPath, currentPath)
 
@@ -184,11 +181,9 @@ export class RouteValidator {
 
   /**
    * 路径解析
-   * 🔥 添加类型检查和错误处理
    */
   private resolvePath(parent: string, child: string): string {
     try {
-      // 🔥 确保参数是字符串
       const safeParent = String(parent || '')
       const safeChild = String(child || '')
 

@@ -216,8 +216,6 @@
           }
         })
       })
-    } catch (error) {
-      console.error('Failed to load app list:', error)
     } finally {
       appListLoading.value = false
     }
@@ -225,36 +223,32 @@
 
   // 加载应用配置详情
   const loadAppConfig = async (appId: number) => {
-    try {
-      const appDetail = await getClusterAppDetailApi(appId)
-      Object.assign(configForm, {
-        id: appDetail.id,
-        clusterUuid: appDetail.clusterUuid,
-        appName: appDetail.appName,
-        appCode: appDetail.appCode,
-        appType: appDetail.appType,
-        appUrl: appDetail.appUrl,
-        port: appDetail.port,
-        protocol: appDetail.protocol,
-        authEnabled: appDetail.authEnabled,
-        authType: appDetail.authType,
-        username: appDetail.username,
-        password: appDetail.password,
-        token: appDetail.token,
-        accessKey: appDetail.accessKey,
-        accessSecret: appDetail.accessSecret,
-        tlsEnabled: appDetail.tlsEnabled,
-        caFile: appDetail.caFile,
-        caKey: appDetail.caKey,
-        caCert: appDetail.caCert,
-        clientCert: appDetail.clientCert,
-        clientKey: appDetail.clientKey,
-        insecureSkipVerify: appDetail.insecureSkipVerify,
-        isDefault: appDetail.isDefault
-      })
-    } catch (error) {
-      console.error('Failed to load app config:', error)
-    }
+    const appDetail = await getClusterAppDetailApi(appId)
+    Object.assign(configForm, {
+      id: appDetail.id,
+      clusterUuid: appDetail.clusterUuid,
+      appName: appDetail.appName,
+      appCode: appDetail.appCode,
+      appType: appDetail.appType,
+      appUrl: appDetail.appUrl,
+      port: appDetail.port,
+      protocol: appDetail.protocol,
+      authEnabled: appDetail.authEnabled,
+      authType: appDetail.authType,
+      username: appDetail.username,
+      password: appDetail.password,
+      token: appDetail.token,
+      accessKey: appDetail.accessKey,
+      accessSecret: appDetail.accessSecret,
+      tlsEnabled: appDetail.tlsEnabled,
+      caFile: appDetail.caFile,
+      caKey: appDetail.caKey,
+      caCert: appDetail.caCert,
+      clientCert: appDetail.clientCert,
+      clientKey: appDetail.clientKey,
+      insecureSkipVerify: appDetail.insecureSkipVerify,
+      isDefault: appDetail.isDefault
+    })
   }
 
   // 重置表单
@@ -400,15 +394,12 @@
     }
 
     saveLoading.value = true
-    try {
-      const { id, ...requestData } = configForm
-      await addClusterAppApi(requestData)
-      ElMessage.success('配置保存成功')
-      configDialogVisible.value = false
-      await loadAppList()
-    } finally {
-      saveLoading.value = false
-    }
+    const { id, ...requestData } = configForm
+    await addClusterAppApi(requestData)
+    ElMessage.success('配置保存成功')
+    configDialogVisible.value = false
+    await loadAppList()
+    saveLoading.value = false
   }
 
   // 测试连接（对话框内）
@@ -423,27 +414,25 @@
     }
 
     testLoading.value = true
-    try {
-      const { id, ...requestData } = configForm
-      await addClusterAppApi(requestData)
-      await loadAppList()
-      const savedApp = configuredApps.value.find((app) => app.appCode === configForm.appCode)
+    const { id, ...requestData } = configForm
+    await addClusterAppApi(requestData)
+    await loadAppList()
+    const savedApp = configuredApps.value.find((app) => app.appCode === configForm.appCode)
 
-      if (!savedApp) {
-        ElMessage.error('保存配置失败，请重试')
-        return
-      }
-
-      await validateClusterAppApi(savedApp.id)
-      ElMessage.success('连接测试成功')
-      await loadAppList()
-
-      if (currentAppItem.value) {
-        currentAppItem.value.isHealthy = true
-      }
-    } finally {
+    if (!savedApp) {
+      ElMessage.error('保存配置失败，请重试')
       testLoading.value = false
+      return
     }
+
+    await validateClusterAppApi(savedApp.id)
+    ElMessage.success('连接测试成功')
+    await loadAppList()
+
+    if (currentAppItem.value) {
+      currentAppItem.value.isHealthy = true
+    }
+    testLoading.value = false
   }
 
   // 卡片上测试连接
@@ -453,13 +442,10 @@
     if (!appItem.isConfigured || !appItem.id) return
 
     cardTestLoading.value[appItem.code] = true
-    try {
-      await validateClusterAppApi(appItem.id)
-      ElMessage.success('连接测试成功')
-      await loadAppList()
-    } finally {
-      cardTestLoading.value[appItem.code] = false
-    }
+    await validateClusterAppApi(appItem.id)
+    ElMessage.success('连接测试成功')
+    await loadAppList()
+    cardTestLoading.value[appItem.code] = false
   }
 
   // 刷新状态

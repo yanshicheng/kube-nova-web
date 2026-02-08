@@ -89,7 +89,6 @@
       )
 
       emit('search', params)
-    } catch (error) {
-    }
+    } catch (error) {}
   }
 </script>

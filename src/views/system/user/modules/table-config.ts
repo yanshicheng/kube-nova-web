@@ -19,6 +19,9 @@ export function useUserTableConfig() {
     { label: '手机号', key: 'phone', type: 'input', props: { clearable: true } },
     { label: '邮箱', key: 'email', type: 'input', props: { clearable: true } },
     { label: '工号', key: 'workNumber', type: 'input', props: { clearable: true } },
+    { label: '钉钉ID', key: 'dingtalkId', type: 'input', props: { clearable: true } },
+    { label: '企业微信ID', key: 'wechatId', type: 'input', props: { clearable: true } },
+    { label: '飞书ID', key: 'feishuId', type: 'input', props: { clearable: true } },
     {
       label: '状态',
       key: 'status',
@@ -49,6 +52,21 @@ export function useUserTableConfig() {
       { prop: 'email', label: '邮箱', minWidth: 180, showOverflowTooltip: true, visible: true },
       { prop: 'phone', label: '手机号', width: 120, visible: true },
       { prop: 'workNumber', label: '工号', width: 100, visible: true },
+      {
+        prop: 'dingtalkId',
+        label: '钉钉ID',
+        width: 140,
+        showOverflowTooltip: true,
+        visible: false
+      },
+      {
+        prop: 'wechatId',
+        label: '企业微信ID',
+        width: 140,
+        showOverflowTooltip: true,
+        visible: false
+      },
+      { prop: 'feishuId', label: '飞书ID', width: 140, showOverflowTooltip: true, visible: false },
       {
         prop: 'status',
         label: '状态',
@@ -113,6 +131,12 @@ export function useUserTableConfig() {
               key: 'role',
               label: '分配角色',
               icon: 'lucide:user-cog',
+              disabled: isAnyLoading
+            },
+            {
+              key: 'platform',
+              label: '平台授权',
+              icon: 'lucide:layout-grid',
               disabled: isAnyLoading
             },
             {

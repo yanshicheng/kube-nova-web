@@ -124,12 +124,8 @@
 
   // 加载角色列表
   const loadRoleList = async () => {
-    try {
-      const res = await searchRoleApi({ page: 1, pageSize: 100 })
-      roleList.value = res.items || []
-    } catch (error) {
-      console.error('加载角色列表失败:', error)
-    }
+    const res = await searchRoleApi({ page: 1, pageSize: 100 })
+    roleList.value = res.items || []
   }
 
   // 禁用今天之前的日期
@@ -222,8 +218,7 @@
     try {
       await navigator.clipboard.writeText(generatedToken.value)
       ElMessage.success('Token已复制到剪贴板')
-    } catch (error) {
-    }
+    } catch (error) {}
   }
 
   // 关闭对话框
@@ -257,11 +252,7 @@
       ElMessage.success('Token生成成功')
       emit('success')
     } catch (error: any) {
-      if (error === false) {
-        // 表单验证失败
-      } else {
-        console.error('提交失败:', error)
-      }
+      // 表单验证失败
     } finally {
       loading.value = false
     }

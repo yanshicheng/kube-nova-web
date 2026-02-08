@@ -467,7 +467,6 @@
     }
   }
 
-  // ==================== 🔥 修复下拉选项遮挡问题 ====================
   :deep(.el-select-dropdown) {
     .el-select-dropdown__item {
       height: auto !important;
@@ -487,7 +486,6 @@
     }
   }
 
-  // 🔥🔥🔥 强制垂直居中 - 使用 :deep 穿透
   :deep(.cluster-option) {
     display: flex !important;
     align-items: center !important;

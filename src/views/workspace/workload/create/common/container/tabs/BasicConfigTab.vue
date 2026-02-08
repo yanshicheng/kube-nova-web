@@ -319,7 +319,6 @@
         </span>
       </ElDivider>
 
-      <!-- 命令 - 🔥 改为多行文本框 -->
       <ElRow :gutter="24">
         <ElCol :span="22">
           <ElFormItem>
@@ -371,7 +370,6 @@ echo 'hello world'; while true; do echo 'running...'; sleep 30; done"
         </ElCol>
       </ElRow>
 
-      <!-- 参数 - 🔥 改为多行文本框 -->
       <ElRow :gutter="24">
         <ElCol :span="22">
           <ElFormItem>
@@ -534,7 +532,6 @@ echo 'hello world'; while true; do echo 'running...'; sleep 30; done"
   const images = ref<any[]>([])
   const tags = ref<any[]>([])
 
-  // 🔥 工具函数：移除项目前缀
   function removeProjectPrefix(repoName: string, projectName: string): string {
     if (!repoName || !projectName) return repoName || ''
     const projectPrefix = `${projectName}/`
@@ -544,7 +541,6 @@ echo 'hello world'; while true; do echo 'running...'; sleep 30; done"
     return repoName
   }
 
-  // 🔥 显示的数据列表 - 基于搜索结果过滤
   const displayRegistries = computed(() => {
     if (
       !searchApplied.value ||
@@ -815,7 +811,6 @@ echo 'hello world'; while true; do echo 'running...'; sleep 30; done"
 
   // 加载更多镜像
   async function loadMoreImages() {
-    // 🔥 搜索模式下禁用加载更多
     if (searchApplied.value) {
       return
     }
@@ -892,7 +887,6 @@ echo 'hello world'; while true; do echo 'running...'; sleep 30; done"
 
   // 加载更多标签
   async function loadMoreTags() {
-    // 🔥 搜索模式下禁用加载更多
     if (searchApplied.value) {
       return
     }
@@ -990,7 +984,6 @@ echo 'hello world'; while true; do echo 'running...'; sleep 30; done"
     ElMessage.info('已清除搜索过滤')
   }
 
-  // 🔥 点击搜索按钮的处理函数
   function handleImageSearchClick() {
     handleImageSearch(1, false)
   }
@@ -1019,7 +1012,6 @@ echo 'hello world'; while true; do echo 'running...'; sleep 30; done"
     }
   }
 
-  // 🔥 处理项目变化 - 参考 UpdateManagement.vue 的正确逻辑
   async function handleProjectChange() {
     imageConfig.value.image = ''
     imageConfig.value.tag = ''
@@ -1031,7 +1023,6 @@ echo 'hello world'; while true; do echo 'running...'; sleep 30; done"
 
     if (!imageConfig.value.project || !imageConfig.value.registryUuid) return
 
-    // 🔥 如果在搜索模式，直接从搜索结果中提取镜像列表
     if (searchApplied.value && searchResults.value?.data) {
       const registryResult = searchResults.value.data.find(
         (r: any) => r?.registryUuid === imageConfig.value.registryUuid
@@ -1069,11 +1060,9 @@ echo 'hello world'; while true; do echo 'running...'; sleep 30; done"
       }
     }
 
-    // 🔥 非搜索模式，正常分页加载
     await fetchImages(imageConfig.value.registryUuid, imageConfig.value.project)
   }
 
-  // 🔥 处理镜像变化 - 参考 UpdateManagement.vue 的正确逻辑
   async function handleImageChange() {
     imageConfig.value.tag = ''
     imageMetadata.value = null
@@ -1083,7 +1072,6 @@ echo 'hello world'; while true; do echo 'running...'; sleep 30; done"
     if (!imageConfig.value.image || !imageConfig.value.registryUuid || !imageConfig.value.project)
       return
 
-    // 🔥 如果在搜索模式，直接从搜索结果中提取标签列表
     if (searchApplied.value && searchResults.value?.data) {
       const registryResult = searchResults.value.data.find(
         (r: any) => r?.registryUuid === imageConfig.value.registryUuid
@@ -1118,7 +1106,6 @@ echo 'hello world'; while true; do echo 'running...'; sleep 30; done"
       }
     }
 
-    // 🔥 非搜索模式，正常调用 API 加载标签
     await fetchTags(
       imageConfig.value.registryUuid,
       imageConfig.value.project,
@@ -1152,7 +1139,6 @@ echo 'hello world'; while true; do echo 'running...'; sleep 30; done"
     } catch {}
   }
 
-  // 🔥 更新命令 - 改为按行分割
   function updateCommand() {
     const container = containersStore.selectedContainer
     if (!container) return
@@ -1169,7 +1155,6 @@ echo 'hello world'; while true; do echo 'running...'; sleep 30; done"
     })
   }
 
-  // 🔥 更新参数 - 改为按行分割
   function updateArgs() {
     const container = containersStore.selectedContainer
     if (!container) return
@@ -1287,7 +1272,6 @@ echo 'hello world'; while true; do echo 'running...'; sleep 30; done"
       workingDir: container.workingDir || ''
     }
 
-    // 🔥 加载时改为用换行符连接
     commandString.value = container.command ? container.command.join('\n') : ''
     argsString.value = container.args ? container.args.join('\n') : ''
 
@@ -1425,7 +1409,6 @@ echo 'hello world'; while true; do echo 'running...'; sleep 30; done"
       }
     }
 
-    // 🔥 多行文本框样式
     .command-textarea,
     .args-textarea {
       ::v-deep(.el-textarea__inner) {

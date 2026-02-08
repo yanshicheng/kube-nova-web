@@ -73,17 +73,43 @@ export interface ClusterRoleFormData {
 
 // ==================== 常量 ====================
 export const COMMON_VERBS = [
-  'get', 'list', 'watch', 'create', 'update', 'patch', 'delete', 'deletecollection', '*'
+  'get',
+  'list',
+  'watch',
+  'create',
+  'update',
+  'patch',
+  'delete',
+  'deletecollection',
+  '*'
 ]
 
 export const COMMON_API_GROUPS = [
-  '', 'apps', 'batch', 'extensions', 'networking.k8s.io', 'storage.k8s.io',
-  'rbac.authorization.k8s.io', 'policy', 'autoscaling'
+  '',
+  'apps',
+  'batch',
+  'extensions',
+  'networking.k8s.io',
+  'storage.k8s.io',
+  'rbac.authorization.k8s.io',
+  'policy',
+  'autoscaling'
 ]
 
 export const COMMON_RESOURCES = [
-  'pods', 'services', 'deployments', 'statefulsets', 'daemonsets', 'replicasets',
-  'configmaps', 'secrets', 'persistentvolumeclaims', 'ingresses', 'namespaces', 'nodes', 'events'
+  'pods',
+  'services',
+  'deployments',
+  'statefulsets',
+  'daemonsets',
+  'replicasets',
+  'configmaps',
+  'secrets',
+  'persistentvolumeclaims',
+  'ingresses',
+  'namespaces',
+  'nodes',
+  'events'
 ]
 
 // ==================== 工具函数 ====================
@@ -225,7 +251,7 @@ export function clusterRoleFormToYaml(form: ClusterRoleFormData): string {
       if (
         rule.verbs.length > 0 ||
         rule.resources.length > 0 ||
-        (rule.apiGroups.length > 0 && rule.apiGroups.some(g => g !== ''))
+        (rule.apiGroups.length > 0 && rule.apiGroups.some((g) => g !== ''))
       ) {
         cr.rules.push({
           verbs: rule.verbs.length > 0 ? rule.verbs : [],
@@ -261,7 +287,9 @@ export function validateClusterRoleForm(form: ClusterRoleFormData): void {
   }
 
   if (!validateClusterRoleName(form.name)) {
-    throw new Error('ClusterRole 名称格式不正确（只能包含小写字母、数字、连字符和点，且必须以字母数字开头和结尾）')
+    throw new Error(
+      'ClusterRole 名称格式不正确（只能包含小写字母、数字、连字符和点，且必须以字母数字开头和结尾）'
+    )
   }
 
   if (form.useAggregation) {

@@ -10,6 +10,10 @@
         <ElButton type="primary" :loading="saving" @click="handleSave">保存配置</ElButton>
         <ElButton @click="handleCancel">取消</ElButton>
       </template>
+      <!-- 刷新按钮 -->
+      <ElButton :loading="loading" :disabled="editing" @click="handleRefresh" title="刷新数据">
+        <RefreshCw :size="16" />
+      </ElButton>
     </div>
 
     <!-- 加载状态 -->
@@ -64,6 +68,7 @@
           <VolumeMountsConfig
             :editing="editing"
             :volumes="volumes"
+            :containers="containerNames"
             v-model:volume-mounts="volumeMounts"
           />
         </div>
@@ -83,7 +88,7 @@
 <script setup lang="ts">
   import { ref, computed, watch, onMounted } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
-  import { HardDrive, FolderOpen, Archive, Edit } from 'lucide-vue-next'
+  import { HardDrive, FolderOpen, Archive, Edit, RefreshCw } from 'lucide-vue-next'
   import {
     getStorageConfigApi,
     updateStorageConfigApi,
@@ -118,6 +123,11 @@
 
   const totalMountsCount = computed(() => {
     return volumeMounts.value.reduce((sum, vm) => sum + (vm.mounts?.length || 0), 0)
+  })
+
+  // 提取容器名称列表
+  const containerNames = computed(() => {
+    return volumeMounts.value.map((vm) => vm.containerName)
   })
 
   // 检查是否有未保存的修改
@@ -169,6 +179,9 @@
   })
 
   const loadConfig = async () => {
+    // 🔧 修复：防止重复加载
+    if (loading.value) return
+
     loading.value = true
     try {
       const response = await getStorageConfigApi(props.version.id)
@@ -182,7 +195,6 @@
         volumeMounts: JSON.parse(JSON.stringify(volumeMounts.value)),
         volumeClaimTemplates: JSON.parse(JSON.stringify(volumeClaimTemplates.value))
       }
-
     } catch (error) {
       console.error('[StatefulSet存储管理] 加载失败:', error)
     } finally {
@@ -227,6 +239,12 @@
     if (originalConfig.value) {
       loadConfig()
     }
+  }
+
+  /** 刷新数据 */
+  const handleRefresh = async () => {
+    await loadConfig()
+    ElMessage.success('刷新成功')
   }
 
   watch(

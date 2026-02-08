@@ -4,7 +4,12 @@ import { resetAllWorkloadStores, useMetadataStore } from '@/store/workload'
 /**
  * 模式类型
  */
-export type WorkloadMode = 'createApp' | 'createAppVersion' | 'editAppVersion' | 'copyAppVersion'
+export type WorkloadMode =
+  | 'createApp'
+  | 'createAppVersion'
+  | 'editAppVersion'
+  | 'copyAppVersion'
+  | 'createNewService' // 基于版本创建新服务
 
 /**
  * 路由参数接口
@@ -54,10 +59,10 @@ export function validateRouteParams(query: any): RouteParams | null {
   }
 
   if (
-    (mode === 'editAppVersion' || mode === 'copyAppVersion') &&
+    (mode === 'editAppVersion' || mode === 'copyAppVersion' || mode === 'createNewService') &&
     (appId === 0 || versionId === 0)
   ) {
-    console.error('编辑/复制模式缺少必要参数')
+    console.error('编辑/复制/创建新服务模式缺少必要参数')
     return null
   }
 
@@ -109,7 +114,6 @@ export async function initWorkloadByMode(params: RouteParams): Promise<boolean> 
 
     // 编辑版本模式 - 只加载基础元数据，完整配置交给创建页面加载
     if (mode === 'editAppVersion' && applicationId && applicationVersionId) {
-
       const [appDetail, versionDetail] = await Promise.all([
         getApplicationDetailApi(applicationId),
         getVersionDetailApi(applicationVersionId)
@@ -132,7 +136,6 @@ export async function initWorkloadByMode(params: RouteParams): Promise<boolean> 
 
     // 复制版本模式 - 只加载基础元数据，完整配置交给创建页面加载
     if (mode === 'copyAppVersion' && applicationId && applicationVersionId) {
-
       const [appDetail, versionDetail] = await Promise.all([
         getApplicationDetailApi(applicationId),
         getVersionDetailApi(applicationVersionId)
@@ -143,6 +146,27 @@ export async function initWorkloadByMode(params: RouteParams): Promise<boolean> 
         nameCn: appDetail.nameCn,
         nameEn: appDetail.nameEn,
         version: `${versionDetail.version}-copy`,
+        desc: appDetail.description || ''
+      })
+
+      // 强制确保 namespace 正确
+      metadataStore.setNamespace(namespace)
+
+      return true
+    }
+
+    // 创建新服务模式 - 基于版本创建全新服务，所有字段可编辑
+    if (mode === 'createNewService' && applicationId && applicationVersionId) {
+      const [appDetail, versionDetail] = await Promise.all([
+        getApplicationDetailApi(applicationId),
+        getVersionDetailApi(applicationVersionId)
+      ])
+
+      // 更新元数据基本信息，版本号添加 -new
+      metadataStore.updateMetadata({
+        nameCn: appDetail.nameCn,
+        nameEn: appDetail.nameEn,
+        version: `${versionDetail.version}-new`,
         desc: appDetail.description || ''
       })
 
@@ -179,6 +203,7 @@ export async function loadWorkloadYamlForEdit(
 /**
  * 检查字段是否可编辑
  * ✅ 修复：copy 模式下 resourceName 和 version 可编辑
+ * ✅ 新增：createNewService 模式所有字段可编辑
  */
 export function isFieldEditable(
   mode: WorkloadMode,
@@ -207,6 +232,10 @@ export function isFieldEditable(
       }
       return field === 'version' || field === 'resourceName' || field === 'desc'
 
+    case 'createNewService':
+      // ✅ 创建新服务模式：所有字段可编辑（和 createApp 一样）
+      return true
+
     default:
       return false
   }
@@ -220,9 +249,40 @@ export function getModeText(mode: WorkloadMode): string {
     createApp: '创建应用',
     createAppVersion: '创建版本',
     editAppVersion: '编辑版本',
-    copyAppVersion: '复制版本'
+    copyAppVersion: '复制版本',
+    createNewService: '创建新服务'
   }
   return modeMap[mode] || '未知模式'
+}
+
+/**
+ * 获取源版本信息（用于 createNewService 模式显示提示）
+ */
+export interface SourceVersionInfo {
+  applicationNameCn: string
+  applicationNameEn: string
+  version: string
+}
+
+export async function getSourceVersionInfo(
+  applicationId: number,
+  versionId: number
+): Promise<SourceVersionInfo | null> {
+  try {
+    const [appDetail, versionDetail] = await Promise.all([
+      getApplicationDetailApi(applicationId),
+      getVersionDetailApi(versionId)
+    ])
+
+    return {
+      applicationNameCn: appDetail.nameCn,
+      applicationNameEn: appDetail.nameEn,
+      version: versionDetail.version
+    }
+  } catch (error) {
+    console.error('获取源版本信息失败:', error)
+    return null
+  }
 }
 
 /**

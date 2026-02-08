@@ -192,7 +192,7 @@
                     </ElSelect>
                   </template>
                   <span v-if="formData.memoryTargetType === 'Utilization'" class="unit-text"
-                  >%</span
+                    >%</span
                   >
                 </template>
               </div>
@@ -539,7 +539,7 @@
                       </ElSelect>
                     </template>
                     <span v-if="formData.memoryTargetType === 'Utilization'" class="unit-text"
-                    >%</span
+                      >%</span
                     >
                   </template>
                 </div>
@@ -629,7 +629,6 @@
 
         <!-- 查看模式 - 显示详情 -->
         <template v-else>
-          <!-- 基础信息 🔥 修复：改为直接访问顶层字段 -->
           <div class="detail-card">
             <div class="card-header">
               <Database :size="16" />
@@ -667,18 +666,13 @@
             </div>
           </div>
 
-          <!-- 指标配置 🔥 修复：改为直接访问 metrics 字段 -->
           <div class="detail-card">
             <div class="card-header">
               <BarChart2 :size="16" />
               <span>指标配置</span>
             </div>
             <div class="metrics-list">
-              <div
-                v-for="(metric, index) in hpaDetail.metrics"
-                :key="index"
-                class="metric-item"
-              >
+              <div v-for="(metric, index) in hpaDetail.metrics" :key="index" class="metric-item">
                 <ElTag :type="getMetricTypeTag(metric.type)" size="small">
                   {{ metric.type }}
                 </ElTag>
@@ -688,8 +682,10 @@
             </div>
           </div>
 
-          <!-- 当前状态 🔥 修复：改为直接访问 currentMetrics 字段 -->
-          <div v-if="hpaDetail.currentMetrics && hpaDetail.currentMetrics.length > 0" class="detail-card">
+          <div
+            v-if="hpaDetail.currentMetrics && hpaDetail.currentMetrics.length > 0"
+            class="detail-card"
+          >
             <div class="card-header">
               <Activity :size="16" />
               <span>当前状态</span>
@@ -781,7 +777,6 @@
       </div>
     </div>
 
-    <!-- YAML 查看弹窗 🔥 修复：文件名字段引用 -->
     <ElDialog v-model="yamlViewVisible" title="HPA YAML" width="900px">
       <YamlEditorPro
         v-model="yamlViewContent"
@@ -936,7 +931,6 @@
     return formData.value.targetRef.name || props.version?.resourceName || '未知'
   })
 
-  // 🔥 工具函数：解析资源值（如 "500m" -> { value: 500, unit: "m" }）
   const parseResourceValue = (
     value: string | undefined,
     type: 'cpu' | 'memory'
@@ -978,7 +972,6 @@
     }
   }
 
-  // 🔥 工具函数：拼装资源值（如 { value: 500, unit: "m" } -> "500m"）
   const formatResourceValue = (value: number, unit: string): string => {
     if (!value && value !== 0) return ''
     return `${value}${unit}`
@@ -1033,7 +1026,6 @@
       if (formData.value.cpuTargetType === 'Utilization') {
         cpuMetric.resource.target.averageUtilization = formData.value.cpuUtilization
       } else {
-        // 🔥 拼装 CPU 平均值
         cpuMetric.resource.target.averageValue = formatResourceValue(
           formData.value.cpuAverageValueNum,
           formData.value.cpuAverageValueUnit
@@ -1057,7 +1049,6 @@
       if (formData.value.memoryTargetType === 'Utilization') {
         memoryMetric.resource.target.averageUtilization = formData.value.memoryUtilization
       } else {
-        // 🔥 拼装内存平均值
         memoryMetric.resource.target.averageValue = formatResourceValue(
           formData.value.memoryAverageValueNum,
           formData.value.memoryAverageValueUnit
@@ -1105,9 +1096,7 @@
       (m) => m.type === 'Resource' && m.resource?.name === 'memory'
     )
 
-    // 🔥 解析 CPU 平均值
     const cpuAverage = parseResourceValue(cpuMetric?.resource?.target?.averageValue, 'cpu')
-    // 🔥 解析内存平均值
     const memoryAverage = parseResourceValue(memoryMetric?.resource?.target?.averageValue, 'memory')
 
     formData.value = {
@@ -1154,13 +1143,11 @@
     try {
       let parsed = yaml.load(yamlContent.value) as V2HorizontalPodAutoscaler
 
-      // 🔥 强制修复 namespace
       if (!parsed.metadata) {
         parsed.metadata = {}
       }
       parsed.metadata.namespace = props.workspace?.namespace
 
-      // 🔥 强制修复 targetRef
       if (!parsed.spec) {
         parsed.spec = {} as any
       }
@@ -1182,8 +1169,7 @@
       hpaToForm(parsed)
       editMode.value = 'form'
       ElMessage.success('✅ 已导入到表单（namespace 和 targetRef 已自动修复）')
-    } catch (error: any) {
-    }
+    } catch (error: any) {}
   }
 
   // 处理 YAML 变化
@@ -1254,8 +1240,7 @@
     try {
       await navigator.clipboard.writeText(yamlViewContent.value)
       ElMessage.success('📋 已复制到剪贴板')
-    } catch {
-    }
+    } catch {}
   }
 
   // 重置表单
@@ -1298,7 +1283,6 @@
         return
       }
 
-      // 🔥 修复 YAML 中的 namespace 和 targetRef
       try {
         let parsed = yaml.load(yamlContent.value) as V2HorizontalPodAutoscaler
 
@@ -1393,7 +1377,6 @@
     return tagMap[type || ''] || 'info'
   }
 
-  // 🔥 修复：获取指标名称
   const getMetricName = (metric: any): string => {
     if (metric.resource) {
       return metric.resource.name || 'Unknown'
@@ -1407,7 +1390,6 @@
     return 'Unknown'
   }
 
-  // 🔥 修复：获取指标目标
   const getMetricTarget = (metric: any): string => {
     let target
     if (metric.resource) {

@@ -298,8 +298,7 @@
       currentNode.value = null
       refreshData()
     } catch (error: any) {
-      if (error !== 'cancel') {
-      }
+      // 用户取消操作
     }
   }
 
@@ -316,7 +315,6 @@
 
 <style lang="scss" scoped>
   .api-page {
-
     .api-container {
       display: flex;
       gap: 12px;

@@ -52,8 +52,6 @@ export interface AuthLogoutResponse {
   message: string // 消息
 }
 
-
-
 /** 验证Token请求参数 */
 export interface AuthVerifyTokenRequest {
   token: string // 令牌

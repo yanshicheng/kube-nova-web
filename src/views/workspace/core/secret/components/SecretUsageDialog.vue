@@ -133,225 +133,225 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Link, AlertCircle, CheckCircle } from 'lucide-vue-next'
-import { getSecretUsageApi, type SecretUsageResponse, type ProjectWorkspace } from '@/api'
+  import { ref, computed, watch } from 'vue'
+  import { ElMessage } from 'element-plus'
+  import { Link, AlertCircle, CheckCircle } from 'lucide-vue-next'
+  import { getSecretUsageApi, type SecretUsageResponse, type ProjectWorkspace } from '@/api'
 
-interface Props {
-  modelValue: boolean
-  secretName: string
-  workspace: ProjectWorkspace | null
-}
-
-const props = defineProps<Props>()
-const emit = defineEmits(['update:modelValue'])
-
-const visible = computed({
-  get: () => props.modelValue,
-  set: (val) => emit('update:modelValue', val)
-})
-
-const loading = ref(false)
-const usage = ref<SecretUsageResponse | null>(null)
-
-// 获取 Secret 类型标签
-const getTypeTag = (type: string) => {
-  const typeMap: Record<string, { type: string; label: string }> = {
-    'Opaque': { type: 'info', label: 'Opaque' },
-    'kubernetes.io/tls': { type: 'success', label: 'TLS 证书' },
-    'kubernetes.io/dockerconfigjson': { type: 'warning', label: 'Docker 配置' },
-    'kubernetes.io/service-account-token': { type: 'primary', label: 'SA Token' },
-    'kubernetes.io/basic-auth': { type: 'danger', label: 'Basic Auth' },
-    'kubernetes.io/ssh-auth': { type: '', label: 'SSH Auth' }
-  }
-  return typeMap[type] || { type: 'info', label: type }
-}
-
-// 获取使用类型标签
-const getUsageTypeTag = (type: string) => {
-  const typeMap: Record<string, string> = {
-    'volume': 'primary',
-    'env': 'success',
-    'envFrom': 'warning',
-    'imagePullSecret': 'danger',
-    'serviceAccountToken': 'info'
-  }
-  return typeMap[type] || ''
-}
-
-// 获取使用类型标签文本
-const getUsageTypeLabel = (type: string) => {
-  const labelMap: Record<string, string> = {
-    'volume': '挂载卷',
-    'env': '环境变量',
-    'envFrom': '环境变量(EnvFrom)',
-    'imagePullSecret': '镜像拉取密钥',
-    'serviceAccountToken': 'ServiceAccount Token'
-  }
-  return labelMap[type] || type
-}
-
-// 监听弹窗打开
-watch(visible, (val) => {
-  if (val) {
-    loadUsage()
-  }
-})
-
-// 加载引用情况
-const loadUsage = async () => {
-  if (!props.workspace || !props.secretName) {
-    return
+  interface Props {
+    modelValue: boolean
+    secretName: string
+    workspace: ProjectWorkspace | null
   }
 
-  loading.value = true
-  try {
-    usage.value = await getSecretUsageApi({
-      workloadId: props.workspace.id,
-      name: props.secretName
-    })
-  } catch (error) {
-    console.error('加载引用情况失败:', error)
-    visible.value = false
-  } finally {
-    loading.value = false
-  }
-}
+  const props = defineProps<Props>()
+  const emit = defineEmits(['update:modelValue'])
 
-// 弹窗关闭
-const handleClosed = () => {
-  usage.value = null
-}
+  const visible = computed({
+    get: () => props.modelValue,
+    set: (val) => emit('update:modelValue', val)
+  })
+
+  const loading = ref(false)
+  const usage = ref<SecretUsageResponse | null>(null)
+
+  // 获取 Secret 类型标签
+  const getTypeTag = (type: string) => {
+    const typeMap: Record<string, { type: string; label: string }> = {
+      Opaque: { type: 'info', label: 'Opaque' },
+      'kubernetes.io/tls': { type: 'success', label: 'TLS 证书' },
+      'kubernetes.io/dockerconfigjson': { type: 'warning', label: 'Docker 配置' },
+      'kubernetes.io/service-account-token': { type: 'primary', label: 'SA Token' },
+      'kubernetes.io/basic-auth': { type: 'danger', label: 'Basic Auth' },
+      'kubernetes.io/ssh-auth': { type: '', label: 'SSH Auth' }
+    }
+    return typeMap[type] || { type: 'info', label: type }
+  }
+
+  // 获取使用类型标签
+  const getUsageTypeTag = (type: string) => {
+    const typeMap: Record<string, string> = {
+      volume: 'primary',
+      env: 'success',
+      envFrom: 'warning',
+      imagePullSecret: 'danger',
+      serviceAccountToken: 'info'
+    }
+    return typeMap[type] || ''
+  }
+
+  // 获取使用类型标签文本
+  const getUsageTypeLabel = (type: string) => {
+    const labelMap: Record<string, string> = {
+      volume: '挂载卷',
+      env: '环境变量',
+      envFrom: '环境变量(EnvFrom)',
+      imagePullSecret: '镜像拉取密钥',
+      serviceAccountToken: 'ServiceAccount Token'
+    }
+    return labelMap[type] || type
+  }
+
+  // 监听弹窗打开
+  watch(visible, (val) => {
+    if (val) {
+      loadUsage()
+    }
+  })
+
+  // 加载引用情况
+  const loadUsage = async () => {
+    if (!props.workspace || !props.secretName) {
+      return
+    }
+
+    loading.value = true
+    try {
+      usage.value = await getSecretUsageApi({
+        workloadId: props.workspace.id,
+        name: props.secretName
+      })
+    } catch (error) {
+      console.error('加载引用情况失败:', error)
+      visible.value = false
+    } finally {
+      loading.value = false
+    }
+  }
+
+  // 弹窗关闭
+  const handleClosed = () => {
+    usage.value = null
+  }
 </script>
 
 <style lang="scss" scoped>
-.usage-summary {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 16px;
-  padding: 20px;
-  background: #f5f7fa;
-  border-radius: 8px;
-  margin-bottom: 20px;
-
-  .summary-item {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-
-    .label {
-      font-size: 14px;
-      color: #606266;
-      font-weight: 500;
-    }
-
-    .value {
-      font-size: 14px;
-      color: #303133;
-      font-weight: 600;
-    }
-  }
-}
-
-.usage-list {
-  .section-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 15px;
-    font-weight: 600;
-    color: #303133;
-    margin-bottom: 16px;
-    padding-bottom: 12px;
-    border-bottom: 2px solid #e4e7ed;
-  }
-
-  .usage-items {
-    display: flex;
-    flex-direction: column;
+  .usage-summary {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
     gap: 16px;
-  }
-
-  .usage-item {
-    padding: 16px;
-    background: white;
-    border: 1px solid #e4e7ed;
+    padding: 20px;
+    background: #f5f7fa;
     border-radius: 8px;
-    transition: all 0.3s;
+    margin-bottom: 20px;
 
-    &:hover {
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-      border-color: #67c23a;
-    }
-
-    .usage-header {
-      margin-bottom: 12px;
-
-      .resource-info {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-
-        .resource-name {
-          font-size: 15px;
-          font-weight: 600;
-          color: #303133;
-        }
-
-        .namespace-tag {
-          font-size: 13px;
-          color: #909399;
-        }
-      }
-    }
-
-    .usage-details {
+    .summary-item {
       display: flex;
-      flex-direction: column;
+      align-items: center;
       gap: 12px;
 
-      .detail-row {
+      .label {
+        font-size: 14px;
+        color: #606266;
+        font-weight: 500;
+      }
+
+      .value {
+        font-size: 14px;
+        color: #303133;
+        font-weight: 600;
+      }
+    }
+  }
+
+  .usage-list {
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      color: #303133;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid #e4e7ed;
+    }
+
+    .usage-items {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .usage-item {
+      padding: 16px;
+      background: white;
+      border: 1px solid #e4e7ed;
+      border-radius: 8px;
+      transition: all 0.3s;
+
+      &:hover {
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        border-color: #67c23a;
+      }
+
+      .usage-header {
+        margin-bottom: 12px;
+
+        .resource-info {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+
+          .resource-name {
+            font-size: 15px;
+            font-weight: 600;
+            color: #303133;
+          }
+
+          .namespace-tag {
+            font-size: 13px;
+            color: #909399;
+          }
+        }
+      }
+
+      .usage-details {
         display: flex;
-        align-items: flex-start;
+        flex-direction: column;
         gap: 12px;
 
-        .detail-label {
-          flex-shrink: 0;
-          width: 120px;
-          font-size: 13px;
-          color: #606266;
-          font-weight: 500;
-        }
-
-        .detail-value {
-          flex: 1;
+        .detail-row {
           display: flex;
-          flex-wrap: wrap;
-          gap: 8px;
+          align-items: flex-start;
+          gap: 12px;
+
+          .detail-label {
+            flex-shrink: 0;
+            width: 120px;
+            font-size: 13px;
+            color: #606266;
+            font-weight: 500;
+          }
+
+          .detail-value {
+            flex: 1;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+          }
         }
       }
     }
   }
-}
 
-.empty-icon {
-  color: #67c23a;
-  margin-bottom: 16px;
-}
-
-.empty-text {
-  h4 {
-    font-size: 16px;
-    font-weight: 600;
-    color: #303133;
-    margin: 0 0 8px 0;
-  }
-
-  p {
-    font-size: 14px;
+  .empty-icon {
     color: #67c23a;
-    margin: 0;
+    margin-bottom: 16px;
   }
-}
+
+  .empty-text {
+    h4 {
+      font-size: 16px;
+      font-weight: 600;
+      color: #303133;
+      margin: 0 0 8px 0;
+    }
+
+    p {
+      font-size: 14px;
+      color: #67c23a;
+      margin: 0;
+    }
+  }
 </style>

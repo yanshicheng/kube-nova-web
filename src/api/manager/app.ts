@@ -95,8 +95,6 @@ export interface ClusterAppListRequest {
   clusterUuid: string // 集群UUID，必填
 }
 
-
-
 // ========== API 接口 ==========
 
 /**

@@ -142,6 +142,9 @@
     success: []
   }>()
 
+  // 编辑模式下暂存原始 YAML（用于 merge 策略）
+  const rawSourceYaml = ref('')
+
   // 状态
   const editMode = ref<'form' | 'yaml'>('form')
   const formData = ref<PVFormData>(createEmptyPVForm())
@@ -305,57 +308,53 @@
 
   // 加载现有 PV 数据（编辑模式）
   const loadExistingPV = async () => {
-    try {
-      console.log('📥 加载 PV 数据:', props.resourceName)
+    console.log('📥 加载 PV 数据:', props.resourceName)
 
-      // 1. 请求 YAML 数据
-      const response = await getPVYamlApi({
-        clusterUuid: props.clusterUuid,
-        name: props.resourceName!
-      })
+    // 1. 请求 YAML 数据
+    const response = await getPVYamlApi({
+      clusterUuid: props.clusterUuid,
+      name: props.resourceName!
+    })
 
-      console.log('✅ YAML 数据获取成功')
+    console.log('✅ YAML 数据获取成功')
 
-      // 2. 保存原始 YAML
-      yamlContent.value = response
+    // 2. 保存原始 YAML（用于 merge 策略）
+    rawSourceYaml.value = response
+    yamlContent.value = response
 
-      // 3. 转为表单数据
-      console.log('🔄 转换 YAML 到表单数据')
-      const parsed = pvYamlToForm(response)
+    // 3. 转为表单数据
+    console.log('🔄 转换 YAML 到表单数据')
+    const parsed = pvYamlToForm(response)
 
-      // 4. 更新表单数据
-      formData.value = { ...parsed }
+    // 4. 更新表单数据
+    formData.value = { ...parsed }
 
-      // 5. 提取状态信息
-      if (parsed._status) {
-        pvStatus.value = {
-          phase: parsed._status.phase || 'Available',
-          claimRef: parsed._status.claimRef
-            ? `${parsed._status.claimRef.namespace}/${parsed._status.claimRef.name}`
-            : undefined
-        }
+    // 5. 提取状态信息
+    if (parsed._status) {
+      pvStatus.value = {
+        phase: parsed._status.phase || 'Available',
+        claimRef: parsed._status.claimRef
+          ? `${parsed._status.claimRef.namespace}/${parsed._status.claimRef.name}`
+          : undefined
       }
-
-      console.log('✅ 表单数据加载完成:', {
-        name: formData.value.name,
-        sourceType: formData.value.sourceType,
-        phase: pvStatus.value?.phase
-      })
-
-      // 如果 PV 已绑定，切换到 YAML 模式并提示
-      if (isBound.value) {
-        editMode.value = 'yaml'
-        ElMessage.warning({
-          message: '此 PV 已被绑定，只能在 YAML 模式下修改有限的字段',
-          duration: 5000
-        })
-      }
-
-      await nextTick()
-    } catch (error: any) {
-      console.error('❌ 加载 PV 数据失败:', error)
-      throw new Error(`加载 PV 数据失败: ${error.message || '未知错误'}`)
     }
+
+    console.log('✅ 表单数据加载完成:', {
+      name: formData.value.name,
+      sourceType: formData.value.sourceType,
+      phase: pvStatus.value?.phase
+    })
+
+    // 如果 PV 已绑定，切换到 YAML 模式并提示
+    if (isBound.value) {
+      editMode.value = 'yaml'
+      ElMessage.warning({
+        message: '此 PV 已被绑定，只能在 YAML 模式下修改有限的字段',
+        duration: 5000
+      })
+    }
+
+    await nextTick()
   }
 
   // YAML 验证
@@ -371,6 +370,9 @@
 
   // 提交（统一用表单数据）
   const handleSubmit = async () => {
+    // 防止重复提交
+    if (loading.value) return
+
     // YAML 模式：先转回表单
     if (editMode.value === 'yaml') {
       if (!isYamlValid.value) {
@@ -424,8 +426,6 @@
       ElMessage.success(props.dialogType === 'create' ? 'PV 创建成功' : 'PV 更新成功')
       emit('success')
       visible.value = false
-    } catch (error: any) {
-      console.error('提交失败:', error)
     } finally {
       loading.value = false
     }
@@ -436,16 +436,14 @@
     if (props.dialogType === 'edit') {
       const message = isBound.value
         ? `
-          <div>
-            <p>此 PV 已被绑定，确定要修改吗？</p>
-            <p style="margin-top: 12px; color: #e6a23c; font-weight: 600">
-              ⚠️ 只能修改标签、注解和回收策略
-            </p>
+          <div class="confirm-content">
+            <p class="confirm-title">此 PV 已被绑定，确定要修改吗？</p>
+            <p class="confirm-warning">只能修改标签、注解和回收策略</p>
           </div>
         `
         : `
-          <div>
-            <p>确定要保存对 PV "<strong>${formData.value.name}</strong>" 的修改吗？</p>
+          <div class="confirm-content">
+            <p class="confirm-title">确定要保存对 PV "<strong>${formData.value.name}</strong>" 的修改吗？</p>
           </div>
         `
 
@@ -454,7 +452,8 @@
           confirmButtonText: '确定',
           cancelButtonText: '取消',
           type: 'warning',
-          dangerouslyUseHTMLString: true
+          dangerouslyUseHTMLString: true,
+          customClass: 'pv-confirm-dialog'
         })
         return true
       } catch {
@@ -473,15 +472,26 @@
       try {
         await ElMessageBox.confirm(
           `
-            <div>
-              <p>确定要创建 PV "<strong>${formData.value.name}</strong>" 吗？</p>
-              <div style="margin-top: 16px; padding: 16px; background: #f0f9ff; border-radius: 6px; border: 1px solid #bae6fd">
-                <p style="margin: 0 0 8px; font-weight: 600; color: #0284c7">配置摘要：</p>
-                <p style="margin: 4px 0">• 存储类型：${sourceTypeText}</p>
-                <p style="margin: 4px 0">• 容量：${formData.value.capacity}${formData.value.capacityUnit}</p>
-                <p style="margin: 4px 0">• 访问模式：${formData.value.accessModes.join(', ')}</p>
-                <p style="margin: 4px 0">• 回收策略：${formData.value.reclaimPolicy}</p>
-                ${formData.value.storageClassName ? `<p style="margin: 4px 0">• StorageClass：${formData.value.storageClassName}</p>` : ''}
+            <div class="confirm-content">
+              <p class="confirm-title">确定要创建 PV "<strong>${formData.value.name}</strong>" 吗？</p>
+              <div class="confirm-summary">
+                <div class="summary-row">
+                  <span class="summary-label">存储类型</span>
+                  <span class="summary-value">${sourceTypeText}</span>
+                </div>
+                <div class="summary-row">
+                  <span class="summary-label">容量</span>
+                  <span class="summary-value">${formData.value.capacity}${formData.value.capacityUnit}</span>
+                </div>
+                <div class="summary-row">
+                  <span class="summary-label">访问模式</span>
+                  <span class="summary-value">${formData.value.accessModes.join(', ')}</span>
+                </div>
+                <div class="summary-row">
+                  <span class="summary-label">回收策略</span>
+                  <span class="summary-value">${formData.value.reclaimPolicy}</span>
+                </div>
+                ${formData.value.storageClassName ? `<div class="summary-row"><span class="summary-label">StorageClass</span><span class="summary-value">${formData.value.storageClassName}</span></div>` : ''}
               </div>
             </div>
           `,
@@ -490,7 +500,8 @@
             confirmButtonText: '确定创建',
             cancelButtonText: '取消',
             type: 'info',
-            dangerouslyUseHTMLString: true
+            dangerouslyUseHTMLString: true,
+            customClass: 'pv-confirm-dialog'
           }
         )
         return true
@@ -502,6 +513,8 @@
 </script>
 
 <style lang="scss" scoped>
+  @use '@/views/cluster/resource/styles/resource-form.scss' as *;
+
   .loading-container {
     display: flex;
     align-items: center;
@@ -509,13 +522,9 @@
   }
 
   .mode-switcher {
-    display: flex;
+    @include dialog-toolbar;
     justify-content: flex-end;
-    align-items: center;
     margin-bottom: 16px;
-    padding: 12px;
-    background: #f5f7fa;
-    border-radius: 6px;
 
     :deep(.el-radio-group) {
       .el-radio-button__inner {
@@ -527,27 +536,12 @@
   }
 
   .form-container {
+    @include form-container;
     max-height: 65vh;
-    overflow-y: auto;
-    padding-right: 8px;
-
-    &::-webkit-scrollbar {
-      width: 6px;
-    }
-
-    &::-webkit-scrollbar-thumb {
-      background: #dcdfe6;
-      border-radius: 3px;
-
-      &:hover {
-        background: #c0c4cc;
-      }
-    }
   }
 
   .yaml-container {
-    border-radius: 8px;
-    overflow: hidden;
+    @include yaml-container;
   }
 
   .dialog-footer {
@@ -562,6 +556,67 @@
     .footer-actions {
       display: flex;
       gap: 12px;
+    }
+  }
+</style>
+
+<style lang="scss">
+  .pv-confirm-dialog {
+    .el-message-box__content {
+      padding: 16px 20px;
+    }
+
+    .confirm-content {
+      .confirm-title {
+        margin: 0 0 8px;
+        font-size: 14px;
+        color: #303133;
+        line-height: 1.6;
+
+        strong {
+          color: #409eff;
+        }
+      }
+
+      .confirm-warning {
+        margin: 12px 0 0;
+        padding: 8px 12px;
+        background: #fef0f0;
+        border-radius: 4px;
+        font-size: 13px;
+        color: #f56c6c;
+      }
+
+      .confirm-summary {
+        margin-top: 16px;
+        padding: 12px 16px;
+        background: #f5f7fa;
+        border-radius: 4px;
+        border: 1px solid #e4e7ed;
+
+        .summary-row {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 6px 0;
+          border-bottom: 1px dashed #e4e7ed;
+
+          &:last-child {
+            border-bottom: none;
+          }
+
+          .summary-label {
+            font-size: 13px;
+            color: #909399;
+          }
+
+          .summary-value {
+            font-size: 13px;
+            color: #303133;
+            font-weight: 500;
+          }
+        }
+      }
     }
   }
 </style>

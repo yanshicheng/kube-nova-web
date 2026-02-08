@@ -45,7 +45,7 @@ export default ({ mode }: { mode: string }) => {
         '/api/console': {
           target: 'http://localhost:8818',
           changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/api/, ''),
+          rewrite: (path) => path.replace(/^\/api/, '')
         },
         '/ws/v1/pod': {
           target: 'http://localhost:8818',

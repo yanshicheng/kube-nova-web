@@ -138,8 +138,7 @@
     try {
       await navigator.clipboard.writeText(text)
       ElMessage.success('已复制到剪贴板')
-    } catch {
-    }
+    } catch {}
   }
 
   // 复制拉取命令

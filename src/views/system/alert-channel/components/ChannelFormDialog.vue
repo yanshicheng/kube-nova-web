@@ -519,8 +519,8 @@
       } catch (error) {
         console.error('解析配置失败', error)
       }
-    } catch (error) {
-      console.error('加载数据失败', error)
+    } finally {
+      // 加载完成
     }
   }
 
@@ -599,8 +599,6 @@
         message: '✓ 连接测试成功！渠道配置正常',
         duration: 3000
       })
-    } catch (error) {
-      console.error('连接测试失败', error)
     } finally {
       testLoading.value = false
     }
@@ -684,8 +682,6 @@
 
       visible.value = false
       emit('success')
-    } catch (error) {
-      console.error(form.id ? '更新失败' : '新增失败', error)
     } finally {
       submitLoading.value = false
     }

@@ -107,9 +107,7 @@
       ElMessage.success('删除成功')
       refreshData()
     } catch (error: any) {
-      if (error !== 'cancel') {
-        console.error('删除失败:', error)
-      }
+      // 用户取消操作
     } finally {
       deleteLoadingMap.value[row.id] = false
     }

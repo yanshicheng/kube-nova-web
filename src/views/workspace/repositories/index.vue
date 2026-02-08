@@ -13,6 +13,7 @@
             v-model="selectedClusterUuid"
             placeholder="选择集群"
             clearable
+            filterable
             size="default"
             :disabled="!selectedProject"
             :loading="loadingClusters"
@@ -28,9 +29,6 @@
             >
               <div class="cluster-option">
                 <span class="option-name">{{ cluster.clusterName }}</span>
-                <span class="option-meta">
-                  CPU {{ cluster.cpuCapacity }}核 · 内存 {{ cluster.memCapacity }}GB
-                </span>
               </div>
             </ElOption>
           </ElSelect>
@@ -51,6 +49,7 @@
             placeholder="选择镜像仓库"
             clearable
             size="default"
+            filterable
             :disabled="!selectedClusterUuid"
             :loading="loadingRegistries"
             @change="handleRegistryChange"

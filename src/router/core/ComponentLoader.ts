@@ -36,7 +36,6 @@ export class ComponentLoader {
 
     let module: (() => Promise<any>) | undefined
 
-    // 🔥 如果路径已经包含 .vue 后缀，直接使用
     if (componentPath.endsWith('.vue')) {
       const fullPath = `../../views${componentPath}`
       module = this.modules[fullPath]
@@ -53,7 +52,6 @@ export class ComponentLoader {
       return module
     }
 
-    // 🔥 不包含 .vue 后缀，优先尝试 /index.vue，再尝试 .vue
     const fullPathWithIndex = `../../views${componentPath}/index.vue`
     const fullPath = `../../views${componentPath}.vue`
 
@@ -71,7 +69,6 @@ export class ComponentLoader {
       return module
     }
 
-    // 🔥 两种路径都找不到，记录详细错误
     console.error(
       `[ComponentLoader] ❌ 未找到组件: ${componentPath}\n` +
         `  尝试的路径:\n` +

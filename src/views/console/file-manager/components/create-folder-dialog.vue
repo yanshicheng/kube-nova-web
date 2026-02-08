@@ -37,103 +37,102 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch } from 'vue'
-import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
-import { createPodDirApi } from '@/api'
+  import { ref, reactive, watch } from 'vue'
+  import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+  import { createPodDirApi } from '@/api'
 
-const props = defineProps<{
-  modelValue: boolean
-  workspaceId: number
-  podName: string
-  container: string
-  currentPath: string
-}>()
+  const props = defineProps<{
+    modelValue: boolean
+    workspaceId: number
+    podName: string
+    container: string
+    currentPath: string
+  }>()
 
-const emit = defineEmits<{
-  'update:modelValue': [value: boolean]
-  success: []
-}>()
+  const emit = defineEmits<{
+    'update:modelValue': [value: boolean]
+    success: []
+  }>()
 
-const visible = ref(false)
-const loading = ref(false)
-const formRef = ref<FormInstance>()
+  const visible = ref(false)
+  const loading = ref(false)
+  const formRef = ref<FormInstance>()
 
-const form = reactive({
-  folderName: '',
-  mode: '0755'
-})
+  const form = reactive({
+    folderName: '',
+    mode: '0755'
+  })
 
-const rules: FormRules = {
-  folderName: [
-    { required: true, message: '请输入文件夹名称', trigger: 'blur' },
-    {
-      pattern: /^[^<>:"|?*\\/]+$/,
-      message: '文件夹名称不能包含特殊字符',
-      trigger: 'blur'
-    }
-  ],
-  mode: [
-    {
-      pattern: /^[0-7]{4}$/,
-      message: '权限格式错误，应为4位八进制数',
-      trigger: 'blur'
-    }
-  ]
-}
-
-watch(
-  () => props.modelValue,
-  (val) => {
-    visible.value = val
-    if (val) {
-      form.folderName = ''
-      form.mode = '0755'
-      formRef.value?.clearValidate()
-    }
-  }
-)
-
-watch(visible, (val) => {
-  emit('update:modelValue', val)
-})
-
-async function handleConfirm() {
-  if (!formRef.value) return
-
-  try {
-    await formRef.value.validate()
-  } catch {
-    return
+  const rules: FormRules = {
+    folderName: [
+      { required: true, message: '请输入文件夹名称', trigger: 'blur' },
+      {
+        pattern: /^[^<>:"|?*\\/]+$/,
+        message: '文件夹名称不能包含特殊字符',
+        trigger: 'blur'
+      }
+    ],
+    mode: [
+      {
+        pattern: /^[0-7]{4}$/,
+        message: '权限格式错误，应为4位八进制数',
+        trigger: 'blur'
+      }
+    ]
   }
 
-  loading.value = true
+  watch(
+    () => props.modelValue,
+    (val) => {
+      visible.value = val
+      if (val) {
+        form.folderName = ''
+        form.mode = '0755'
+        formRef.value?.clearValidate()
+      }
+    }
+  )
 
-  try {
-    const path =
-      props.currentPath === '/'
-        ? `/${form.folderName}`
-        : `${props.currentPath}/${form.folderName}`
+  watch(visible, (val) => {
+    emit('update:modelValue', val)
+  })
 
-    await createPodDirApi({
-      workloadId: props.workspaceId,
-      podName: props.podName,
-      container: props.container || undefined,
-      path,
-      mode: form.mode,
-      createParents: true
-    })
+  async function handleConfirm() {
+    if (!formRef.value) return
 
-    ElMessage.success('创建成功')
-    emit('success')
-    handleClose()
-  } catch (error: any) {
-    console.error('创建失败:', error)
-  } finally {
-    loading.value = false
+    try {
+      await formRef.value.validate()
+    } catch {
+      return
+    }
+
+    loading.value = true
+
+    try {
+      const path =
+        props.currentPath === '/'
+          ? `/${form.folderName}`
+          : `${props.currentPath}/${form.folderName}`
+
+      await createPodDirApi({
+        workloadId: props.workspaceId,
+        podName: props.podName,
+        container: props.container || undefined,
+        path,
+        mode: form.mode,
+        createParents: true
+      })
+
+      ElMessage.success('创建成功')
+      emit('success')
+      handleClose()
+    } catch (error: any) {
+    } finally {
+      loading.value = false
+    }
   }
-}
 
-function handleClose() {
-  visible.value = false
-}
+  function handleClose() {
+    visible.value = false
+  }
 </script>
