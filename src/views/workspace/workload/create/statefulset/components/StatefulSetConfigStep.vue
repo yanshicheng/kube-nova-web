@@ -21,18 +21,16 @@
             @change="handleServiceNameChange"
             style="width: 300px"
           />
-          <ElTooltip
-            content="关联的 Headless Service 名称，默认为：英文名-版本"
-            placement="top"
-          >
+          <ElTooltip content="关联的 Headless Service 名称，默认为：英文名-版本" placement="top">
             <Info :size="16" class="info-icon inline-icon" />
           </ElTooltip>
-          <div v-if="suggestedServiceName && suggestedServiceName !== statefulSetStore.serviceName" class="field-hint">
+          <div
+            v-if="suggestedServiceName && suggestedServiceName !== statefulSetStore.serviceName"
+            class="field-hint"
+          >
             💡 建议使用: <code>{{ suggestedServiceName }}</code>
           </div>
-          <div v-else class="field-hint">
-            默认自动生成，也可手动修改
-          </div>
+          <div v-else class="field-hint"> 默认自动生成，也可手动修改 </div>
         </ElFormItem>
 
         <ElFormItem label="副本数" required>
@@ -100,7 +98,7 @@
               <div class="option-with-hint">
                 <span>OrderedReady - 顺序启动</span>
                 <span class="option-hint"
-                >按序号顺序创建和删除 Pod，前一个 Pod 就绪后才创建下一个</span
+                  >按序号顺序创建和删除 Pod，前一个 Pod 就绪后才创建下一个</span
                 >
               </div>
             </ElOption>
@@ -238,9 +236,7 @@
             <div style="font-size: 13px; line-height: 1.6">
               <p style="margin: 8px 0">使用 OnDelete 策略时：</p>
               <p style="margin: 8px 0">• StatefulSet 不会自动更新 Pod</p>
-              <p style="margin: 8px 0">
-                • 只有手动删除 Pod 后，控制器才会用新模板重建该 Pod
-              </p>
+              <p style="margin: 8px 0"> • 只有手动删除 Pod 后，控制器才会用新模板重建该 Pod </p>
               <p style="margin: 8px 0">• 适合需要精细控制更新过程的场景</p>
             </div>
           </ElAlert>
@@ -344,196 +340,196 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted, computed } from 'vue'
-import { Copy, RefreshCw, History, Info, Settings, Database } from 'lucide-vue-next'
-import { useStatefulSetStore } from '@/store/workload/statefulset'
-import { useMetadataStore } from '@/store/workload'
+  import { ref, watch, onMounted, computed } from 'vue'
+  import { Copy, RefreshCw, History, Info, Settings, Database } from 'lucide-vue-next'
+  import { useStatefulSetStore } from '@/store/workload/statefulset'
+  import { useMetadataStore } from '@/store/workload'
 
-// Props
-interface Props {
-  mode?: string
-}
-
-defineProps<Props>()
-
-// Emits
-const emit = defineEmits<{
-  validate: [result: { valid: boolean; errors: string[]; warnings?: string[] }]
-}>()
-
-// Store
-const statefulSetStore = useStatefulSetStore()
-const metadataStore = useMetadataStore()
-
-// 建议的 Service 名称（用于提示）
-const suggestedServiceName = computed(() => {
-  const { nameEn, version } = metadataStore.metadata
-  if (nameEn && version) {
-    return `${nameEn}-${version}`
+  // Props
+  interface Props {
+    mode?: string
   }
-  return ''
-})
 
-// 本地状态
-const localUpdateStrategy = ref({ ...statefulSetStore.updateStrategy })
+  defineProps<Props>()
 
-// 分区值
-const partition = ref(0)
+  // Emits
+  const emit = defineEmits<{
+    validate: [result: { valid: boolean; errors: string[]; warnings?: string[] }]
+  }>()
 
-// 最大不可用配置
-const maxUnavailableType = ref<'number' | 'percentage'>('number')
-const maxUnavailableNumber = ref(1)
-const maxUnavailablePercentage = ref(10)
+  // Store
+  const statefulSetStore = useStatefulSetStore()
+  const metadataStore = useMetadataStore()
 
-// 初始化更新策略配置
-function initUpdateStrategyConfig() {
-  if (localUpdateStrategy.value.rollingUpdate) {
-    partition.value = localUpdateStrategy.value.rollingUpdate.partition || 0
+  // 建议的 Service 名称（用于提示）
+  const suggestedServiceName = computed(() => {
+    const { nameEn, version } = metadataStore.metadata
+    if (nameEn && version) {
+      return `${nameEn}-${version}`
+    }
+    return ''
+  })
 
-    const maxUnavailable = localUpdateStrategy.value.rollingUpdate.maxUnavailable
-    if (maxUnavailable !== undefined) {
-      if (typeof maxUnavailable === 'string' && maxUnavailable.endsWith('%')) {
-        maxUnavailableType.value = 'percentage'
-        maxUnavailablePercentage.value = parseInt(maxUnavailable)
-      } else {
-        maxUnavailableType.value = 'number'
-        maxUnavailableNumber.value =
-          typeof maxUnavailable === 'number' ? maxUnavailable : parseInt(maxUnavailable as string)
+  // 本地状态
+  const localUpdateStrategy = ref({ ...statefulSetStore.updateStrategy })
+
+  // 分区值
+  const partition = ref(0)
+
+  // 最大不可用配置
+  const maxUnavailableType = ref<'number' | 'percentage'>('number')
+  const maxUnavailableNumber = ref(1)
+  const maxUnavailablePercentage = ref(10)
+
+  // 初始化更新策略配置
+  function initUpdateStrategyConfig() {
+    if (localUpdateStrategy.value.rollingUpdate) {
+      partition.value = localUpdateStrategy.value.rollingUpdate.partition || 0
+
+      const maxUnavailable = localUpdateStrategy.value.rollingUpdate.maxUnavailable
+      if (maxUnavailable !== undefined) {
+        if (typeof maxUnavailable === 'string' && maxUnavailable.endsWith('%')) {
+          maxUnavailableType.value = 'percentage'
+          maxUnavailablePercentage.value = parseInt(maxUnavailable)
+        } else {
+          maxUnavailableType.value = 'number'
+          maxUnavailableNumber.value =
+            typeof maxUnavailable === 'number' ? maxUnavailable : parseInt(maxUnavailable as string)
+        }
       }
     }
   }
-}
 
-// 处理更新策略类型变化
-function handleUpdateStrategyTypeChange(value: string) {
-  if (value === 'RollingUpdate') {
-    localUpdateStrategy.value.rollingUpdate = {
-      partition: 0,
-      maxUnavailable: 1
+  // 处理更新策略类型变化
+  function handleUpdateStrategyTypeChange(value: string) {
+    if (value === 'RollingUpdate') {
+      localUpdateStrategy.value.rollingUpdate = {
+        partition: 0,
+        maxUnavailable: 1
+      }
+      initUpdateStrategyConfig()
+    } else {
+      delete localUpdateStrategy.value.rollingUpdate
     }
-    initUpdateStrategyConfig()
-  } else {
-    delete localUpdateStrategy.value.rollingUpdate
-  }
-  statefulSetStore.setUpdateStrategy(localUpdateStrategy.value)
-  emitValidation()
-}
-
-// 处理 Service 名称变化
-function handleServiceNameChange(value: string) {
-  // 调用 store 的 setServiceName 会自动标记为手动设置
-  statefulSetStore.setServiceName(value)
-  emitValidation()
-}
-
-// 更新分区值
-function updatePartition() {
-  if (!localUpdateStrategy.value.rollingUpdate) return
-
-  localUpdateStrategy.value.rollingUpdate.partition = partition.value
-  statefulSetStore.setUpdateStrategy(localUpdateStrategy.value)
-  emitValidation()
-}
-
-// 更新最大不可用数
-function updateMaxUnavailable() {
-  if (!localUpdateStrategy.value.rollingUpdate) return
-
-  if (maxUnavailableType.value === 'percentage') {
-    localUpdateStrategy.value.rollingUpdate.maxUnavailable = `${maxUnavailablePercentage.value}%`
-  } else {
-    localUpdateStrategy.value.rollingUpdate.maxUnavailable = maxUnavailableNumber.value
+    statefulSetStore.setUpdateStrategy(localUpdateStrategy.value)
+    emitValidation()
   }
 
-  statefulSetStore.setUpdateStrategy(localUpdateStrategy.value)
-  emitValidation()
-}
+  // 处理 Service 名称变化
+  function handleServiceNameChange(value: string) {
+    // 调用 store 的 setServiceName 会自动标记为手动设置
+    statefulSetStore.setServiceName(value)
+    emitValidation()
+  }
 
-// 发送验证结果
-function emitValidation() {
-  const validation = statefulSetStore.validate()
-  emit('validate', validation)
-}
+  // 更新分区值
+  function updatePartition() {
+    if (!localUpdateStrategy.value.rollingUpdate) return
 
-// 验证
-function validate() {
-  const validation = statefulSetStore.validate()
-  emitValidation()
-  return validation.valid
-}
+    localUpdateStrategy.value.rollingUpdate.partition = partition.value
+    statefulSetStore.setUpdateStrategy(localUpdateStrategy.value)
+    emitValidation()
+  }
 
-// 监听 store 变化
-watch(
-  () => statefulSetStore.updateStrategy,
-  (newVal) => {
-    localUpdateStrategy.value = { ...newVal }
+  // 更新最大不可用数
+  function updateMaxUnavailable() {
+    if (!localUpdateStrategy.value.rollingUpdate) return
+
+    if (maxUnavailableType.value === 'percentage') {
+      localUpdateStrategy.value.rollingUpdate.maxUnavailable = `${maxUnavailablePercentage.value}%`
+    } else {
+      localUpdateStrategy.value.rollingUpdate.maxUnavailable = maxUnavailableNumber.value
+    }
+
+    statefulSetStore.setUpdateStrategy(localUpdateStrategy.value)
+    emitValidation()
+  }
+
+  // 发送验证结果
+  function emitValidation() {
+    const validation = statefulSetStore.validate()
+    emit('validate', validation)
+  }
+
+  // 验证
+  function validate() {
+    const validation = statefulSetStore.validate()
+    emitValidation()
+    return validation.valid
+  }
+
+  // 监听 store 变化
+  watch(
+    () => statefulSetStore.updateStrategy,
+    (newVal) => {
+      localUpdateStrategy.value = { ...newVal }
+      initUpdateStrategyConfig()
+    },
+    { deep: true }
+  )
+
+  // 初始化
+  onMounted(() => {
     initUpdateStrategyConfig()
-  },
-  { deep: true }
-)
+    emitValidation()
+  })
 
-// 初始化
-onMounted(() => {
-  initUpdateStrategyConfig()
-  emitValidation()
-})
-
-// 导出
-defineExpose({
-  validate
-})
+  // 导出
+  defineExpose({
+    validate
+  })
 </script>
 
 <style lang="scss" scoped>
-.statefulset-config-step {
-  padding: 24px;
-  background: #fff;
-  border-radius: 8px;
+  .statefulset-config-step {
+    padding: 24px;
+    background: #fff;
+    border-radius: 8px;
 
-  .config-card {
-    margin-bottom: 16px;
+    .config-card {
+      margin-bottom: 16px;
 
-    &:last-child {
-      margin-bottom: 0;
+      &:last-child {
+        margin-bottom: 0;
+      }
+
+      .card-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+      }
     }
 
-    .card-header {
+    .strategy-config {
       display: flex;
       align-items: center;
-      gap: 8px;
-      font-weight: 600;
     }
-  }
 
-  .strategy-config {
-    display: flex;
-    align-items: center;
-  }
+    .option-with-hint {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
 
-  .option-with-hint {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+      .option-hint {
+        font-size: 12px;
+        color: #9ca3af;
+      }
+    }
 
-    .option-hint {
-      font-size: 12px;
+    .info-icon {
       color: #9ca3af;
+      cursor: help;
+
+      &.inline-icon {
+        margin-left: 8px;
+      }
+    }
+
+    .field-hint {
+      font-size: 12px;
+      color: #909399;
+      margin-top: 4px;
     }
   }
-
-  .info-icon {
-    color: #9ca3af;
-    cursor: help;
-
-    &.inline-icon {
-      margin-left: 8px;
-    }
-  }
-
-  .field-hint {
-    font-size: 12px;
-    color: #909399;
-    margin-top: 4px;
-  }
-}
 </style>

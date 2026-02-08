@@ -1139,10 +1139,10 @@
   .yaml-editor-pro {
     display: flex;
     flex-direction: column;
-    border-radius: 12px;
+    border-radius: 4px;
     overflow: hidden;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
-    background: linear-gradient(135deg, #1e1e1e 0%, #2d2d30 100%);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    background: #1e1e1e;
     position: relative;
 
     .editor-titlebar {
@@ -1150,10 +1150,9 @@
       align-items: center;
       height: 40px;
       padding: 0 16px;
-      background: linear-gradient(to bottom, #3c3c3c, #2d2d30);
+      background: #3c3c3c;
       border-bottom: 1px solid #191919;
       user-select: none;
-      backdrop-filter: blur(10px);
 
       .window-controls {
         display: flex;
@@ -1271,7 +1270,7 @@
       align-items: center;
       height: 42px;
       padding: 0 16px;
-      background: linear-gradient(to bottom, #2d2d30, #252526);
+      background: #2d2d30;
       border-bottom: 1px solid #191919;
 
       .toolbar-group {
@@ -1289,36 +1288,13 @@
         color: #cccccc;
         background: transparent;
         border: none;
-        border-radius: 6px;
+        border-radius: 4px;
         cursor: pointer;
-        transition: all 0.3s ease;
-        position: relative;
-        overflow: hidden;
-
-        &::before {
-          content: '';
-          position: absolute;
-          top: 0;
-          left: 0;
-          width: 100%;
-          height: 100%;
-          background: linear-gradient(135deg, transparent, rgba(255, 255, 255, 0.1));
-          transform: translateX(-100%);
-          transition: transform 0.3s;
-        }
+        transition: background 0.2s;
 
         &:hover:not(:disabled) {
           background: rgba(255, 255, 255, 0.1);
           color: #ffffff;
-          transform: translateY(-1px);
-
-          &::before {
-            transform: translateX(0);
-          }
-        }
-
-        &:active {
-          transform: translateY(0);
         }
 
         &:disabled,
@@ -1420,7 +1396,7 @@
 
       .gutter {
         width: 65px;
-        background: linear-gradient(to right, #1e1e1e, #252526);
+        background: #1e1e1e;
         border-right: 1px solid #2d2d30;
         overflow-y: auto;
         overflow-x: hidden;
@@ -1654,11 +1630,10 @@
       align-items: center;
       height: 28px;
       padding: 0 16px;
-      background: linear-gradient(to top, #007acc, #0084db);
+      background: #007acc;
       color: white;
       font-size: 12px;
       user-select: none;
-      backdrop-filter: blur(10px);
 
       .status-left,
       .status-right {
@@ -1671,16 +1646,12 @@
         display: flex;
         align-items: center;
         gap: 4px;
-        transition: all 0.2s;
+        transition: color 0.2s;
 
         &.clickable {
           cursor: pointer;
           padding: 2px 6px;
           border-radius: 4px;
-
-          &:hover {
-            background: rgba(255, 255, 255, 0.2);
-          }
         }
 
         &.error {

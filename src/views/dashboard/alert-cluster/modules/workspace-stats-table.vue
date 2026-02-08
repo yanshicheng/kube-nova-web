@@ -9,16 +9,25 @@
       </tr>
     </thead>
     <tbody>
-      <tr v-for="item in tableData" :key="item.itemId" class="border-b border-g-100 hover:bg-g-50 transition-colors">
+      <tr
+        v-for="item in tableData"
+        :key="item.itemId"
+        class="border-b border-g-100 hover:bg-g-50 transition-colors"
+      >
         <td class="py-3 px-4 text-sm font-medium">{{ item.itemName || '-' }}</td>
         <td class="py-3 px-3 text-sm text-g-500">{{ item.extraInfo || '-' }}</td>
         <td class="py-3 px-3 text-center">
-          <span v-if="item.firingCount > 0" class="inline-flex items-center justify-center min-w-7 h-5.5 px-2 rounded-full text-xs font-semibold bg-danger/10 text-danger">
+          <span
+            v-if="item.firingCount > 0"
+            class="inline-flex items-center justify-center min-w-7 h-5.5 px-2 rounded-full text-xs font-semibold bg-danger/10 text-danger"
+          >
             {{ item.firingCount }}
           </span>
           <span v-else class="text-g-400 text-sm">0</span>
         </td>
-        <td class="py-3 px-3 text-sm text-center text-danger font-medium">{{ item.criticalCount }}</td>
+        <td class="py-3 px-3 text-sm text-center text-danger font-medium">{{
+          item.criticalCount
+        }}</td>
       </tr>
       <tr v-if="tableData.length === 0">
         <td colspan="4" class="py-12 text-center text-g-400 text-sm">暂无数据</td>
@@ -53,15 +62,17 @@
         topN: 10
       })
       tableData.value = res.items || []
-    } catch (error) {
-      console.error('加载工作空间统计数据失败:', error)
-    }
+    } catch (error) {}
   }
 
   // 刷新
   const refresh = () => loadData()
 
-  watch(() => props.filter, () => loadData(), { deep: true, immediate: true })
+  watch(
+    () => props.filter,
+    () => loadData(),
+    { deep: true, immediate: true }
+  )
 
   defineExpose({ refresh })
 </script>

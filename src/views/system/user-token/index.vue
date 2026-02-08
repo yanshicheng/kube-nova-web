@@ -295,11 +295,6 @@
       } else {
         throw new Error('响应数据格式错误')
       }
-    } catch (error: any) {
-      console.error('获取密钥列表失败:', error)
-      const errorMsg = error.response?.data?.message || error.message || '获取密钥列表失败'
-      tokenList.value = []
-      total.value = 0
     } finally {
       loading.value = false
     }
@@ -349,9 +344,6 @@
       await fetchTokenList()
 
       ElMessage.success('密钥创建成功')
-    } catch (error: any) {
-      console.error('创建密钥失败:', error)
-      const errorMsg = error.response?.data?.message || error.message || '创建密钥失败'
     } finally {
       createLoading.value = false
     }
@@ -384,11 +376,7 @@
       ElMessage.success('删除成功')
       await fetchTokenList()
     } catch (error: any) {
-      if (error === 'cancel') {
-        return
-      }
-      console.error('删除失败:', error)
-      const errorMsg = error.response?.data?.message || error.message || '删除失败'
+      // 用户取消操作
     }
   }
 

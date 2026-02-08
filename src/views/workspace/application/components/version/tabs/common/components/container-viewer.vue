@@ -225,8 +225,7 @@
     try {
       await copy(text)
       ElMessage.success('已复制到剪贴板')
-    } catch (error) {
-    }
+    } catch (error) {}
   }
 
   const handleClosed = () => {

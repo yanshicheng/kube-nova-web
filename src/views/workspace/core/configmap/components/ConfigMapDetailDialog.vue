@@ -58,13 +58,7 @@
               <FileText :size="16" />
               <span>{{ key }}</span>
             </div>
-            <ElInput
-              :model-value="value"
-              type="textarea"
-              :rows="6"
-              readonly
-              class="data-value"
-            />
+            <ElInput :model-value="value" type="textarea" :rows="6" readonly class="data-value" />
           </div>
         </div>
       </div>
@@ -89,175 +83,175 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import { ElMessage } from 'element-plus'
-import { FileText, FileEdit, Code } from 'lucide-vue-next'
-import {
-  getConfigMapDetailApi,
-  getConfigMapYamlApi,
-  type ConfigMapDetail,
-  type ProjectWorkspace
-} from '@/api'
-import YamlEditor from '@/components/yaml-editor-pro/index.vue'
+  import { ref, computed, watch } from 'vue'
+  import { ElMessage } from 'element-plus'
+  import { FileText, FileEdit, Code } from 'lucide-vue-next'
+  import {
+    getConfigMapDetailApi,
+    getConfigMapYamlApi,
+    type ConfigMapDetail,
+    type ProjectWorkspace
+  } from '@/api'
+  import YamlEditor from '@/components/yaml-editor-pro/index.vue'
 
-interface Props {
-  modelValue: boolean
-  configmapName: string
-  workspace: ProjectWorkspace | null
-}
-
-const props = defineProps<Props>()
-const emit = defineEmits(['update:modelValue'])
-
-const visible = computed({
-  get: () => props.modelValue,
-  set: (val) => emit('update:modelValue', val)
-})
-
-const loading = ref(false)
-const loadingYaml = ref(false)
-const detail = ref<ConfigMapDetail | null>(null)
-const viewMode = ref<'form' | 'yaml'>('form')
-const yamlContent = ref('')
-
-const hasLabels = computed(() => {
-  return detail.value?.labels && Object.keys(detail.value.labels).length > 0
-})
-
-const hasAnnotations = computed(() => {
-  return detail.value?.annotations && Object.keys(detail.value.annotations).length > 0
-})
-
-watch(viewMode, (newMode) => {
-  if (newMode === 'yaml' && !yamlContent.value) {
-    loadYaml()
-  }
-})
-
-watch(visible, (val) => {
-  if (val) {
-    viewMode.value = 'form'
-    yamlContent.value = ''
-    loadDetail()
-  }
-})
-
-const loadDetail = async () => {
-  if (!props.workspace || !props.configmapName) return
-
-  loading.value = true
-  try {
-    detail.value = await getConfigMapDetailApi({
-      workloadId: props.workspace.id,
-      name: props.configmapName
-    })
-  } catch (error) {
-    console.error('加载ConfigMap详情失败:', error)
-    visible.value = false
-  } finally {
-    loading.value = false
-  }
-}
-
-const loadYaml = async () => {
-  if (!props.workspace || !props.configmapName) return
-
-  loadingYaml.value = true
-  try {
-    yamlContent.value = await getConfigMapYamlApi({
-      workloadId: props.workspace.id,
-      name: props.configmapName
-    })
-  } catch (error) {
-    console.error('加载YAML失败:', error)
-  } finally {
-    loadingYaml.value = false
-  }
-}
-
-const formatTimestamp = (timestamp: number) => {
-  return new Date(timestamp).toLocaleString('zh-CN')
-}
-
-const handleClosed = () => {
-  detail.value = null
-  viewMode.value = 'form'
-  yamlContent.value = ''
-}
-</script>
-
-<style lang="scss" scoped>
-.mode-switch {
-  margin-bottom: 24px;
-  display: flex;
-  justify-content: flex-end;
-
-  .radio-content {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-}
-
-.section {
-  margin-top: 24px;
-
-  .section-title {
-    font-size: 14px;
-    font-weight: 600;
-    color: #303133;
-    margin-bottom: 12px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid #e4e7ed;
+  interface Props {
+    modelValue: boolean
+    configmapName: string
+    workspace: ProjectWorkspace | null
   }
 
-  .tag-item {
-    margin-right: 8px;
-    margin-bottom: 8px;
-  }
+  const props = defineProps<Props>()
+  const emit = defineEmits(['update:modelValue'])
 
-  .annotations-list {
-    .annotation-item {
-      padding: 8px 12px;
-      background: #f5f7fa;
-      border-radius: 4px;
-      margin-bottom: 8px;
-      font-size: 13px;
+  const visible = computed({
+    get: () => props.modelValue,
+    set: (val) => emit('update:modelValue', val)
+  })
 
-      .annotation-key {
-        color: #606266;
-        font-weight: 500;
-        margin-right: 8px;
-      }
+  const loading = ref(false)
+  const loadingYaml = ref(false)
+  const detail = ref<ConfigMapDetail | null>(null)
+  const viewMode = ref<'form' | 'yaml'>('form')
+  const yamlContent = ref('')
 
-      .annotation-value {
-        color: #909399;
-      }
+  const hasLabels = computed(() => {
+    return detail.value?.labels && Object.keys(detail.value.labels).length > 0
+  })
+
+  const hasAnnotations = computed(() => {
+    return detail.value?.annotations && Object.keys(detail.value.annotations).length > 0
+  })
+
+  watch(viewMode, (newMode) => {
+    if (newMode === 'yaml' && !yamlContent.value) {
+      loadYaml()
+    }
+  })
+
+  watch(visible, (val) => {
+    if (val) {
+      viewMode.value = 'form'
+      yamlContent.value = ''
+      loadDetail()
+    }
+  })
+
+  const loadDetail = async () => {
+    if (!props.workspace || !props.configmapName) return
+
+    loading.value = true
+    try {
+      detail.value = await getConfigMapDetailApi({
+        workloadId: props.workspace.id,
+        name: props.configmapName
+      })
+    } catch (error) {
+      console.error('加载ConfigMap详情失败:', error)
+      visible.value = false
+    } finally {
+      loading.value = false
     }
   }
 
-  .data-list {
-    .data-item {
-      margin-bottom: 16px;
+  const loadYaml = async () => {
+    if (!props.workspace || !props.configmapName) return
 
-      .data-key {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        color: #303133;
-        font-weight: 500;
+    loadingYaml.value = true
+    try {
+      yamlContent.value = await getConfigMapYamlApi({
+        workloadId: props.workspace.id,
+        name: props.configmapName
+      })
+    } catch (error) {
+      console.error('加载YAML失败:', error)
+    } finally {
+      loadingYaml.value = false
+    }
+  }
+
+  const formatTimestamp = (timestamp: number) => {
+    return new Date(timestamp).toLocaleString('zh-CN')
+  }
+
+  const handleClosed = () => {
+    detail.value = null
+    viewMode.value = 'form'
+    yamlContent.value = ''
+  }
+</script>
+
+<style lang="scss" scoped>
+  .mode-switch {
+    margin-bottom: 24px;
+    display: flex;
+    justify-content: flex-end;
+
+    .radio-content {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+  }
+
+  .section {
+    margin-top: 24px;
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #303133;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #e4e7ed;
+    }
+
+    .tag-item {
+      margin-right: 8px;
+      margin-bottom: 8px;
+    }
+
+    .annotations-list {
+      .annotation-item {
+        padding: 8px 12px;
+        background: #f5f7fa;
+        border-radius: 4px;
         margin-bottom: 8px;
-        font-size: 14px;
-      }
+        font-size: 13px;
 
-      .data-value {
-        :deep(.el-textarea__inner) {
-          font-family: 'Courier New', Courier, monospace;
-          font-size: 13px;
-          background: #f5f7fa;
+        .annotation-key {
+          color: #606266;
+          font-weight: 500;
+          margin-right: 8px;
+        }
+
+        .annotation-value {
+          color: #909399;
+        }
+      }
+    }
+
+    .data-list {
+      .data-item {
+        margin-bottom: 16px;
+
+        .data-key {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          color: #303133;
+          font-weight: 500;
+          margin-bottom: 8px;
+          font-size: 14px;
+        }
+
+        .data-value {
+          :deep(.el-textarea__inner) {
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 13px;
+            background: #f5f7fa;
+          }
         }
       }
     }
   }
-}
 </style>

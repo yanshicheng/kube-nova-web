@@ -53,9 +53,11 @@
 
           <ElTableColumn prop="status" label="状态" width="120" align="center">
             <template #default="{ row }">
-              <ElTag :type="getJobStatusType(row.status)" size="default">
-                <component :is="getJobStatusIcon(row.status)" :size="12" />
-                {{ row.status }}
+              <ElTag :type="getJobStatusType(row.status)" size="default" class="status-tag">
+                <div style="display: inline-flex; align-items: center; gap: 4px">
+                  <component :is="getJobStatusIcon(row.status)" :size="12" />
+                  <span>{{ row.status }}</span>
+                </div>
               </ElTag>
             </template>
           </ElTableColumn>
@@ -668,11 +670,12 @@
       }
     }
 
-    // Tag 样式
-    :deep(.el-tag) {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
+    // Tag 样式 - 强制横向布局
+    :deep(.el-tag.status-tag) {
+      display: inline-flex !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      white-space: nowrap !important;
     }
 
     // 隐藏表格空文本

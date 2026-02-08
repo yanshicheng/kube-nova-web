@@ -8,308 +8,294 @@
     @close="handleClose"
     class="service-dialog"
   >
-    <!-- 模式切换 -->
-    <div class="mode-switcher">
-      <ElRadioGroup v-model="editMode" size="default">
+    <!-- 编辑模式切换 -->
+    <div class="unified-mode-switch">
+      <ElRadioGroup v-model="editMode" size="small">
         <ElRadioButton value="form">
-          <Settings :size="14" />
-          表单模式
+          <div class="radio-content">
+            <Settings :size="13" />
+            <span>表单编辑</span>
+          </div>
         </ElRadioButton>
         <ElRadioButton value="yaml">
-          <FileCode :size="14" />
-          YAML 模式
+          <div class="radio-content">
+            <FileCode :size="13" />
+            <span>YAML 编辑</span>
+          </div>
         </ElRadioButton>
       </ElRadioGroup>
     </div>
 
+    <!-- 加载状态 -->
+    <div v-if="dataLoading" class="unified-loading">
+      <ElIcon class="is-loading" :size="32">
+        <Loader2 />
+      </ElIcon>
+      <div class="loading-text">正在加载 Service 配置...</div>
+    </div>
+
     <!-- 表单模式 -->
-    <div v-show="editMode === 'form'" class="dialog-content">
+    <div v-else-if="editMode === 'form'" class="service-form-container">
       <ElForm
         ref="formRef"
         :model="formData"
         :rules="formRules"
         label-width="120px"
         label-position="right"
+        class="service-form"
       >
-        <!-- 基本信息 -->
-        <div class="form-section">
-          <div class="section-title">
-            <Settings :size="16" />
-            基本信息
-          </div>
-
-          <ElFormItem label="Service 名称" prop="name">
-            <ElInput
-              v-model="formData.name"
-              placeholder="请输入 Service 名称"
-              clearable
-              size="default"
-              :disabled="dialogType === 'edit'"
-              style="max-width: 500px"
-            />
-          </ElFormItem>
-
-          <ElFormItem label="Service 类型" prop="type">
-            <ElRadioGroup v-model="formData.type" size="default" @change="handleTypeChange">
-              <ElRadioButton value="ClusterIP">
-                <Network :size="14" />
-                ClusterIP
-              </ElRadioButton>
-              <ElRadioButton value="NodePort">
-                <Share2 :size="14" />
-                NodePort
-              </ElRadioButton>
-              <ElRadioButton value="LoadBalancer">
-                <CloudUpload :size="14" />
-                LoadBalancer
-              </ElRadioButton>
-              <ElRadioButton value="ExternalName">
-                <ExternalLink :size="14" />
-                ExternalName
-              </ElRadioButton>
-            </ElRadioGroup>
-          </ElFormItem>
-
-          <!-- ExternalName 专用字段 -->
-          <ElFormItem v-if="formData.type === 'ExternalName'" label="外部域名" prop="externalName">
-            <ElInput
-              v-model="formData.externalName"
-              placeholder="例如: my.database.example.com"
-              clearable
-              size="default"
-              style="max-width: 500px"
-            />
-          </ElFormItem>
-        </div>
-
-        <!-- 端口配置 -->
-        <div v-if="formData.type !== 'ExternalName'" class="form-section">
-          <div class="section-title">
-            <Network :size="16" />
-            端口配置
-          </div>
-
-          <ElFormItem prop="ports" label-width="0">
-            <div class="ports-table">
-              <!-- 表头 -->
-              <div class="ports-header">
-                <div class="col-name">端口名称</div>
-                <div class="col-protocol">协议</div>
-                <div class="col-app-protocol">应用协议</div>
-                <div class="col-port">Pod 端口</div>
-                <div class="col-arrow"></div>
-                <div class="col-port">Service 端口</div>
-                <div
-                  class="col-nodeport"
-                  v-if="formData.type === 'NodePort' || formData.type === 'LoadBalancer'"
-                >
-                  宿主机端口
-                </div>
-                <div class="col-action">操作</div>
+        <ElCollapse v-model="activeNames" class="form-collapse">
+          <!-- 基本信息 -->
+          <ElCollapseItem name="basic" class="collapse-section-item">
+            <template #title>
+              <div class="collapse-title">
+                <FileText :size="16" class="title-icon" />
+                <span>基本信息</span>
               </div>
-
-              <!-- 端口列表 -->
-              <div v-for="(port, index) in formData.ports" :key="index" class="port-row">
-                <div class="col-name">
-                  <ElInput v-model="port.name" placeholder="http" size="small" />
-                </div>
-                <div class="col-protocol">
-                  <ElSelect v-model="port.protocol" size="small">
-                    <ElOption label="TCP" value="TCP" />
-                    <ElOption label="UDP" value="UDP" />
-                    <ElOption label="SCTP" value="SCTP" />
-                  </ElSelect>
-                </div>
-                <div class="col-app-protocol">
-                  <ElSelect v-model="port.appProtocol" size="small" clearable placeholder="可选">
-                    <ElOption label="HTTP" value="HTTP" />
-                    <ElOption label="HTTPS" value="HTTPS" />
-                    <ElOption label="gRPC" value="gRPC" />
-                    <ElOption label="TCP" value="TCP" />
-                  </ElSelect>
-                </div>
-                <div class="col-port">
-                  <ElInput v-model="port.targetPort" placeholder="8080" size="small" />
-                </div>
-                <div class="col-arrow">
-                  <ArrowRight :size="16" class="arrow-icon" />
-                </div>
-                <div class="col-port">
-                  <ElInputNumber
-                    v-model="port.port"
-                    :min="1"
-                    :max="65535"
-                    size="small"
-                    controls-position="right"
-                    style="width: 100%"
-                  />
-                </div>
-                <div
-                  class="col-nodeport"
-                  v-if="formData.type === 'NodePort' || formData.type === 'LoadBalancer'"
-                >
-                  <ElInputNumber
-                    v-model="port.nodePort"
-                    :min="30000"
-                    :max="32767"
-                    size="small"
-                    controls-position="right"
-                    placeholder="自动分配"
-                    style="width: 100%"
-                  />
-                </div>
-                <div class="col-action">
-                  <ElButton
-                    type="danger"
-                    link
-                    :icon="Trash2"
-                    @click="removePort(index)"
-                    :disabled="formData.ports.length === 1"
-                  />
-                </div>
-              </div>
-
-              <!-- 添加端口按钮 -->
-              <div class="add-port-btn">
-                <ElButton type="primary" link :icon="Plus" @click="addPort"> 添加端口 </ElButton>
-              </div>
-            </div>
-          </ElFormItem>
-        </div>
-
-        <!-- Selector 配置 (非 ExternalName 类型) -->
-        <div v-if="formData.type !== 'ExternalName'" class="form-section">
-          <div class="section-title">
-            <Tag :size="16" />
-            Selector 配置
-          </div>
-
-          <!-- 选择服务和版本 -->
-          <ElFormItem label="选择服务" prop="selectedApplicationId">
-            <div style="display: flex; gap: 12px; width: 100%">
-              <ElSelect
-                v-model="formData.selectedApplicationId"
-                placeholder="请选择服务"
-                clearable
-                size="default"
-                style="flex: 1"
-                @change="handleApplicationChange"
-                :loading="loadingApplications"
-              >
-                <ElOption
-                  v-for="app in applications"
-                  :key="app.id"
-                  :label="app.nameCn"
-                  :value="app.id"
-                >
-                  <div class="application-option">
-                    <Box :size="14" />
-                    <span>{{ app.nameCn }}</span>
-                  </div>
-                </ElOption>
-              </ElSelect>
-
-              <ElSelect
-                v-model="formData.selectedVersionId"
-                placeholder="请选择版本"
-                clearable
-                size="default"
-                style="flex: 1"
-                :disabled="!formData.selectedApplicationId || loadingVersions"
-                @change="handleVersionChange"
-                :loading="loadingVersions"
-              >
-                <ElOption
-                  v-for="version in versions"
-                  :key="version.id"
-                  :label="`v${version.version}`"
-                  :value="version.id"
-                >
-                  <div class="version-option">
-                    <Tag :size="14" />
-                    <span class="version-name">v{{ version.version }}</span>
-                  </div>
-                </ElOption>
-              </ElSelect>
-            </div>
-          </ElFormItem>
-
-          <!-- Selector 预览 -->
-          <ElFormItem label="Selector" label-width="120px">
-            <div class="selector-preview">
-              <div class="preview-header">
-                <span class="preview-title">标签选择器</span>
-                <ElButton
-                  type="primary"
-                  link
-                  size="small"
-                  :icon="Plus"
-                  @click="showCustomSelectorDialog = true"
-                >
-                  添加自定义 Label
-                </ElButton>
-              </div>
-              <div v-if="computedSelector.length > 0" class="preview-tags">
-                <ElTag
-                  v-for="(item, index) in computedSelector"
-                  :key="index"
-                  closable
-                  @close="removeSelector(index)"
-                  type="info"
-                >
-                  {{ item.key }}: {{ item.value }}
-                </ElTag>
-              </div>
-              <div v-else style="color: #909399; font-size: 13px">
-                未设置 Selector，请选择服务版本或添加自定义 Label
-              </div>
-            </div>
-          </ElFormItem>
-        </div>
-
-        <!-- Labels 配置 -->
-        <div class="form-section">
-          <div class="section-title">
-            <Tag :size="16" />
-            Labels 配置
-          </div>
-
-          <ElFormItem label-width="0">
-            <div class="kv-list">
-              <div v-for="(label, index) in formData.labels" :key="index" class="kv-row">
-                <ElInput v-model="label.key" placeholder="标签键" size="default" style="flex: 1" />
-                <span class="separator">=</span>
+            </template>
+            <div class="collapse-content">
+              <ElFormItem label="Service 名称" prop="name">
                 <ElInput
-                  v-model="label.value"
-                  placeholder="标签值"
-                  size="default"
-                  style="flex: 1"
+                  v-model="formData.name"
+                  placeholder="请输入 Service 名称"
+                  clearable
+                  :disabled="dialogType === 'edit'"
                 />
-                <ElButton
-                  type="danger"
-                  link
-                  :icon="Trash2"
-                  @click="removeLabel(index)"
-                  size="default"
-                />
-              </div>
-            </div>
-            <ElButton type="primary" link :icon="Plus" @click="addLabel" style="margin-top: 12px">
-              添加 Label
-            </ElButton>
-          </ElFormItem>
-        </div>
+              </ElFormItem>
 
-        <!-- 高级配置 -->
-        <div class="form-section">
-          <ElCollapse class="advanced-config">
-            <ElCollapseItem name="advanced">
-              <template #title>
-                <div class="collapse-title">
-                  <Settings :size="16" />
-                  高级配置
+              <ElFormItem label="Service 类型" prop="type">
+                <ElRadioGroup v-model="formData.type" @change="handleTypeChange">
+                  <ElRadioButton value="ClusterIP">
+                    <Network :size="14" />
+                    ClusterIP
+                  </ElRadioButton>
+                  <ElRadioButton value="NodePort">
+                    <Share2 :size="14" />
+                    NodePort
+                  </ElRadioButton>
+                  <ElRadioButton value="LoadBalancer">
+                    <CloudUpload :size="14" />
+                    LoadBalancer
+                  </ElRadioButton>
+                  <ElRadioButton value="ExternalName">
+                    <ExternalLink :size="14" />
+                    ExternalName
+                  </ElRadioButton>
+                </ElRadioGroup>
+              </ElFormItem>
+
+              <!-- ExternalName 专用字段 -->
+              <ElFormItem
+                v-if="formData.type === 'ExternalName'"
+                label="外部域名"
+                prop="externalName"
+              >
+                <ElInput
+                  v-model="formData.externalName"
+                  placeholder="例如: my.database.example.com"
+                  clearable
+                />
+              </ElFormItem>
+            </div>
+          </ElCollapseItem>
+
+          <!-- 端口配置 -->
+          <ElCollapseItem
+            v-if="formData.type !== 'ExternalName'"
+            name="ports"
+            class="collapse-section-item"
+          >
+            <template #title>
+              <div class="collapse-title">
+                <Network :size="16" class="title-icon" />
+                <span>端口配置</span>
+              </div>
+            </template>
+            <div class="collapse-content">
+              <ElFormItem prop="ports" label-width="0">
+                <div class="ports-table">
+                  <!-- 表头 -->
+                  <div class="ports-header">
+                    <div class="col-name">端口名称</div>
+                    <div class="col-protocol">协议</div>
+                    <div class="col-port">Pod 端口</div>
+                    <div class="col-arrow"></div>
+                    <div class="col-port">Service 端口</div>
+                    <div
+                      class="col-nodeport"
+                      v-if="formData.type === 'NodePort' || formData.type === 'LoadBalancer'"
+                    >
+                      宿主机端口
+                    </div>
+                    <div class="col-action">操作</div>
+                  </div>
+
+                  <!-- 端口列表 -->
+                  <div v-for="(port, index) in formData.ports" :key="index" class="port-row">
+                    <div class="col-name">
+                      <ElInput v-model="port.name" placeholder="http" size="small" />
+                    </div>
+                    <div class="col-protocol">
+                      <ElSelect v-model="port.protocol" size="small">
+                        <ElOption label="TCP" value="TCP" />
+                        <ElOption label="UDP" value="UDP" />
+                        <ElOption label="SCTP" value="SCTP" />
+                      </ElSelect>
+                    </div>
+                    <div class="col-port">
+                      <ElInput v-model="port.targetPort" placeholder="8080" size="small" />
+                    </div>
+                    <div class="col-arrow">
+                      <ArrowRight :size="16" class="arrow-icon" />
+                    </div>
+                    <div class="col-port">
+                      <ElInputNumber
+                        v-model="port.port"
+                        :min="1"
+                        :max="65535"
+                        size="small"
+                        controls-position="right"
+                      />
+                    </div>
+                    <div
+                      class="col-nodeport"
+                      v-if="formData.type === 'NodePort' || formData.type === 'LoadBalancer'"
+                    >
+                      <ElInputNumber
+                        v-model="port.nodePort"
+                        :min="30000"
+                        :max="32767"
+                        size="small"
+                        controls-position="right"
+                        placeholder="自动分配"
+                      />
+                    </div>
+                    <div class="col-action">
+                      <ElButton
+                        type="danger"
+                        link
+                        :icon="Trash2"
+                        @click="removePort(index)"
+                        :disabled="formData.ports.length === 1"
+                      />
+                    </div>
+                  </div>
+
+                  <!-- 添加端口按钮 -->
+                  <div class="add-port-btn">
+                    <ElButton type="primary" link :icon="Plus" @click="addPort">
+                      添加端口
+                    </ElButton>
+                  </div>
                 </div>
-              </template>
+              </ElFormItem>
+            </div>
+          </ElCollapseItem>
+
+          <!-- Selector 配置 (非 ExternalName 类型) -->
+          <ElCollapseItem
+            v-if="formData.type !== 'ExternalName'"
+            name="selector"
+            class="collapse-section-item"
+          >
+            <template #title>
+              <div class="collapse-title">
+                <Tag :size="16" class="title-icon" />
+                <span>Selector 配置</span>
+              </div>
+            </template>
+            <div class="collapse-content">
+              <!-- 选择服务和版本 -->
+              <ElFormItem label="选择服务" prop="selectedApplicationId">
+                <div style="display: flex; gap: 12px; width: 100%">
+                  <ElSelect
+                    v-model="formData.selectedApplicationId"
+                    placeholder="请选择服务"
+                    clearable
+                    style="flex: 1"
+                    @change="handleApplicationChange"
+                    :loading="loadingApplications"
+                  >
+                    <ElOption
+                      v-for="app in applications"
+                      :key="app.id"
+                      :label="app.nameCn"
+                      :value="app.id"
+                    >
+                      <div class="application-option">
+                        <Box :size="14" />
+                        <span>{{ app.nameCn }}</span>
+                      </div>
+                    </ElOption>
+                  </ElSelect>
+
+                  <ElSelect
+                    v-model="formData.selectedVersionId"
+                    placeholder="请选择版本"
+                    clearable
+                    style="flex: 1"
+                    :disabled="!formData.selectedApplicationId || loadingVersions"
+                    @change="handleVersionChange"
+                    :loading="loadingVersions"
+                  >
+                    <ElOption
+                      v-for="version in versions"
+                      :key="version.id"
+                      :label="`v${version.version}`"
+                      :value="version.id"
+                    >
+                      <div class="version-option">
+                        <Tag :size="14" />
+                        <span class="version-name">v{{ version.version }}</span>
+                      </div>
+                    </ElOption>
+                  </ElSelect>
+                </div>
+              </ElFormItem>
+
+              <!-- Selector 预览 -->
+              <ElFormItem label="Selector">
+                <div class="selector-preview">
+                  <div class="preview-header">
+                    <span class="preview-title">标签选择器</span>
+                    <ElButton
+                      type="primary"
+                      link
+                      size="small"
+                      :icon="Plus"
+                      @click="showCustomSelectorDialog = true"
+                    >
+                      添加自定义 Label
+                    </ElButton>
+                  </div>
+                  <div v-if="computedSelector.length > 0" class="preview-tags">
+                    <ElTag
+                      v-for="(item, index) in computedSelector"
+                      :key="index"
+                      closable
+                      @close="removeSelector(index)"
+                      type="info"
+                    >
+                      {{ item.key }}: {{ item.value }}
+                    </ElTag>
+                  </div>
+                  <div v-else style="color: #909399; font-size: 13px">
+                    未设置 Selector，请选择服务版本或添加自定义 Label
+                  </div>
+                </div>
+              </ElFormItem>
+            </div>
+          </ElCollapseItem>
+
+          <!-- 高级配置 -->
+          <ElCollapseItem name="advanced" class="collapse-section-item">
+            <template #title>
+              <div class="collapse-title">
+                <Settings :size="16" class="title-icon" />
+                <span>高级配置（可选）</span>
+              </div>
+            </template>
+            <div class="collapse-content">
               <div class="advanced-content">
                 <!-- 会话保持 -->
                 <div class="config-group">
@@ -318,7 +304,7 @@
                     会话保持
                   </div>
                   <ElFormItem label="会话亲和性" label-width="120px">
-                    <ElRadioGroup v-model="formData.sessionAffinity" size="default">
+                    <ElRadioGroup v-model="formData.sessionAffinity">
                       <ElRadio value="None">无</ElRadio>
                       <ElRadio value="ClientIP">ClientIP</ElRadio>
                     </ElRadioGroup>
@@ -332,7 +318,6 @@
                       v-model="formData.sessionAffinityTimeout"
                       :min="1"
                       :max="86400"
-                      size="default"
                       controls-position="right"
                       style="width: 200px"
                     />
@@ -350,13 +335,13 @@
                     流量策略
                   </div>
                   <ElFormItem label="外部流量策略" label-width="120px">
-                    <ElRadioGroup v-model="formData.externalTrafficPolicy" size="default">
+                    <ElRadioGroup v-model="formData.externalTrafficPolicy">
                       <ElRadio value="Cluster">Cluster</ElRadio>
                       <ElRadio value="Local">Local (保留源 IP)</ElRadio>
                     </ElRadioGroup>
                   </ElFormItem>
                   <ElFormItem label="内部流量策略" label-width="120px">
-                    <ElRadioGroup v-model="formData.internalTrafficPolicy" size="default">
+                    <ElRadioGroup v-model="formData.internalTrafficPolicy">
                       <ElRadio value="Cluster">Cluster</ElRadio>
                       <ElRadio value="Local">Local</ElRadio>
                     </ElRadioGroup>
@@ -369,10 +354,50 @@
                     <Network :size="14" />
                     IP 配置
                   </div>
+                  <ElFormItem
+                    label="Cluster IP"
+                    label-width="120px"
+                    v-if="formData.type === 'ClusterIP'"
+                  >
+                    <ElInput
+                      v-model="formData.clusterIP"
+                      placeholder="留空自动分配，输入 None 创建 Headless Service"
+                      clearable
+                      style="width: 350px"
+                    />
+                    <span class="form-hint">None = Headless Service</span>
+                  </ElFormItem>
+                  <ElFormItem label="Cluster IPs" label-width="120px">
+                    <div style="width: 100%">
+                      <ElInput
+                        v-for="(ip, index) in formData.clusterIPs"
+                        :key="index"
+                        v-model="formData.clusterIPs[index]"
+                        placeholder="例如: 10.96.0.10"
+                        clearable
+                        style="width: 350px; margin-bottom: 8px"
+                      >
+                        <template #append>
+                          <ElButton :icon="Trash2" @click="formData.clusterIPs.splice(index, 1)" />
+                        </template>
+                      </ElInput>
+                      <ElButton
+                        type="primary"
+                        link
+                        :icon="Plus"
+                        @click="formData.clusterIPs.push('')"
+                        size="small"
+                      >
+                        添加 Cluster IP
+                      </ElButton>
+                      <div class="form-hint" style="margin-top: 4px"
+                        >用于双栈网络，指定多个 Cluster IP</div
+                      >
+                    </div>
+                  </ElFormItem>
                   <ElFormItem label="IP 协议族策略" label-width="120px">
                     <ElSelect
                       v-model="formData.ipFamilyPolicy"
-                      size="default"
                       clearable
                       placeholder="默认: SingleStack"
                       style="width: 250px"
@@ -381,6 +406,47 @@
                       <ElOption label="PreferDualStack" value="PreferDualStack" />
                       <ElOption label="RequireDualStack" value="RequireDualStack" />
                     </ElSelect>
+                  </ElFormItem>
+                  <ElFormItem label="IP 协议族" label-width="120px">
+                    <ElSelect
+                      v-model="formData.ipFamilies"
+                      multiple
+                      clearable
+                      placeholder="选择 IP 协议族"
+                      style="width: 250px"
+                    >
+                      <ElOption label="IPv4" value="IPv4" />
+                      <ElOption label="IPv6" value="IPv6" />
+                    </ElSelect>
+                    <span class="form-hint">支持 IPv4、IPv6 或双栈</span>
+                  </ElFormItem>
+                  <ElFormItem label="外部 IP" label-width="120px">
+                    <div style="width: 100%">
+                      <ElInput
+                        v-for="(item, index) in formData.externalIPs"
+                        :key="index"
+                        v-model="item.ip"
+                        placeholder="例如: 192.168.1.100"
+                        clearable
+                        style="width: 350px; margin-bottom: 8px"
+                      >
+                        <template #append>
+                          <ElButton :icon="Trash2" @click="formData.externalIPs.splice(index, 1)" />
+                        </template>
+                      </ElInput>
+                      <ElButton
+                        type="primary"
+                        link
+                        :icon="Plus"
+                        @click="formData.externalIPs.push({ ip: '' })"
+                        size="small"
+                      >
+                        添加外部 IP
+                      </ElButton>
+                      <div class="form-hint" style="margin-top: 4px"
+                        >为 Service 指定外部 IP 地址</div
+                      >
+                    </div>
                   </ElFormItem>
                 </div>
 
@@ -395,8 +461,6 @@
                       v-model="formData.loadBalancerClass"
                       placeholder="例如: service.k8s.aws/nlb"
                       clearable
-                      size="default"
-                      style="max-width: 400px"
                     />
                   </ElFormItem>
                   <ElFormItem label="负载均衡器 IP" label-width="120px">
@@ -404,24 +468,149 @@
                       v-model="formData.loadBalancerIP"
                       placeholder="指定负载均衡器 IP"
                       clearable
-                      size="default"
-                      style="max-width: 400px"
                     />
+                  </ElFormItem>
+                  <ElFormItem label="源 IP 限制" label-width="120px">
+                    <div style="width: 100%">
+                      <ElInput
+                        v-for="(item, index) in formData.loadBalancerSourceRanges"
+                        :key="index"
+                        v-model="item.cidr"
+                        placeholder="例如: 10.0.0.0/8"
+                        clearable
+                        style="width: 350px; margin-bottom: 8px"
+                      >
+                        <template #append>
+                          <ElButton
+                            :icon="Trash2"
+                            @click="formData.loadBalancerSourceRanges.splice(index, 1)"
+                          />
+                        </template>
+                      </ElInput>
+                      <ElButton
+                        type="primary"
+                        link
+                        :icon="Plus"
+                        @click="formData.loadBalancerSourceRanges.push({ cidr: '' })"
+                        size="small"
+                      >
+                        添加源 IP CIDR
+                      </ElButton>
+                      <div class="form-hint" style="margin-top: 4px"
+                        >限制可访问 LoadBalancer 的源 IP 范围</div
+                      >
+                    </div>
+                  </ElFormItem>
+                  <ElFormItem
+                    label="健康检查端口"
+                    label-width="120px"
+                    v-if="formData.externalTrafficPolicy === 'Local'"
+                  >
+                    <ElInputNumber
+                      v-model="formData.healthCheckNodePort"
+                      :min="30000"
+                      :max="32767"
+                      controls-position="right"
+                      placeholder="自动分配"
+                      style="width: 200px"
+                    />
+                    <span class="form-hint">Local 流量策略的健康检查端口</span>
                   </ElFormItem>
                   <ElFormItem label="分配 NodePort" label-width="120px">
                     <ElSwitch v-model="formData.allocateLoadBalancerNodePorts" />
                     <span class="form-hint">是否为 LoadBalancer 分配 NodePort</span>
                   </ElFormItem>
                 </div>
+
+                <!-- 其他高级配置 -->
+                <div class="config-group" v-if="formData.type !== 'ExternalName'">
+                  <div class="group-label">
+                    <Settings :size="14" />
+                    其他配置
+                  </div>
+                  <ElFormItem label="发布未就绪地址" label-width="120px">
+                    <ElSwitch v-model="formData.publishNotReadyAddresses" />
+                    <span class="form-hint">是否将未就绪的 Pod 地址发布到 Endpoints</span>
+                  </ElFormItem>
+                </div>
               </div>
-            </ElCollapseItem>
-          </ElCollapse>
-        </div>
+            </div>
+          </ElCollapseItem>
+
+          <!-- 标签和注解（可选） -->
+          <ElCollapseItem name="metadata" class="collapse-section-item">
+            <template #title>
+              <div class="collapse-title">
+                <Tag :size="16" class="title-icon" />
+                <span>标签和注解（可选）</span>
+              </div>
+            </template>
+            <div class="collapse-content">
+              <ElFormItem label="标签 (Labels)">
+                <ElTable :data="formData.labels" border style="width: 100%">
+                  <ElTableColumn label="标签名" width="200">
+                    <template #default="{ row }">
+                      <ElInput v-model="row.key" placeholder="标签名" />
+                    </template>
+                  </ElTableColumn>
+                  <ElTableColumn label="标签值">
+                    <template #default="{ row }">
+                      <ElInput v-model="row.value" placeholder="标签值" />
+                    </template>
+                  </ElTableColumn>
+                  <ElTableColumn label="操作" width="60" align="center">
+                    <template #default="{ $index }">
+                      <ElButton type="danger" link @click="removeLabel($index)">删除</ElButton>
+                    </template>
+                  </ElTableColumn>
+                </ElTable>
+                <ElButton
+                  type="primary"
+                  @click="addLabel"
+                  plain
+                  size="small"
+                  style="margin-top: 8px"
+                >
+                  添加标签
+                </ElButton>
+              </ElFormItem>
+
+              <ElFormItem label="注解 (Annotations)">
+                <ElTable :data="formData.annotations" border style="width: 100%">
+                  <ElTableColumn label="注解名" width="200">
+                    <template #default="{ row }">
+                      <ElInput v-model="row.key" placeholder="注解名" />
+                    </template>
+                  </ElTableColumn>
+                  <ElTableColumn label="注解值">
+                    <template #default="{ row }">
+                      <ElInput v-model="row.value" placeholder="注解值" />
+                    </template>
+                  </ElTableColumn>
+                  <ElTableColumn label="操作" width="60" align="center">
+                    <template #default="{ $index }">
+                      <ElButton type="danger" link @click="removeAnnotation($index)">删除</ElButton>
+                    </template>
+                  </ElTableColumn>
+                </ElTable>
+                <ElButton
+                  type="primary"
+                  @click="addAnnotation"
+                  plain
+                  size="small"
+                  style="margin-top: 8px"
+                >
+                  添加注解
+                </ElButton>
+              </ElFormItem>
+            </div>
+          </ElCollapseItem>
+        </ElCollapse>
       </ElForm>
     </div>
 
     <!-- YAML 模式 -->
-    <div v-show="editMode === 'yaml'" class="yaml-content">
+    <div v-else class="unified-yaml-container">
       <YamlEditor
         :model-value="yamlContent"
         height="600px"
@@ -431,9 +620,9 @@
 
     <!-- 底部按钮 -->
     <template #footer>
-      <div class="dialog-footer">
-        <ElButton @click="handleClose" size="default">取消</ElButton>
-        <ElButton type="primary" @click="handleSubmit" :loading="submitting" size="default">
+      <div class="unified-dialog-footer">
+        <ElButton @click="handleClose">取消</ElButton>
+        <ElButton type="primary" @click="handleSubmit" :loading="submitting">
           {{ dialogType === 'add' ? '创建' : '更新' }}
         </ElButton>
       </div>
@@ -465,6 +654,7 @@
 <script setup lang="ts">
   import { ref, reactive, computed, watch, nextTick } from 'vue'
   import { ElMessage } from 'element-plus'
+  import { Loader2 } from 'lucide-vue-next'
   import * as yaml from 'js-yaml'
   import {
     Settings,
@@ -478,7 +668,8 @@
     Plus,
     Trash2,
     Clock,
-    ArrowRight
+    ArrowRight,
+    FileText
   } from 'lucide-vue-next'
   import {
     createServiceApi,
@@ -492,6 +683,7 @@
     type ProjectWorkspace
   } from '@/api'
   import YamlEditor from '@/components/yaml-editor-pro/index.vue'
+  import { createDns1123LabelRules } from '../../utils/k8s-validator'
 
   interface Props {
     visible: boolean
@@ -512,21 +704,32 @@
     selectedVersionId: number | null
     customSelectors: Array<{ key: string; value: string }>
     labels: Array<{ key: string; value: string }>
+    annotations: Array<{ key: string; value: string }>
     sessionAffinity: string
     sessionAffinityTimeout: number
     externalTrafficPolicy: string
     internalTrafficPolicy: string
     ipFamilyPolicy: string
+    ipFamilies: string[]
     loadBalancerClass: string
     loadBalancerIP: string
     allocateLoadBalancerNodePorts: boolean
     externalName: string
+    // 新增字段
+    clusterIP: string // 支持 "None" (Headless), 固定 IP, 或空字符串(自动分配)
+    clusterIPs: string[] // 双栈多 IP
+    externalIPs: Array<{ ip: string }> // 外部 IP 列表
+    loadBalancerSourceRanges: Array<{ cidr: string }> // 源 IP CIDR 限制
+    healthCheckNodePort: number | null // 健康检查端口
+    publishNotReadyAddresses: boolean // 发布未就绪地址
   }
 
   const formRef = ref()
   const editMode = ref<'form' | 'yaml'>('form')
   const submitting = ref(false)
+  const dataLoading = ref(false)
   const yamlContent = ref('')
+  const activeNames = ref<string[]>(['basic', 'ports', 'selector', 'advanced', 'metadata'])
 
   const formData = reactive<FormData>({
     name: '',
@@ -544,27 +747,29 @@
     selectedVersionId: null,
     customSelectors: [],
     labels: [],
+    annotations: [],
     sessionAffinity: 'None',
     sessionAffinityTimeout: 10800,
     externalTrafficPolicy: 'Cluster',
     internalTrafficPolicy: 'Cluster',
     ipFamilyPolicy: '',
+    ipFamilies: [],
     loadBalancerClass: '',
     loadBalancerIP: '',
     allocateLoadBalancerNodePorts: true,
-    externalName: ''
+    externalName: '',
+    // 新增字段默认值
+    clusterIP: '', // 空字符串表示自动分配
+    clusterIPs: [],
+    externalIPs: [],
+    loadBalancerSourceRanges: [],
+    healthCheckNodePort: null,
+    publishNotReadyAddresses: false
   })
 
   // 表单验证规则
   const formRules = {
-    name: [
-      { required: true, message: '请输入 Service 名称', trigger: 'blur' },
-      {
-        pattern: /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/,
-        message: '名称必须由小写字母、数字和中划线组成',
-        trigger: 'blur'
-      }
-    ],
+    name: createDns1123LabelRules(true, 'Service 名称'),
     type: [{ required: true, message: '请选择 Service 类型', trigger: 'change' }],
     externalName: [
       {
@@ -698,6 +903,8 @@
     const versionLabelsCount = versionLabels.value.length
 
     if (index < versionLabelsCount) {
+      // 版本标签不允许删除
+      return
     } else {
       const customIndex = index - versionLabelsCount
       formData.customSelectors.splice(customIndex, 1)
@@ -730,6 +937,15 @@
     formData.labels.splice(index, 1)
   }
 
+  // Annotations 管理
+  const addAnnotation = () => {
+    formData.annotations.push({ key: '', value: '' })
+  }
+
+  const removeAnnotation = (index: number) => {
+    formData.annotations.splice(index, 1)
+  }
+
   // 类型变化
   const handleTypeChange = () => {
     if (formData.type === 'ExternalName') {
@@ -757,6 +973,13 @@
       }
     })
 
+    const annotations: Record<string, string> = {}
+    formData.annotations.forEach((a) => {
+      if (a.key && a.value) {
+        annotations[a.key] = a.value
+      }
+    })
+
     const serviceObj: any = {
       apiVersion: 'v1',
       kind: 'Service',
@@ -768,6 +991,11 @@
       spec: {
         type: formData.type
       }
+    }
+
+    // 添加 annotations
+    if (Object.keys(annotations).length > 0) {
+      serviceObj.metadata.annotations = annotations
     }
 
     if (formData.type === 'ExternalName') {
@@ -791,6 +1019,29 @@
         return port
       })
 
+      // clusterIP 配置
+      if (formData.clusterIP) {
+        serviceObj.spec.clusterIP = formData.clusterIP
+      }
+
+      // clusterIPs 配置（双栈）
+      if (formData.clusterIPs.length > 0) {
+        const validClusterIPs = formData.clusterIPs.filter((ip) => ip.trim())
+        if (validClusterIPs.length > 0) {
+          serviceObj.spec.clusterIPs = validClusterIPs
+        }
+      }
+
+      // externalIPs 配置
+      if (formData.externalIPs.length > 0) {
+        const validExternalIPs = formData.externalIPs
+          .filter((item) => item.ip.trim())
+          .map((item) => item.ip)
+        if (validExternalIPs.length > 0) {
+          serviceObj.spec.externalIPs = validExternalIPs
+        }
+      }
+
       // 会话保持配置
       if (formData.sessionAffinity === 'ClientIP') {
         serviceObj.spec.sessionAffinityConfig = {
@@ -812,6 +1063,14 @@
       if (formData.ipFamilyPolicy) {
         serviceObj.spec.ipFamilyPolicy = formData.ipFamilyPolicy
       }
+      if (formData.ipFamilies.length > 0) {
+        serviceObj.spec.ipFamilies = formData.ipFamilies
+      }
+
+      // publishNotReadyAddresses 配置
+      if (formData.publishNotReadyAddresses) {
+        serviceObj.spec.publishNotReadyAddresses = true
+      }
 
       // LoadBalancer 配置
       if (formData.type === 'LoadBalancer') {
@@ -820,6 +1079,17 @@
         }
         if (formData.loadBalancerIP) {
           serviceObj.spec.loadBalancerIP = formData.loadBalancerIP
+        }
+        if (formData.loadBalancerSourceRanges.length > 0) {
+          const validRanges = formData.loadBalancerSourceRanges
+            .filter((item) => item.cidr.trim())
+            .map((item) => item.cidr)
+          if (validRanges.length > 0) {
+            serviceObj.spec.loadBalancerSourceRanges = validRanges
+          }
+        }
+        if (formData.healthCheckNodePort) {
+          serviceObj.spec.healthCheckNodePort = formData.healthCheckNodePort
         }
         if (!formData.allocateLoadBalancerNodePorts) {
           serviceObj.spec.allocateLoadBalancerNodePorts = false
@@ -839,7 +1109,20 @@
     try {
       const obj: any = yaml.load(yamlContent.value)
 
+      if (!obj || typeof obj !== 'object') {
+        ElMessage.error('YAML 格式不正确')
+        return
+      }
+
+      if (obj.kind !== 'Service') {
+        ElMessage.error('YAML 类型必须是 Service')
+        return
+      }
+
       if (props.workspace) {
+        if (!obj.metadata) {
+          obj.metadata = {}
+        }
         obj.metadata.namespace = props.workspace.namespace
       }
 
@@ -855,9 +1138,20 @@
       formData.externalTrafficPolicy = obj.spec?.externalTrafficPolicy || 'Cluster'
       formData.internalTrafficPolicy = obj.spec?.internalTrafficPolicy || 'Cluster'
       formData.ipFamilyPolicy = obj.spec?.ipFamilyPolicy || ''
+      formData.ipFamilies = obj.spec?.ipFamilies || []
       formData.loadBalancerClass = obj.spec?.loadBalancerClass || ''
       formData.loadBalancerIP = obj.spec?.loadBalancerIP || ''
       formData.allocateLoadBalancerNodePorts = obj.spec?.allocateLoadBalancerNodePorts !== false
+
+      // 新增字段解析
+      formData.clusterIP = obj.spec?.clusterIP || ''
+      formData.clusterIPs = obj.spec?.clusterIPs || []
+      formData.externalIPs = (obj.spec?.externalIPs || []).map((ip: string) => ({ ip }))
+      formData.loadBalancerSourceRanges = (obj.spec?.loadBalancerSourceRanges || []).map(
+        (cidr: string) => ({ cidr })
+      )
+      formData.healthCheckNodePort = obj.spec?.healthCheckNodePort || null
+      formData.publishNotReadyAddresses = obj.spec?.publishNotReadyAddresses || false
 
       formData.ports =
         obj.spec?.ports?.map((p: any) => ({
@@ -876,13 +1170,33 @@
         value: String(value)
       }))
 
-      // Selector 需要从 YAML 中解析
-      // 但由于我们使用服务版本 + 自定义的方式,这里不直接解析 selector
-      // 用户需要在表单模式中重新配置
+      // Annotations
+      const annotations = obj.metadata?.annotations || {}
+      formData.annotations = Object.entries(annotations).map(([key, value]) => ({
+        key,
+        value: String(value)
+      }))
 
+      // Selector - 解析为 customSelectors
+      if (obj.spec?.selector) {
+        formData.customSelectors = Object.entries(obj.spec.selector).map(([key, value]) => ({
+          key,
+          value: String(value)
+        }))
+      } else {
+        formData.customSelectors = []
+      }
+
+      // 清空应用和版本选择（因为从 YAML 解析的 selector 是自定义的）
+      formData.selectedApplicationId = null
+      formData.selectedVersionId = null
+      versionLabels.value = []
+
+      // 同步回 YAML 以确保格式正确
       formToYaml()
     } catch (error) {
       console.error('YAML 解析失败:', error)
+      ElMessage.error('YAML 解析失败，请检查格式')
     }
   }
 
@@ -894,6 +1208,7 @@
   const loadEditData = async () => {
     if (!props.serviceData || !props.workspace) return
 
+    dataLoading.value = true
     try {
       const detail = await getServiceDetailApi({
         workloadId: props.workspace.id,
@@ -922,6 +1237,14 @@
         }))
       }
 
+      // Annotations
+      if (detail.annotations) {
+        formData.annotations = Object.entries(detail.annotations).map(([key, value]) => ({
+          key,
+          value: String(value)
+        }))
+      }
+
       // Selector - 转换为自定义 selectors
       if (detail.selector) {
         formData.customSelectors = Object.entries(detail.selector).map(([key, value]) => ({
@@ -930,9 +1253,41 @@
         }))
       }
 
+      // 高级配置
+      formData.sessionAffinityTimeout =
+        detail.sessionAffinityConfig?.clientIP?.timeoutSeconds || 10800
+      formData.externalTrafficPolicy = detail.externalTrafficPolicy || 'Cluster'
+      formData.internalTrafficPolicy = detail.internalTrafficPolicy || 'Cluster'
+      formData.ipFamilyPolicy = detail.ipFamilyPolicy || ''
+      formData.ipFamilies = detail.ipFamilies || []
+
+      // 新增字段加载
+      formData.clusterIP = detail.clusterIP || ''
+      formData.clusterIPs = (detail as any).clusterIPs || []
+      formData.externalIPs = ((detail as any).externalIPs || []).map((ip: string) => ({ ip }))
+      formData.publishNotReadyAddresses = (detail as any).publishNotReadyAddresses || false
+
+      // LoadBalancer 配置
+      if (detail.type === 'LoadBalancer') {
+        formData.loadBalancerClass = detail.loadBalancerClass || ''
+        formData.loadBalancerIP = detail.loadBalancerIP || ''
+        formData.loadBalancerSourceRanges = ((detail as any).loadBalancerSourceRanges || []).map(
+          (cidr: string) => ({ cidr })
+        )
+        formData.healthCheckNodePort = (detail as any).healthCheckNodePort || null
+        formData.allocateLoadBalancerNodePorts = detail.allocateLoadBalancerNodePorts !== false
+      }
+
+      // ExternalName 配置
+      if (detail.type === 'ExternalName') {
+        formData.externalName = detail.externalName || ''
+      }
+
       formToYaml()
     } catch (error: any) {
       console.error('加载 Service 详情失败:', error)
+    } finally {
+      dataLoading.value = false
     }
   }
 
@@ -948,7 +1303,7 @@
 
     try {
       await formRef.value?.validate()
-    } catch (error) {
+    } catch {
       return
     }
 
@@ -976,11 +1331,23 @@
         }
       })
 
+      const annotations: Record<string, string> = {}
+      formData.annotations.forEach((a) => {
+        if (a.key && a.value) {
+          annotations[a.key] = a.value
+        }
+      })
+
       const requestData: any = {
         workloadId: props.workspace.id,
         name: formData.name,
         type: formData.type,
         labels
+      }
+
+      // 添加 annotations（如果有）
+      if (Object.keys(annotations).length > 0) {
+        requestData.annotations = annotations
       }
 
       if (formData.type === 'ExternalName') {
@@ -991,7 +1358,7 @@
             name: p.name,
             protocol: p.protocol,
             port: p.port,
-            targetPort: isNaN(Number(p.targetPort)) ? p.targetPort : Number(p.targetPort)
+            targetPort: String(p.targetPort)
           }
           if (p.appProtocol) {
             port.appProtocol = p.appProtocol
@@ -1003,6 +1370,29 @@
         })
         requestData.selector = selector
         requestData.sessionAffinity = formData.sessionAffinity
+
+        // clusterIP 配置
+        if (formData.clusterIP) {
+          requestData.clusterIP = formData.clusterIP
+        }
+
+        // clusterIPs 配置（双栈）
+        if (formData.clusterIPs.length > 0) {
+          const validClusterIPs = formData.clusterIPs.filter((ip) => ip.trim())
+          if (validClusterIPs.length > 0) {
+            requestData.clusterIPs = validClusterIPs
+          }
+        }
+
+        // externalIPs 配置
+        if (formData.externalIPs.length > 0) {
+          const validExternalIPs = formData.externalIPs
+            .filter((item) => item.ip.trim())
+            .map((item) => item.ip)
+          if (validExternalIPs.length > 0) {
+            requestData.externalIPs = validExternalIPs
+          }
+        }
 
         // 会话保持配置
         if (formData.sessionAffinity === 'ClientIP') {
@@ -1025,6 +1415,14 @@
         if (formData.ipFamilyPolicy) {
           requestData.ipFamilyPolicy = formData.ipFamilyPolicy
         }
+        if (formData.ipFamilies.length > 0) {
+          requestData.ipFamilies = formData.ipFamilies
+        }
+
+        // publishNotReadyAddresses 配置
+        if (formData.publishNotReadyAddresses) {
+          requestData.publishNotReadyAddresses = true
+        }
 
         // LoadBalancer 配置
         if (formData.type === 'LoadBalancer') {
@@ -1033,6 +1431,17 @@
           }
           if (formData.loadBalancerIP) {
             requestData.loadBalancerIP = formData.loadBalancerIP
+          }
+          if (formData.loadBalancerSourceRanges.length > 0) {
+            const validRanges = formData.loadBalancerSourceRanges
+              .filter((item) => item.cidr.trim())
+              .map((item) => item.cidr)
+            if (validRanges.length > 0) {
+              requestData.loadBalancerSourceRanges = validRanges
+            }
+          }
+          if (formData.healthCheckNodePort) {
+            requestData.healthCheckNodePort = formData.healthCheckNodePort
           }
           if (!formData.allocateLoadBalancerNodePorts) {
             requestData.allocateLoadBalancerNodePorts = false
@@ -1049,8 +1458,6 @@
       }
 
       emit('success')
-    } catch (error: any) {
-      console.error('提交失败:', error)
     } finally {
       submitting.value = false
     }
@@ -1087,15 +1494,24 @@
             selectedVersionId: null,
             customSelectors: [],
             labels: [],
+            annotations: [],
             sessionAffinity: 'None',
             sessionAffinityTimeout: 10800,
             externalTrafficPolicy: 'Cluster',
             internalTrafficPolicy: 'Cluster',
             ipFamilyPolicy: '',
+            ipFamilies: [],
             loadBalancerClass: '',
             loadBalancerIP: '',
             allocateLoadBalancerNodePorts: true,
-            externalName: ''
+            externalName: '',
+            // 重置新增字段
+            clusterIP: '',
+            clusterIPs: [],
+            externalIPs: [],
+            loadBalancerSourceRanges: [],
+            healthCheckNodePort: null,
+            publishNotReadyAddresses: false
           })
           versionLabels.value = []
           editMode.value = 'form'
@@ -1108,6 +1524,19 @@
     },
     { immediate: true }
   )
+
+  // 监听编辑模式切换
+  watch(editMode, (newMode, oldMode) => {
+    if (dataLoading.value) return
+
+    if (newMode === 'yaml' && oldMode === 'form') {
+      // 从表单切换到 YAML，同步表单数据到 YAML
+      formToYaml()
+    } else if (newMode === 'form' && oldMode === 'yaml') {
+      // 从 YAML 切换到表单，同步 YAML 数据到表单
+      yamlToForm()
+    }
+  })
 
   // 监听表单变化，同步到 YAML
   watch(
@@ -1130,16 +1559,10 @@
 </script>
 
 <style lang="scss" scoped>
-  .mode-switcher {
-    padding: 20px 20px 0;
-    margin-bottom: 20px;
-    border-bottom: 1px solid #e4e7ed;
-  }
-
-  .dialog-content {
+  .service-form-container {
     max-height: 65vh;
     overflow-y: auto;
-    padding: 0 20px 20px;
+    padding-right: 8px;
 
     &::-webkit-scrollbar {
       width: 6px;
@@ -1148,31 +1571,93 @@
     &::-webkit-scrollbar-thumb {
       background: #dcdfe6;
       border-radius: 3px;
+
+      &:hover {
+        background: #c0c4cc;
+      }
     }
   }
 
-  .yaml-content {
-    height: 60vh;
-    padding: 0 20px 20px;
-  }
+  .service-form {
+    :deep(.form-collapse) {
+      border: none;
+      background: transparent;
 
-  .form-section {
-    margin-bottom: 24px;
-    padding: 20px;
-    background: #f8f9fa;
-    border-radius: 8px;
-    border: 1px solid #e4e7ed;
+      .el-collapse-item {
+        background: #fff;
+        border: 1px solid #dcdfe6;
+        border-radius: 4px;
+        margin-bottom: 12px;
+        overflow: hidden;
 
-    .section-title {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 15px;
-      font-weight: 600;
-      color: #303133;
-      margin-bottom: 16px;
-      padding-bottom: 10px;
-      border-bottom: 2px solid #409eff;
+        &.is-active {
+          border-color: #409eff;
+        }
+
+        &:last-child {
+          margin-bottom: 0;
+        }
+      }
+
+      .el-collapse-item__header {
+        height: 48px;
+        line-height: 48px;
+        background: #f5f7fa;
+        border-bottom: 1px solid #e4e7ed;
+        padding: 0 16px;
+        font-size: 14px;
+        font-weight: 500;
+        color: #303133;
+        transition: all 0.3s;
+
+        &:hover {
+          background: #ecf5ff;
+        }
+
+        .el-collapse-item__arrow {
+          margin-right: 8px;
+          color: #909399;
+          transition: transform 0.3s;
+        }
+
+        &.is-active {
+          .el-collapse-item__arrow {
+            transform: rotate(90deg);
+            color: #409eff;
+          }
+        }
+      }
+
+      .el-collapse-item__wrap {
+        background: #fff;
+        border-bottom: none;
+      }
+
+      .el-collapse-item__content {
+        padding: 0;
+      }
+    }
+
+    .collapse-section-item {
+      .collapse-title {
+        display: flex;
+        align-items: center;
+        width: 100%;
+
+        .title-icon {
+          margin-right: 8px;
+          font-size: 16px;
+          color: #409eff;
+        }
+
+        span {
+          flex: 1;
+        }
+      }
+    }
+
+    .collapse-content {
+      padding: 20px 24px;
     }
   }
 
@@ -1193,7 +1678,7 @@
     padding: 12px;
     background: white;
     border: 1px solid #e4e7ed;
-    border-radius: 6px;
+    border-radius: 4px;
     min-height: 60px;
 
     .preview-header {
@@ -1219,7 +1704,7 @@
   .ports-table {
     width: 100%;
     border: 1px solid #e4e7ed;
-    border-radius: 6px;
+    border-radius: 4px;
     background: white;
     overflow: hidden;
 
@@ -1310,103 +1795,42 @@
     }
   }
 
-  .kv-list {
-    width: 100%;
+  .advanced-content {
+    max-height: 360px;
+    overflow-y: auto;
+    padding-right: 8px;
 
-    .kv-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 10px;
+    &::-webkit-scrollbar {
+      width: 6px;
+    }
 
-      .separator {
-        color: #909399;
-        font-weight: 600;
-        font-size: 14px;
-        flex-shrink: 0;
-      }
+    &::-webkit-scrollbar-thumb {
+      background: #dcdfe6;
+      border-radius: 3px;
     }
   }
 
-  .advanced-config {
-    border: none;
+  .config-group {
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px dashed #dcdfe6;
 
-    :deep(.el-collapse-item) {
-      border: none;
+    &:last-child {
+      margin-bottom: 0;
+      padding-bottom: 0;
+      border-bottom: none;
     }
 
-    :deep(.el-collapse-item__header) {
-      background: transparent;
-      border: none;
-      padding: 0;
-      height: auto;
-      line-height: 1.5;
-      font-size: 14px;
-      margin-bottom: 16px;
-      padding-bottom: 10px;
-      border-bottom: 2px solid #409eff;
-
-      &:hover {
-        background: transparent;
-      }
-    }
-
-    :deep(.el-collapse-item__wrap) {
-      border: none;
-      background: transparent;
-    }
-
-    :deep(.el-collapse-item__content) {
-      padding: 0;
-      background: transparent;
-      border: none;
-    }
-
-    .collapse-title {
+    .group-label {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
+      font-size: 13px;
       font-weight: 600;
-      color: #303133;
-    }
-
-    .advanced-content {
-      max-height: 360px;
-      overflow-y: auto;
-      padding-right: 8px;
-
-      &::-webkit-scrollbar {
-        width: 6px;
-      }
-
-      &::-webkit-scrollbar-thumb {
-        background: #dcdfe6;
-        border-radius: 3px;
-      }
-    }
-
-    .config-group {
-      margin-bottom: 20px;
-      padding-bottom: 16px;
-      border-bottom: 1px dashed #dcdfe6;
-
-      &:last-child {
-        margin-bottom: 0;
-        padding-bottom: 0;
-        border-bottom: none;
-      }
-
-      .group-label {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 13px;
-        font-weight: 600;
-        color: #409eff;
-        margin-bottom: 12px;
-        padding-left: 10px;
-        border-left: 3px solid #409eff;
-      }
+      color: #606266;
+      margin-bottom: 12px;
+      padding-left: 10px;
+      border-left: 3px solid #dcdfe6;
     }
   }
 
@@ -1414,12 +1838,6 @@
     font-size: 12px;
     color: #909399;
     margin-left: 10px;
-  }
-
-  .dialog-footer {
-    display: flex;
-    gap: 12px;
-    justify-content: flex-end;
   }
 
   :deep(.el-radio-button) {

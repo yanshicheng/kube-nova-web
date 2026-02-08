@@ -407,8 +407,8 @@
         severity: item.severity,
         channelIds: item.channelId.split(',').map((id) => parseInt(id))
       }))
-    } catch (error) {
-      // 错误已统一处理
+    } finally {
+      // 加载完成
     }
   }
 

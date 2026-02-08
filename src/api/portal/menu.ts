@@ -9,6 +9,7 @@ const MENU_BASE_PATH = '/portal/v1/menu'
 export interface MenuSysMenu {
   id: number // 自增主键
   parentId: number // 父菜单ID，顶级菜单为0
+  platformId: number // 平台ID
   menuType: number // 菜单类型（1目录 2菜单 3按钮）
   name: string // 菜单名称（路由name）
   path: string // 路由地址
@@ -51,6 +52,7 @@ export interface MenuSysMenuTree extends MenuSysMenu {
 /** 添加菜单请求 */
 export interface MenuAddRequest {
   parentId?: number // 父菜单ID
+  platformId: number // 平台ID，必填
   menuType: number // 菜单类型，必填
   name: string // 菜单名称，必填
   path?: string // 路由地址
@@ -85,6 +87,7 @@ export interface MenuAddRequest {
 export interface MenuUpdateRequest {
   id: number // 菜单ID，必填
   parentId?: number // 父菜单ID
+  platformId?: number // 平台ID（不允许修改，传入用于验证）
   menuType?: number // 菜单类型
   name?: string // 菜单名称
   path?: string // 路由地址
@@ -117,6 +120,7 @@ export interface MenuUpdateRequest {
 
 /** 搜索菜单请求（树状结构） */
 export interface MenuSearchRequest {
+  platformId: number // 平台ID，必填
   parentId?: number // 父菜单ID
   menuType?: number // 菜单类型
   name?: string // 菜单名称
@@ -138,6 +142,7 @@ export interface MenuListRequest {
   pageSize?: number // 每页条数
   orderStr?: string // 排序字段
   isAsc?: boolean // 是否升序
+  platformId: number // 平台ID，必填
   parentId?: number // 父菜单ID
   menuType?: number // 菜单类型
   name?: string // 菜单名称
@@ -155,13 +160,51 @@ export interface MenuListResponse {
 
 /** 获取角色菜单树请求 */
 export interface MenuRolesTreeRequest {
-  roleCodes: string[] // 角色编码列表
+  platformId: number // 平台ID，必填
 }
 
-/** 获取角色菜单树响应 */
+/** 权限项 */
+export interface MenuAuthItem {
+  title: string // 权限标题
+  authMark: string // 权限标识
+}
+
+/** 路由元数据 */
+export interface MenuRouteMeta {
+  title: string // 路由标题
+  icon?: string // 路由图标
+  showBadge?: boolean // 是否显示徽章
+  showTextBadge?: string // 文本徽章
+  isHide?: boolean // 是否在菜单中隐藏
+  isHideTab?: boolean // 是否在标签页中隐藏
+  link?: string // 外部链接
+  isIframe?: boolean // 是否为iframe
+  keepAlive?: boolean // 是否缓存
+  authList?: MenuAuthItem[] // 操作权限列表
+  isFirstLevel?: boolean // 是否为一级菜单
+  roles?: string[] // 角色权限
+  fixedTab?: boolean // 是否固定标签页
+  activePath?: string // 激活菜单路径
+  isFullPage?: boolean // 是否为全屏页面
+  isAuthButton?: boolean // 是否为权限按钮行
+  authMark?: string // 权限标识
+  parentPath?: string // 父级路径
+}
+
+/** 前端路由记录 */
+export interface MenuAppRouteRecord {
+  id?: number // 菜单ID
+  name?: string // 路由名称
+  path?: string // 路由路径
+  component?: string // 组件路径
+  redirect?: string // 重定向地址
+  meta: MenuRouteMeta // 路由元数据
+  children?: MenuAppRouteRecord[] // 子路由
+}
 
 /** 获取所有菜单树请求 */
 export interface MenuAllTreeRequest {
+  platformId: number // 平台ID，必填
   status?: number // 状态过滤
 }
 
@@ -239,14 +282,14 @@ export async function getMenuListApi(params?: MenuListRequest) {
 }
 
 /**
- * 获取角色菜单树
- * @param data 角色编码列表
- * @returns 菜单树
+ * 获取角色菜单树（返回前端路由格式）
+ * @param params 请求参数
+ * @returns 前端路由记录列表
  */
-export async function getRolesMenuTreeApi(data: MenuRolesTreeRequest) {
-  return request.post<MenuSysMenuTree[]>({
+export async function getRolesMenuTreeApi(params: MenuRolesTreeRequest) {
+  return request.get<MenuAppRouteRecord[]>({
     url: `${MENU_BASE_PATH}/roles/tree`,
-    data
+    params
   })
 }
 
@@ -275,6 +318,7 @@ export interface MenuSysMenuSimpleTreeNode {
 
 /** 获取精简菜单树请求 */
 export interface MenuSimpleTreeRequest {
+  platformId: number // 平台ID，必填
   status?: number // 状态过滤（0停用 1启用，-1或不传表示全部）
 }
 

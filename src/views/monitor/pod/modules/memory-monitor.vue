@@ -4,98 +4,159 @@
       <div v-if="hasData" class="monitor-card">
         <!-- 卡片头部 -->
         <div class="card-header">
-          <div class="header-left">
-            <div class="icon-wrapper memory-icon">
-              <svg viewBox="0 0 24 24" width="24" height="24">
+          <div class="header-info">
+            <div class="icon-badge memory">
+              <svg viewBox="0 0 24 24" width="22" height="22">
                 <path
                   fill="currentColor"
                   d="M17,9H7V7H17M17,13H7V11H17M14,17H7V15H14M12,3A1,1 0 0,1 13,4A1,1 0 0,1 12,5A1,1 0 0,1 11,4A1,1 0 0,1 12,3M19,3H14.82C14.4,1.84 13.3,1 12,1C10.7,1 9.6,1.84 9.18,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5A2,2 0 0,0 19,3Z"
                 />
               </svg>
             </div>
-            <div class="header-title">
+            <div>
               <h3>内存使用情况</h3>
-              <p v-if="containerName" class="container-tag">
-                <ElIcon><Box /></ElIcon>
-                容器: {{ containerName }}
-              </p>
-              <p v-else class="pod-tag">
-                <ElIcon><Box /></ElIcon>
-                Pod 级别
-              </p>
+              <p v-if="containerName">容器: {{ containerName }}</p>
+              <p v-else>Pod 级别监控</p>
             </div>
           </div>
-          <div class="header-stats">
-            <div class="stat-badge avg">
-              <span class="label">平均</span>
+          <div class="status-tag" :class="memoryStatusClass">{{ memoryStatusText }}</div>
+        </div>
+
+        <!-- 指标网格 -->
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="box-header">
+              <svg viewBox="0 0 24 24" width="16" height="16">
+                <path
+                  fill="currentColor"
+                  d="M16,13V11H21V13H16M16,18V16H21V18H16M16,8V6H21V8H16M3,18H13V16H3V18M3,13H13V11H3V13M3,8H13V6H3V8Z"
+                />
+              </svg>
+              <span>平均使用</span>
+            </div>
+            <div class="box-value">
               <span class="value">{{ formatBytes(memoryData?.summary?.avgUsageBytes || 0) }}</span>
             </div>
-            <div class="stat-badge peak">
-              <span class="label">峰值</span>
+          </div>
+
+          <div class="metric-box" :class="{ warning: isPeakHigh }">
+            <div class="box-header">
+              <svg viewBox="0 0 24 24" width="16" height="16">
+                <path
+                  fill="currentColor"
+                  d="M3,13H5V11H3V13M3,17H5V15H3V17M3,9H5V7H3V9M7,13H21V11H7V13M7,17H21V15H7V17M7,7V9H21V7H7Z"
+                />
+              </svg>
+              <span>峰值</span>
+            </div>
+            <div class="box-value">
               <span class="value">{{ formatBytes(memoryData?.summary?.maxUsageBytes || 0) }}</span>
             </div>
-            <div class="stat-badge request">
-              <span class="label">Request</span>
-              <span class="value">{{ formatBytes(memoryData?.limits?.requestBytes || 0) }}</span>
+          </div>
+
+          <div class="metric-box">
+            <div class="box-header">
+              <svg viewBox="0 0 24 24" width="16" height="16">
+                <path
+                  fill="currentColor"
+                  d="M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z"
+                />
+              </svg>
+              <span>最小值</span>
             </div>
-            <div class="stat-badge limit">
-              <span class="label">Limit</span>
-              <span class="value">{{
-                memoryData?.limits?.hasLimit
-                  ? formatBytes(memoryData?.limits?.limitBytes || 0)
-                  : '无限制'
-              }}</span>
-            </div>
-            <div class="stat-badge min">
-              <span class="label">最小</span>
+            <div class="box-value">
               <span class="value">{{ formatBytes(memoryData?.summary?.minUsageBytes || 0) }}</span>
             </div>
-            <div class="stat-badge avg-percent">
-              <span class="label">平均使用率</span>
+          </div>
+
+          <div class="metric-box primary">
+            <div class="box-header">
+              <svg viewBox="0 0 24 24" width="16" height="16">
+                <path
+                  fill="currentColor"
+                  d="M13,2.05V5.08C16.39,5.57 19,8.47 19,12C19,15.87 15.87,19 12,19C8.47,19 5.57,16.39 5.08,13H2.05C2.56,17.95 6.81,21.86 11.95,21.99C17.19,22.14 21.53,17.94 21.96,12.77C22.4,7.47 18.36,2.8 13,2.05Z"
+                />
+              </svg>
+              <span>平均使用率</span>
+            </div>
+            <div class="box-value">
               <span class="value">{{
                 memoryData?.summary?.avgUsagePercent?.toFixed(2) || '0.00'
               }}</span>
               <span class="unit">%</span>
             </div>
             <div
-              v-if="memoryData?.summary?.oomKills && memoryData.summary.oomKills > 0"
-              class="stat-badge oom"
+              class="box-badge"
+              :class="getUsageLevelClass(memoryData?.summary?.avgUsagePercent)"
             >
-              <ElIcon><Warning /></ElIcon>
-              <span class="label">OOM</span>
-              <span class="value">{{ memoryData.summary.oomKills }}</span>
-              <span class="unit">次</span>
+              {{ getUsageLevelText(memoryData?.summary?.avgUsagePercent) }}
+            </div>
+            <div class="box-progress">
+              <div
+                class="progress-fill"
+                :style="{ width: `${Math.min(memoryData?.summary?.avgUsagePercent || 0, 100)}%` }"
+                :class="getProgressClass(memoryData?.summary?.avgUsagePercent)"
+              ></div>
             </div>
           </div>
         </div>
 
+        <!-- 资源限制统计 -->
+        <div class="stats-bar">
+          <div class="stats-item info">
+            <span class="stats-label">Request</span>
+            <span class="stats-value">{{
+              formatBytes(memoryData?.limits?.requestBytes || 0)
+            }}</span>
+          </div>
+          <div class="stats-item warning">
+            <span class="stats-label">Limit</span>
+            <span class="stats-value">
+              {{
+                memoryData?.limits?.hasLimit
+                  ? formatBytes(memoryData?.limits?.limitBytes || 0)
+                  : '无限制'
+              }}
+            </span>
+          </div>
+          <div
+            v-if="memoryData?.summary?.oomKills && memoryData.summary.oomKills > 0"
+            class="stats-item danger"
+          >
+            <span class="stats-label">OOM Kill</span>
+            <span class="stats-value">{{ memoryData.summary.oomKills }} 次</span>
+          </div>
+        </div>
+
         <!-- 图表区域 -->
-        <div class="chart-section">
+        <div class="chart-area">
           <div class="chart-header">
-            <h4>
-              <ElIcon><TrendCharts /></ElIcon>
-              使用趋势
-            </h4>
+            <span class="chart-title">内存使用趋势</span>
+            <div class="chart-legend">
+              <span class="legend-item"><i class="dot usage"></i>使用量</span>
+              <span class="legend-item"><i class="dot workingset"></i>WorkingSet</span>
+              <span class="legend-item"><i class="dot percent"></i>使用率 (%)</span>
+            </div>
             <div v-if="memoryData?.trend" class="chart-info">
               共 {{ memoryData.trend.length }} 个数据点
             </div>
           </div>
-          <div ref="memoryChartRef" class="chart"></div>
+          <div ref="memoryChartRef" class="chart-container"></div>
         </div>
       </div>
 
       <!-- 空状态 -->
       <div v-else class="empty-state">
-        <ElEmpty description="暂无内存监控数据" :image-size="150">
-          <template #image>
-            <svg viewBox="0 0 24 24" width="150" height="150">
-              <path
-                fill="#dcdfe6"
-                d="M17,9H7V7H17M17,13H7V11H17M14,17H7V15H14M12,3A1,1 0 0,1 13,4A1,1 0 0,1 12,5A1,1 0 0,1 11,4A1,1 0 0,1 12,3M19,3H14.82C14.4,1.84 13.3,1 12,1C10.7,1 9.6,1.84 9.18,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5A2,2 0 0,0 19,3Z"
-              />
-            </svg>
-          </template>
-        </ElEmpty>
+        <div class="empty-icon">
+          <svg viewBox="0 0 24 24" width="64" height="64">
+            <path
+              fill="currentColor"
+              d="M17,9H7V7H17M17,13H7V11H17M14,17H7V15H14M12,3A1,1 0 0,1 13,4A1,1 0 0,1 12,5A1,1 0 0,1 11,4A1,1 0 0,1 12,3M19,3H14.82C14.4,1.84 13.3,1 12,1C10.7,1 9.6,1.84 9.18,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5A2,2 0 0,0 19,3Z"
+            />
+          </svg>
+        </div>
+        <h3>暂无内存监控数据</h3>
+        <p>等待数据加载中...</p>
       </div>
     </Transition>
   </div>
@@ -103,7 +164,6 @@
 
 <script setup lang="ts">
   import { ref, watch, onMounted, onUnmounted, nextTick, computed } from 'vue'
-  import { Box, Warning, TrendCharts } from '@element-plus/icons-vue'
   import * as echarts from 'echarts'
   import type { PodMemoryMetrics, ContainerMemoryMetrics } from '@/api/console/pod-monitor'
 
@@ -119,49 +179,66 @@
     containerName: undefined
   })
 
+  // 图表相关
   const memoryChartRef = ref<HTMLElement>()
   let memoryChart: echarts.ECharts | null = null
-  let resizeTimer: NodeJS.Timeout | null = null
+  let resizeObserver: ResizeObserver | null = null
 
+  // 数据状态
   const hasData = computed(() => {
     return !!(props.memoryData && Object.keys(props.memoryData).length > 0)
   })
 
-  // 🔧 智能格式化时间戳
-  const smartFormatTime = (timestamp: any): string => {
-    try {
-      let date: Date
+  // 峰值是否过高
+  const isPeakHigh = computed(() => {
+    const peak = props.memoryData?.summary?.maxUsageBytes || 0
+    const limit = props.memoryData?.limits?.limitBytes || 0
+    return limit > 0 && peak > limit * 0.8
+  })
 
-      if (typeof timestamp === 'number') {
-        if (timestamp < 10000000000) {
-          date = new Date(timestamp * 1000) // 秒级转毫秒
-        } else {
-          date = new Date(timestamp) // 毫秒级
-        }
-      } else if (typeof timestamp === 'string') {
-        date = new Date(timestamp)
-      } else if (timestamp instanceof Date) {
-        date = timestamp
-      } else {
-        return '-'
-      }
+  // 内存状态
+  const memoryStatusClass = computed(() => {
+    const percent = props.memoryData?.summary?.avgUsagePercent || 0
+    const oomKills = props.memoryData?.summary?.oomKills || 0
+    if (oomKills > 0 || percent > 90) return 'danger'
+    if (percent > 70) return 'warning'
+    return 'success'
+  })
 
-      if (isNaN(date.getTime())) return '-'
+  const memoryStatusText = computed(() => {
+    const percent = props.memoryData?.summary?.avgUsagePercent || 0
+    const oomKills = props.memoryData?.summary?.oomKills || 0
+    if (oomKills > 0 || percent > 90) return '异常'
+    if (percent > 70) return '需关注'
+    return '正常'
+  })
 
-      return date.toLocaleString('zh-CN', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: false
-      })
-    } catch (error) {
-      return '-'
-    }
+  // 使用率等级
+  const getUsageLevelClass = (percent?: number): string => {
+    if (!percent) return 'low'
+    if (percent < 50) return 'low'
+    if (percent < 70) return 'normal'
+    if (percent < 90) return 'high'
+    return 'very-high'
   }
 
+  const getUsageLevelText = (percent?: number): string => {
+    if (!percent) return '低负载'
+    if (percent < 50) return '低负载'
+    if (percent < 70) return '正常'
+    if (percent < 90) return '偏高'
+    return '过高'
+  }
+
+  const getProgressClass = (percent?: number): string => {
+    if (!percent) return ''
+    if (percent < 50) return 'low'
+    if (percent < 70) return 'normal'
+    if (percent < 90) return 'high'
+    return 'danger'
+  }
+
+  // 字节格式化
   const formatBytes = (bytes: number): string => {
     if (!bytes || bytes === 0) return '0 B'
     const k = 1024
@@ -170,26 +247,51 @@
     return `${(bytes / Math.pow(k, i)).toFixed(2)} ${sizes[i]}`
   }
 
+  // 时间格式化
+  const formatTime = (timestamp: any): string => {
+    try {
+      let date: Date
+      if (typeof timestamp === 'number') {
+        date = timestamp < 10000000000 ? new Date(timestamp * 1000) : new Date(timestamp)
+      } else if (typeof timestamp === 'string') {
+        date = new Date(timestamp)
+      } else if (timestamp instanceof Date) {
+        date = timestamp
+      } else {
+        return '-'
+      }
+      if (isNaN(date.getTime())) return '-'
+      return date.toLocaleString('zh-CN', {
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      })
+    } catch {
+      return '-'
+    }
+  }
+
+  // 初始化图表
   const initChart = () => {
     if (!memoryChartRef.value) return
+
     memoryChart = echarts.init(memoryChartRef.value)
 
     const option: echarts.EChartsOption = {
       tooltip: {
         trigger: 'axis',
-        axisPointer: {
-          type: 'cross',
-          crossStyle: { color: '#999' }
-        },
-        backgroundColor: 'rgba(255, 255, 255, 0.96)',
-        borderColor: '#e6e9f0',
+        backgroundColor: 'rgba(255, 255, 255, 0.98)',
+        borderColor: '#eaecef',
         borderWidth: 1,
-        textStyle: { color: '#333', fontSize: 13 },
         padding: [12, 16],
+        textStyle: { color: '#1f2937', fontSize: 12 },
+        axisPointer: { type: 'cross', crossStyle: { color: '#999' } },
         formatter: (params: any) => {
           if (!Array.isArray(params)) return ''
-          // 🔥 使用 smartFormatTime 正确格式化时间
-          let result = `<div style="font-weight: 600; margin-bottom: 8px; font-size: 13px;">${smartFormatTime(params[0].value[0])}</div>`
+          let result = `<div style="font-weight: 600; margin-bottom: 8px; font-size: 13px;">${formatTime(params[0].value[0])}</div>`
           params.forEach((item: any) => {
             const value =
               item.seriesName === '使用率 (%)'
@@ -204,51 +306,48 @@
           return result
         }
       },
-      legend: {
-        data: ['使用量', 'WorkingSet', '使用率 (%)'],
-        bottom: 10,
-        textStyle: { fontSize: 13, color: '#4a5568' },
-        itemWidth: 20,
-        itemHeight: 12,
-        itemGap: 24
-      },
       grid: {
-        left: '5%',
-        right: '50px',
-        bottom: '50px',
-        top: '50px',
+        left: '3%',
+        right: '4%',
+        bottom: '8%',
+        top: '12%',
         containLabel: true
       },
       xAxis: {
         type: 'time',
         boundaryGap: false,
-        axisLine: { lineStyle: { color: '#e6e9f0', width: 1 } },
-        axisLabel: { color: '#718096', fontSize: 12 },
-        splitLine: { show: true, lineStyle: { color: '#f0f2f5', type: 'dashed' } }
+        axisLine: { lineStyle: { color: '#e5e7eb' } },
+        axisLabel: {
+          color: '#6b7280',
+          fontSize: 11,
+          formatter: (v: number) =>
+            new Date(v).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+        },
+        splitLine: { show: true, lineStyle: { color: '#f3f4f6', type: 'dashed' } }
       },
       yAxis: [
         {
           type: 'value',
           name: '内存',
           position: 'left',
-          nameTextStyle: { color: '#4a5568', fontSize: 13 },
-          nameGap: 25,
-          axisLine: { show: true, lineStyle: { color: '#e6e9f0', width: 1 } },
+          nameTextStyle: { color: '#6b7280', fontSize: 11 },
+          axisLine: { show: false },
+          axisTick: { show: false },
           axisLabel: {
-            formatter: (value: number) => formatBytes(value),
-            color: '#718096',
-            fontSize: 12
+            color: '#6b7280',
+            fontSize: 11,
+            formatter: (value: number) => formatBytes(value)
           },
-          splitLine: { lineStyle: { color: '#f0f2f5', type: 'dashed' } }
+          splitLine: { lineStyle: { color: '#f3f4f6', type: 'dashed' } }
         },
         {
           type: 'value',
           name: '使用率 (%)',
           position: 'right',
-          nameTextStyle: { color: '#4a5568', fontSize: 13 },
-          nameGap: 25,
-          axisLine: { show: true, lineStyle: { color: '#e6e9f0', width: 1 } },
-          axisLabel: { formatter: '{value}%', color: '#718096', fontSize: 12 },
+          nameTextStyle: { color: '#6b7280', fontSize: 11 },
+          axisLine: { show: false },
+          axisTick: { show: false },
+          axisLabel: { color: '#6b7280', fontSize: 11, formatter: '{value}%' },
           min: 0,
           splitLine: { show: false }
         }
@@ -259,15 +358,12 @@
           type: 'line',
           smooth: true,
           data: [],
-          symbol: 'circle',
-          symbolSize: 6,
-          showSymbol: false,
-          lineStyle: { width: 3 },
-          itemStyle: { color: '#f5576c' },
+          symbol: 'none',
+          lineStyle: { width: 2, color: '#f5576c' },
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: 'rgba(245, 87, 108, 0.25)' },
-              { offset: 1, color: 'rgba(245, 87, 108, 0.05)' }
+              { offset: 0, color: 'rgba(245, 87, 108, 0.2)' },
+              { offset: 1, color: 'rgba(245, 87, 108, 0.02)' }
             ])
           }
         },
@@ -276,11 +372,8 @@
           type: 'line',
           smooth: true,
           data: [],
-          symbol: 'circle',
-          symbolSize: 6,
-          showSymbol: false,
-          lineStyle: { width: 3 },
-          itemStyle: { color: '#fa8c16' }
+          symbol: 'none',
+          lineStyle: { width: 2, color: '#fa8c16' }
         },
         {
           name: '使用率 (%)',
@@ -288,28 +381,24 @@
           smooth: true,
           yAxisIndex: 1,
           data: [],
-          symbol: 'circle',
-          symbolSize: 6,
-          showSymbol: false,
-          lineStyle: { width: 3 },
-          itemStyle: { color: '#667eea' },
+          symbol: 'none',
+          lineStyle: { width: 2, color: '#667eea' },
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: 'rgba(102, 126, 234, 0.25)' },
-              { offset: 1, color: 'rgba(102, 126, 234, 0.05)' }
+              { offset: 0, color: 'rgba(102, 126, 234, 0.2)' },
+              { offset: 1, color: 'rgba(102, 126, 234, 0.02)' }
             ])
           }
         }
       ]
     }
+
     memoryChart.setOption(option)
   }
 
-  /** ✅ 完整修复：动态调整内存使用率 Y 轴 */
+  // 更新图表数据
   const updateChart = () => {
-    if (!memoryChart || !props.memoryData?.trend || props.memoryData.trend.length === 0) {
-      return
-    }
+    if (!memoryChart || !props.memoryData?.trend || props.memoryData.trend.length === 0) return
 
     const usageData = props.memoryData.trend.map((item) => [item.timestamp, item.usageBytes])
     const workingSetData = props.memoryData.trend.map((item) => [
@@ -318,27 +407,18 @@
     ])
     const percentData = props.memoryData.trend.map((item) => [item.timestamp, item.usagePercent])
 
-    // ✅ 计算使用率范围
+    // 计算使用率 Y 轴范围
     const percentValues = percentData.map((d) => d[1] as number).filter((v) => !isNaN(v) && v >= 0)
     const maxPercent = percentValues.length > 0 ? Math.max(...percentValues) : 1
 
-    // ✅ 动态调整右 Y 轴
     let percentMax: number
-    if (maxPercent <= 0.1) {
-      percentMax = 0.5
-    } else if (maxPercent <= 1) {
-      percentMax = 1
-    } else if (maxPercent <= 5) {
-      percentMax = 5
-    } else if (maxPercent <= 10) {
-      percentMax = 10
-    } else if (maxPercent <= 20) {
-      percentMax = 20
-    } else if (maxPercent <= 50) {
-      percentMax = 50
-    } else {
-      percentMax = 100
-    }
+    if (maxPercent <= 0.1) percentMax = 0.5
+    else if (maxPercent <= 1) percentMax = 1
+    else if (maxPercent <= 5) percentMax = 5
+    else if (maxPercent <= 10) percentMax = 10
+    else if (maxPercent <= 20) percentMax = 20
+    else if (maxPercent <= 50) percentMax = 50
+    else percentMax = 100
 
     memoryChart.setOption({
       yAxis: [
@@ -349,10 +429,12 @@
     })
   }
 
+  // 窗口尺寸变化处理
   const handleResize = () => {
-    memoryChart?.resize()  // 直接 resize，不要定时器
+    memoryChart?.resize()
   }
 
+  // 监听数据变化
   watch(
     () => props.memoryData,
     (newData) => {
@@ -365,27 +447,21 @@
     },
     { deep: true }
   )
-  let resizeObserver: ResizeObserver | null = null
 
-  // 修改 onMounted
   onMounted(() => {
     if (hasData.value) {
       initChart()
       updateChart()
     }
-
     window.addEventListener('resize', handleResize)
 
-    // ✅ 关键：监听容器尺寸变化
+    // 监听容器尺寸变化
     if (memoryChartRef.value) {
-      resizeObserver = new ResizeObserver(() => {
-        handleResize()
-      })
+      resizeObserver = new ResizeObserver(handleResize)
       resizeObserver.observe(memoryChartRef.value)
     }
   })
 
-  // 修改 onUnmounted
   onUnmounted(() => {
     window.removeEventListener('resize', handleResize)
     resizeObserver?.disconnect()
@@ -394,251 +470,395 @@
 </script>
 
 <style lang="scss" scoped>
-  /* 样式保持不变 - 从原文件复制 */
+  $primary: #667eea;
+  $success: #10b981;
+  $warning: #f59e0b;
+  $danger: #ef4444;
+  $gray-50: #f9fafb;
+  $gray-100: #f3f4f6;
+  $gray-200: #e5e7eb;
+  $gray-300: #d1d5db;
+  $gray-400: #9ca3af;
+  $gray-500: #6b7280;
+  $gray-600: #4b5563;
+  $gray-700: #374151;
+  $gray-800: #1f2937;
+  $radius: 14px;
+  $radius-sm: 10px;
+  $radius-xs: 6px;
+
   .memory-monitor {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
     .monitor-card {
-      background: white;
-      border-radius: 12px;
-      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
-      overflow: hidden;
-      animation: slideInUp 0.5s ease-out;
+      background: #fff;
+      border-radius: $radius;
+      padding: 24px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
     }
 
     .card-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 20px 24px;
-      background: linear-gradient(135deg, #fef5f8 0%, #fee8ef 100%);
-      border-bottom: 1px solid #fecdd7;
-      flex-wrap: wrap;
-      gap: 14px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid $gray-200;
 
-      .header-left {
+      .header-info {
         display: flex;
         align-items: center;
-        gap: 12px;
+        gap: 14px;
 
-        .icon-wrapper {
-          width: 36px;
-          height: 36px;
-          border-radius: 10px;
+        .icon-badge {
+          width: 46px;
+          height: 46px;
+          border-radius: $radius-sm;
           display: flex;
           align-items: center;
           justify-content: center;
-          color: white;
-          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+          color: #fff;
 
-          svg {
-            width: 20px;
-            height: 20px;
-          }
-
-          &.memory-icon {
-            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+          &.memory {
+            background: linear-gradient(135deg, #f093fb, #f5576c);
           }
         }
 
-        .header-title {
-          h3 {
-            margin: 0;
-            font-size: 16px;
-            font-weight: 700;
-            color: #1a202c;
-            line-height: 1.3;
-          }
+        h3 {
+          margin: 0;
+          font-size: 16px;
+          font-weight: 600;
+          color: $gray-800;
+        }
 
-          p {
-            margin: 2px 0 0;
-            font-size: 12px;
-            color: #718096;
-            display: flex;
-            align-items: center;
-            gap: 4px;
-
-            &.container-tag {
-              color: #409eff;
-            }
-          }
+        p {
+          margin: 2px 0 0;
+          font-size: 12px;
+          color: $gray-500;
         }
       }
 
-      .header-stats {
+      .status-tag {
+        padding: 6px 14px;
+        border-radius: 16px;
+        font-size: 12px;
+        font-weight: 600;
+
+        &.success {
+          background: rgba($success, 0.1);
+          color: #059669;
+        }
+
+        &.warning {
+          background: rgba($warning, 0.1);
+          color: #d97706;
+        }
+
+        &.danger {
+          background: rgba($danger, 0.1);
+          color: #dc2626;
+        }
+      }
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 20px;
+
+      @media (max-width: 1200px) {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      @media (max-width: 640px) {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .metric-box {
+      padding: 16px;
+      border-radius: $radius-sm;
+      background: $gray-50;
+      border: 1px solid $gray-200;
+      transition: all 0.2s ease;
+
+      &:hover {
+        border-color: $gray-300;
+      }
+
+      &.primary {
+        background: rgba(#f093fb, 0.04);
+        border-color: rgba(#f093fb, 0.15);
+      }
+
+      &.warning {
+        background: rgba($warning, 0.06);
+        border-color: rgba($warning, 0.25);
+      }
+
+      .box-header {
         display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
-        flex: 1;
-        justify-content: flex-end;
-        .stat-badge {
-          padding: 6px 12px;
-          border-radius: 6px;
-          display: flex;
-          align-items: center;
-          gap: 4px;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 10px;
+        color: $gray-500;
+
+        span {
           font-size: 12px;
+          font-weight: 500;
+        }
+      }
 
-          &.avg {
-            background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
-            color: #4c51bf;
+      .box-value {
+        display: flex;
+        align-items: baseline;
+        gap: 4px;
+
+        .value {
+          font-size: 20px;
+          font-weight: 700;
+          color: $gray-800;
+        }
+
+        .unit {
+          font-size: 12px;
+          color: $gray-400;
+        }
+      }
+
+      .box-badge {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 12px;
+        font-size: 11px;
+        font-weight: 600;
+        margin-top: 8px;
+
+        &.low {
+          background: rgba($primary, 0.1);
+          color: #2563eb;
+        }
+
+        &.normal {
+          background: rgba($success, 0.1);
+          color: #059669;
+        }
+
+        &.high {
+          background: rgba($warning, 0.1);
+          color: #d97706;
+        }
+
+        &.very-high {
+          background: rgba($danger, 0.1);
+          color: #dc2626;
+        }
+      }
+
+      .box-progress {
+        margin-top: 10px;
+        height: 4px;
+        background: $gray-200;
+        border-radius: 2px;
+        overflow: hidden;
+
+        .progress-fill {
+          height: 100%;
+          background: #f093fb;
+          transition: width 0.4s ease;
+
+          &.low {
+            background: $primary;
           }
 
-          &.peak {
-            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
-            color: #92400e;
+          &.normal {
+            background: $success;
           }
 
-          &.request {
-            background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
-            color: #1e40af;
+          &.high {
+            background: $warning;
           }
 
-          &.limit {
-            background: linear-gradient(135deg, #fce7f3 0%, #fbcfe8 100%);
-            color: #9f1239;
-          }
-
-          &.min {
-            background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
-            color: #065f46;
-          }
-
-          &.avg-percent {
-            background: linear-gradient(135deg, #e9d5ff 0%, #d8b4fe 100%);
-            color: #6b21a8;
-          }
-
-          &.oom {
-            background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
-            color: #991b1b;
-            animation: pulse 2s ease-in-out infinite;
-          }
-
-          .label {
-            opacity: 0.8;
-          }
-
-          .value {
-            font-weight: 700;
-            font-size: 14px;
-          }
-
-          .unit {
-            opacity: 0.7;
-            font-size: 11px;
+          &.danger {
+            background: $danger;
           }
         }
       }
     }
 
-    .chart-section {
-      padding: 2px;
+    .stats-bar {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+
+      .stats-item {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        padding: 12px;
+        background: $gray-50;
+        border-radius: $radius-xs;
+        border: 1px solid $gray-200;
+
+        &.info {
+          border-color: rgba($primary, 0.3);
+        }
+
+        &.warning {
+          border-color: rgba($warning, 0.3);
+        }
+
+        &.danger {
+          border-color: rgba($danger, 0.3);
+          background: rgba($danger, 0.04);
+        }
+
+        .stats-label {
+          font-size: 11px;
+          color: $gray-500;
+        }
+
+        .stats-value {
+          font-size: 14px;
+          font-weight: 700;
+          color: $gray-800;
+        }
+      }
+    }
+
+    .chart-area {
+      padding: 18px;
+      background: $gray-50;
+      border-radius: $radius-sm;
 
       .chart-header {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        margin-bottom: 20px;
+        margin-bottom: 14px;
+        flex-wrap: wrap;
+        gap: 12px;
 
-        h4 {
-          margin: 0;
-          font-size: 16px;
-          font-weight: 700;
-          color: #1a202c;
+        .chart-title {
+          font-size: 13px;
+          font-weight: 600;
+          color: $gray-600;
+        }
+
+        .chart-legend {
           display: flex;
-          align-items: center;
-          gap: 8px;
+          gap: 14px;
+
+          .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11px;
+            color: $gray-500;
+
+            .dot {
+              width: 8px;
+              height: 3px;
+              border-radius: 2px;
+
+              &.usage {
+                background: #f5576c;
+              }
+
+              &.workingset {
+                background: #fa8c16;
+              }
+
+              &.percent {
+                background: $primary;
+              }
+            }
+          }
         }
 
         .chart-info {
-          font-size: 12px;
-          color: #909399;
-          padding: 4px 12px;
-          background: #f5f7fa;
-          border-radius: 6px;
+          font-size: 11px;
+          color: $gray-400;
+          padding: 4px 10px;
+          background: #fff;
+          border-radius: $radius-xs;
         }
       }
 
-      .chart {
+      .chart-container {
+        height: 280px;
         width: 100%;
-        height: 380px;
       }
     }
 
     .empty-state {
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
       min-height: 350px;
-      background: white;
-      border-radius: 12px;
+      background: #fff;
+      border-radius: $radius;
+      padding: 60px 40px;
+
+      .empty-icon {
+        color: $gray-300;
+        margin-bottom: 20px;
+      }
+
+      h3 {
+        margin: 0 0 10px;
+        font-size: 16px;
+        color: $gray-600;
+        font-weight: 500;
+      }
+
+      p {
+        margin: 0;
+        font-size: 13px;
+        color: $gray-400;
+      }
     }
   }
 
-  @keyframes slideInUp {
-    from {
-      opacity: 0;
-      transform: translateY(20px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
+  .fade-enter-active,
+  .fade-leave-active {
+    transition: opacity 0.3s ease;
   }
 
-  @keyframes pulse {
-    0%,
-    100% {
-      transform: scale(1);
-    }
-    50% {
-      transform: scale(1.05);
-    }
+  .fade-enter-from,
+  .fade-leave-to {
+    opacity: 0;
   }
 
   @media (max-width: 768px) {
     .memory-monitor {
+      .monitor-card {
+        padding: 16px;
+      }
+
       .card-header {
-        padding: 14px 18px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+      }
 
-        .header-left {
-          .icon-wrapper {
-            width: 32px;
-            height: 32px;
+      .stats-bar {
+        flex-wrap: wrap;
 
-            svg {
-              width: 18px;
-              height: 18px;
-            }
-          }
-
-          .header-title h3 {
-            font-size: 15px;
-          }
-        }
-
-        .header-stats {
-          width: 100%;
-
-          .stat-badge {
-            padding: 5px 10px;
-            font-size: 11px;
-
-            .value {
-              font-size: 13px;
-            }
-          }
+        .stats-item {
+          min-width: calc(50% - 6px);
         }
       }
 
-      .chart-section {
-        padding: 18px;
+      .chart-area {
+        padding: 14px;
 
-        .chart-header h4 {
-          font-size: 15px;
-        }
-
-        .chart {
-          height: 300px;
+        .chart-container {
+          height: 220px;
         }
       }
     }

@@ -99,16 +99,16 @@
           <div class="form-tip">-1 表示无限制</div>
         </ElFormItem>
 
-        <ElFormItem label="制品数量限额" prop="countLimit">
-          <ElInputNumber
-            v-model="formData.countLimit"
-            :min="-1"
-            :step="10"
-            placeholder="-1表示无限制"
-            style="width: 100%"
-          />
-          <div class="form-tip">-1 表示无限制</div>
-        </ElFormItem>
+        <!--        <ElFormItem label="制品数量限额" prop="countLimit">-->
+        <!--          <ElInputNumber-->
+        <!--            v-model="formData.countLimit"-->
+        <!--            :min="-1"-->
+        <!--            :step="10"-->
+        <!--            placeholder="-1表示无限制"-->
+        <!--            style="width: 100%"-->
+        <!--          />-->
+        <!--          <div class="form-tip">-1 表示无限制</div>-->
+        <!--        </ElFormItem>-->
       </ElForm>
 
       <!-- 预警说明 -->
@@ -116,7 +116,7 @@
         <template #title>配额说明</template>
         <ul class="tips-list">
           <li>存储限额用于限制项目可使用的存储空间</li>
-          <li>制品数量限额用于限制项目可存储的制品数量</li>
+          <!--          <li>制品数量限额用于限制项目可存储的制品数量</li>-->
           <li>设置为 -1 表示不限制</li>
           <li>建议根据实际需求合理设置配额，避免资源浪费</li>
         </ul>

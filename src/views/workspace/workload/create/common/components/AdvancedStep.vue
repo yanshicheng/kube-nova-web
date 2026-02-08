@@ -1194,7 +1194,6 @@
     } catch (error: any) {
       if (error.name === 'AbortError' || error.name === 'CanceledError') return
       console.error('[AdvancedStep] 加载 ServiceAccount 列表失败:', error)
-      ElMessage.error('加载服务账户列表失败')
     } finally {
       loadingSAList.value = false
       saAbortController = null
@@ -1231,7 +1230,6 @@
     } catch (error: any) {
       if (error.name === 'AbortError' || error.name === 'CanceledError') return
       console.error('[AdvancedStep] 加载 Secret 列表失败:', error)
-      ElMessage.error('加载Secret列表失败')
     } finally {
       loadingSecretList.value = false
       secretAbortController = null

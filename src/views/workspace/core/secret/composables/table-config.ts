@@ -3,6 +3,7 @@ import { ElTag } from 'element-plus'
 import ArtButtonMore from '@/components/core/forms/art-button-more/index.vue'
 import { ButtonMoreItem } from '@/components/core/forms/art-button-more/index.vue'
 import type { SecretListItem } from '@/api'
+import { formatK8sAge } from '../../utils/format'
 
 export function useSecretTableConfig() {
   const loading = ref(true)
@@ -36,7 +37,7 @@ export function useSecretTableConfig() {
       {
         prop: 'name',
         label: '名称',
-        minWidth: 200,
+        minWidth: 180,
         fixed: 'left' as const,
         showOverflowTooltip: true,
         visible: true
@@ -44,14 +45,14 @@ export function useSecretTableConfig() {
       {
         prop: 'namespace',
         label: '命名空间',
-        minWidth: 150,
+        minWidth: 120,
         showOverflowTooltip: true,
         visible: true
       },
       {
         prop: 'type',
         label: '类型',
-        minWidth: 180,
+        minWidth: 140,
         visible: true,
         formatter: (row: Record<string, any>) => {
           const secretRow = row as SecretListItem
@@ -61,16 +62,21 @@ export function useSecretTableConfig() {
       },
       {
         prop: 'dataCount',
-        label: '数据项数量',
-        width: 120,
+        label: '数据项',
+        width: 100,
         align: 'center' as const,
         visible: true
       },
       {
         prop: 'age',
-        label: '创建时间',
-        minWidth: 150,
-        visible: true
+        label: '运行时长',
+        width: 160,
+        align: 'center' as const,
+        visible: true,
+        formatter: (row: Record<string, any>) => {
+          const secretRow = row as SecretListItem
+          return formatK8sAge(secretRow.age)
+        }
       },
       {
         prop: 'operation',

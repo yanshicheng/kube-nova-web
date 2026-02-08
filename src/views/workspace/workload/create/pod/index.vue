@@ -85,11 +85,9 @@
     validateRouteParams,
     initWorkloadByMode,
     isFieldEditable,
-    getModeText,
     ensureNamespace,
     ensureRequiredLabelsInResource,
-    type RouteParams,
-    type WorkloadMode
+    type RouteParams
   } from '../common/utils/modeHandler'
 
   // 导入统一提交处理
@@ -107,7 +105,9 @@
   const metadataStore = useMetadataStore()
   const containersStore = useContainersStore()
   const volumesStore = useVolumesStore()
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const schedulingStore = useSchedulingStore()
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const advancedStore = useAdvancedStore()
 
   const router = useRouter()
@@ -593,19 +593,6 @@
     })
   }
 
-  // 导航到列表页
-  const navigateToList = () => {
-    router.push({
-      name: 'WorkspaceApp',
-      query: {
-        resourceClusterId: resourceClusterId.value,
-        clusterUuid: clusterUuid.value,
-        workspaceId: workspaceId.value,
-        namespace: currentNamespace.value
-      }
-    })
-  }
-
   // 导航到 Pod 管理中心
   const navigateToPodManager = () => {
     router.push({
@@ -700,6 +687,7 @@
 
           // 检查是否只有一个文档
           if (documents.length === 0) {
+            ElMessage.error('YAML 内容为空')
             editMode.value = 'yaml'
             return
           }
@@ -718,6 +706,7 @@
 
           // 检查 kind 类型
           if (!parsedPod || !parsedPod.kind) {
+            ElMessage.error('YAML 格式不正确')
             editMode.value = 'yaml'
             return
           }
@@ -741,17 +730,30 @@
             })
           }
 
-          // ⭐⭐⭐ 关键修复：从 YAML 中提取元数据 ⭐⭐⭐
+          // 从 YAML 中提取元数据
           const yamlMetadata = parsedPod.metadata || {}
           const yamlLabels = yamlMetadata.labels || {}
           const yamlAnnotations = yamlMetadata.annotations || {}
+          const yamlResourceName = parsedPod.metadata?.name || ''
+
+          // 检查 resourceName 是否为空
+          if (!yamlResourceName) {
+            ElMessage.error({
+              message: 'YAML 缺少 metadata.name 字段',
+              duration: 5000,
+              showClose: true
+            })
+            editMode.value = 'yaml'
+            return
+          }
 
           // 从 YAML 中解析字段
           const parsedNameEn = yamlLabels.app || ''
           const parsedVersion = yamlLabels.version || ''
           const parsedResourceName = yamlMetadata.name || ''
-          const parsedDesc = yamlAnnotations.description || yamlAnnotations['ikubeops.com/description'] || ''
-          const parsedNameCn = yamlAnnotations['ikubeops.com/project-name'] || ''
+          const parsedDesc =
+            yamlAnnotations.description || yamlAnnotations['ikubeops.com/description'] || ''
+          const parsedNameCn = yamlAnnotations['ikubeops.com/service-name'] || ''
 
           console.log('📝 从 YAML 解析的元数据:', {
             nameEn: parsedNameEn,
@@ -764,21 +766,7 @@
           // 强制保持命名空间
           parsedPod.metadata.namespace = currentNamespace.value
 
-          // 在编辑模式下，验证元数据是否被修改
-          if (mode.value === 'editAppVersion') {
-            const originalNameEn = metadataStore.metadata.nameEn
-            const originalVersion = metadataStore.metadata.version
-
-            if (parsedNameEn !== originalNameEn || parsedVersion !== originalVersion) {
-              if (!parsedPod.metadata.labels) {
-                parsedPod.metadata.labels = {}
-              }
-              parsedPod.metadata.labels.app = originalNameEn
-              parsedPod.metadata.labels.version = originalVersion
-            }
-          }
-
-          // ⭐⭐⭐ 关键修复：在更新 stores 之前先切换到第一步
+          // 在更新 stores 之前先切换到第一步并取消选中容器
           containersStore.selectContainer(null)
           currentStep.value = 0
           await nextTick()
@@ -786,14 +774,17 @@
           // 使用 updateStoresFromPod 加载所有数据
           updateStoresFromPod(parsedPod)
 
-          // ⭐⭐⭐ 关键修复：使用从 YAML 解析的数据更新元数据 ⭐⭐⭐
+          // 使用从 YAML 解析的数据更新元数据
           metadataStore.updateMetadata({
             nameCn: parsedNameCn,
             nameEn: parsedNameEn,
             version: parsedVersion,
-            resourceName: parsedResourceName,
+            resourceName: yamlResourceName,
             desc: parsedDesc
           })
+
+          // 手动设置 resourceName
+          metadataStore.setResourceName(yamlResourceName)
 
           // 设置命名空间
           metadataStore.setNamespace(currentNamespace.value)
@@ -853,81 +844,8 @@
       return
     }
 
-    // 根据模式设置步骤验证状态
-    if (params.mode !== 'createApp') {
-      const metadataStepIndex = steps.value.findIndex((s) => s.id === 'metadata')
-      const containersStepIndex = steps.value.findIndex((s) => s.id === 'containers')
-      const volumesStepIndex = steps.value.findIndex((s) => s.id === 'volumes')
-      const schedulingStepIndex = steps.value.findIndex((s) => s.id === 'scheduling')
-      const advancedStepIndex = steps.value.findIndex((s) => s.id === 'advanced')
-      const reviewStepIndex = steps.value.findIndex((s) => s.id === 'review')
-
-      if (metadataStepIndex !== -1) {
-        const metadataValidation = metadataStore.validate()
-        if (metadataValidation.valid) {
-          const currentSteps = [...steps.value]
-          currentSteps[metadataStepIndex].hasError = false
-          currentSteps[metadataStepIndex].validated = true
-          steps.value = currentSteps
-        }
-      }
-
-      if (containersStepIndex !== -1) {
-        const containersValidation = containersStore.validate()
-        if (containersValidation.valid) {
-          const currentSteps = [...steps.value]
-          currentSteps[containersStepIndex].hasError = false
-          currentSteps[containersStepIndex].validated = true
-          steps.value = currentSteps
-        }
-      }
-
-      if (volumesStepIndex !== -1) {
-        const volumesValidation = volumesStore.validate()
-        if (volumesValidation.valid) {
-          const currentSteps = [...steps.value]
-          currentSteps[volumesStepIndex].hasError = false
-          currentSteps[volumesStepIndex].validated = true
-          steps.value = currentSteps
-        }
-      }
-
-      if (schedulingStepIndex !== -1) {
-        const schedulingValidation = schedulingStore.validate()
-        if (schedulingValidation.valid) {
-          const currentSteps = [...steps.value]
-          currentSteps[schedulingStepIndex].hasError = false
-          currentSteps[schedulingStepIndex].validated = true
-          steps.value = currentSteps
-        }
-      }
-
-      if (advancedStepIndex !== -1) {
-        const advancedValidation = advancedStore.validate()
-        if (advancedValidation.valid) {
-          const currentSteps = [...steps.value]
-          currentSteps[advancedStepIndex].hasError = false
-          currentSteps[advancedStepIndex].validated = true
-          steps.value = currentSteps
-        }
-      }
-
-      if (reviewStepIndex !== -1) {
-        const currentSteps = [...steps.value]
-        currentSteps[reviewStepIndex].hasError = false
-        currentSteps[reviewStepIndex].validated = true
-        steps.value = currentSteps
-      }
-    }
-
     hasUnsavedChanges.value = false
     window.addEventListener('beforeunload', handleBeforeUnload)
-
-    steps.value.map((s) => ({
-      title: s.title,
-      validated: s.validated,
-      hasError: s.hasError
-    }))
   })
 
   // 组件卸载时清理

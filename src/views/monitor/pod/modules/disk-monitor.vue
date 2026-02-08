@@ -4,81 +4,148 @@
       <div v-if="hasData" class="monitor-card">
         <!-- 卡片头部 -->
         <div class="card-header">
-          <div class="header-left">
-            <div class="icon-wrapper disk-icon">
-              <svg viewBox="0 0 24 24" width="24" height="24">
+          <div class="header-info">
+            <div class="icon-badge disk">
+              <svg viewBox="0 0 24 24" width="22" height="22">
                 <path
                   fill="currentColor"
-                  d="M6,2H18A2,2 0 0,1 20,4V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V4A2,2 0 0,1 6,2M12,4A6,6 0 0,0 6,10C6,13.31 8.69,16 12,16A6,6 0 0,0 18,10C18,6.69 15.31,4 12,4M12,9A1,1 0 0,1 13,10A1,1 0 0,1 12,11A1,1 0 0,1 11,10A1,1 0 0,1 12,9M7,18A1,1 0 0,0 6,19A1,1 0 0,0 7,20A1,1 0 0,0 8,19A1,1 0 0,0 7,18M12.09,13.27L14.58,19.58L17.17,18.58L12.95,12.77C12.65,12.89 12.33,13 12,13C11.67,13 11.35,12.89 11.05,12.77L6.83,18.58L9.42,19.58L11.91,13.27C11.95,13.28 12,13.28 12,13.28C12.03,13.28 12.06,13.28 12.09,13.27Z"
+                  d="M6,2H18A2,2 0 0,1 20,4V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V4A2,2 0 0,1 6,2M12,4A6,6 0 0,0 6,10C6,13.31 8.69,16 12,16A6,6 0 0,0 18,10C18,6.69 15.31,4 12,4M12,9A1,1 0 0,1 13,10A1,1 0 0,1 12,11A1,1 0 0,1 11,10A1,1 0 0,1 12,9M7,18A1,1 0 0,0 6,19A1,1 0 0,0 7,20A1,1 0 0,0 8,19A1,1 0 0,0 7,18Z"
                 />
               </svg>
             </div>
-            <div class="header-title">
+            <div>
               <h3>磁盘 I/O</h3>
               <p>磁盘读写监控</p>
             </div>
           </div>
-          <div class="header-stats">
-            <div class="stat-badge total">
-              <span class="label">总 I/O</span>
+          <div class="status-tag" :class="diskStatusClass">{{ diskStatusText }}</div>
+        </div>
+
+        <!-- 指标网格 -->
+        <div class="metrics-grid">
+          <div class="metric-box primary">
+            <div class="box-header">
+              <svg viewBox="0 0 24 24" width="16" height="16">
+                <path
+                  fill="currentColor"
+                  d="M12,3C7.58,3 4,4.79 4,7C4,9.21 7.58,11 12,11C16.42,11 20,9.21 20,7C20,4.79 16.42,3 12,3M4,9V12C4,14.21 7.58,16 12,16C16.42,16 20,14.21 20,12V9C20,11.21 16.42,13 12,13C7.58,13 4,11.21 4,9M4,14V17C4,19.21 7.58,21 12,21C16.42,21 20,19.21 20,17V14C20,16.21 16.42,18 12,18C7.58,18 4,16.21 4,14Z"
+                />
+              </svg>
+              <span>总 I/O</span>
+            </div>
+            <div class="box-value">
               <span class="value">{{ formatBytes(totalIO) }}</span>
             </div>
-            <div class="stat-badge read">
-              <span class="label">总读取</span>
-              <span class="value">{{ formatBytes(diskData?.summary?.totalReadBytes || 0) }}</span>
+          </div>
+
+          <div class="metric-box">
+            <div class="box-header">
+              <svg viewBox="0 0 24 24" width="16" height="16">
+                <path fill="currentColor" d="M9,4H15V12H19.84L12,19.84L4.16,12H9V4Z" />
+              </svg>
+              <span>总读取</span>
             </div>
-            <div class="stat-badge write">
-              <span class="label">总写入</span>
-              <span class="value">{{ formatBytes(diskData?.summary?.totalWriteBytes || 0) }}</span>
-            </div>
-            <div class="stat-badge avg-read">
-              <span class="label">平均读取速率</span>
-              <span class="value">{{
-                formatByteRate(diskData?.summary?.avgReadBytesPerSec || 0)
+            <div class="box-value">
+              <span class="value success">{{
+                formatBytes(diskData?.summary?.totalReadBytes || 0)
               }}</span>
             </div>
-            <div class="stat-badge avg-write">
-              <span class="label">平均写入速率</span>
+          </div>
+
+          <div class="metric-box">
+            <div class="box-header">
+              <svg viewBox="0 0 24 24" width="16" height="16">
+                <path fill="currentColor" d="M15,20H9V12H4.16L12,4.16L19.84,12H15V20Z" />
+              </svg>
+              <span>总写入</span>
+            </div>
+            <div class="box-value">
+              <span class="value warning">{{
+                formatBytes(diskData?.summary?.totalWriteBytes || 0)
+              }}</span>
+            </div>
+          </div>
+
+          <div class="metric-box">
+            <div class="box-header">
+              <svg viewBox="0 0 24 24" width="16" height="16">
+                <path
+                  fill="currentColor"
+                  d="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z"
+                />
+              </svg>
+              <span>平均读取速率</span>
+            </div>
+            <div class="box-value">
               <span class="value">{{
-                formatByteRate(diskData?.summary?.avgWriteBytesPerSec || 0)
+                formatByteRate(diskData?.summary?.avgReadBytesPerSec || 0)
               }}</span>
             </div>
           </div>
         </div>
 
+        <!-- 速率统计 -->
+        <div class="stats-bar">
+          <div class="stats-item success">
+            <span class="stats-label">平均读取速率</span>
+            <span class="stats-value">{{
+              formatByteRate(diskData?.summary?.avgReadBytesPerSec || 0)
+            }}</span>
+          </div>
+          <div class="stats-item warning">
+            <span class="stats-label">平均写入速率</span>
+            <span class="stats-value">{{
+              formatByteRate(diskData?.summary?.avgWriteBytesPerSec || 0)
+            }}</span>
+          </div>
+        </div>
+
         <!-- 图表区域 -->
-        <div class="chart-section">
+        <div class="chart-area">
           <div class="chart-header">
-            <h4>
-              <ElIcon><TrendCharts /></ElIcon>
-              I/O 趋势
-            </h4>
+            <span class="chart-title">I/O 趋势</span>
             <div class="chart-controls">
-              <ElRadioGroup v-model="chartDisplayMode" size="small">
-                <ElRadioButton label="rate">速率</ElRadioButton>
-                <ElRadioButton label="io">累计 I/O</ElRadioButton>
-              </ElRadioGroup>
+              <div class="control-group">
+                <button
+                  class="control-btn"
+                  :class="{ active: chartDisplayMode === 'rate' }"
+                  @click="chartDisplayMode = 'rate'"
+                >
+                  速率
+                </button>
+                <button
+                  class="control-btn"
+                  :class="{ active: chartDisplayMode === 'io' }"
+                  @click="chartDisplayMode = 'io'"
+                >
+                  累计 I/O
+                </button>
+              </div>
+            </div>
+            <div class="chart-legend">
+              <span class="legend-item"><i class="dot read"></i>读取</span>
+              <span class="legend-item"><i class="dot write"></i>写入</span>
             </div>
             <div v-if="diskData?.trend" class="chart-info">
               共 {{ diskData.trend.length }} 个数据点
             </div>
           </div>
-          <div ref="diskChartRef" class="chart"></div>
+          <div ref="diskChartRef" class="chart-container"></div>
         </div>
       </div>
 
       <!-- 空状态 -->
       <div v-else class="empty-state">
-        <ElEmpty description="暂无磁盘监控数据" :image-size="150">
-          <template #image>
-            <svg viewBox="0 0 24 24" width="150" height="150">
-              <path
-                fill="#dcdfe6"
-                d="M6,2H18A2,2 0 0,1 20,4V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V4A2,2 0 0,1 6,2M12,4A6,6 0 0,0 6,10C6,13.31 8.69,16 12,16A6,6 0 0,0 18,10C18,6.69 15.31,4 12,4M12,9A1,1 0 0,1 13,10A1,1 0 0,1 12,11A1,1 0 0,1 11,10A1,1 0 0,1 12,9Z"
-              />
-            </svg>
-          </template>
-        </ElEmpty>
+        <div class="empty-icon">
+          <svg viewBox="0 0 24 24" width="64" height="64">
+            <path
+              fill="currentColor"
+              d="M6,2H18A2,2 0 0,1 20,4V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V4A2,2 0 0,1 6,2M12,4A6,6 0 0,0 6,10C6,13.31 8.69,16 12,16A6,6 0 0,0 18,10C18,6.69 15.31,4 12,4M12,9A1,1 0 0,1 13,10A1,1 0 0,1 12,11A1,1 0 0,1 11,10A1,1 0 0,1 12,9Z"
+            />
+          </svg>
+        </div>
+        <h3>暂无磁盘监控数据</h3>
+        <p>等待数据加载中...</p>
       </div>
     </Transition>
   </div>
@@ -86,7 +153,6 @@
 
 <script setup lang="ts">
   import { ref, watch, onMounted, onUnmounted, nextTick, computed } from 'vue'
-  import { TrendCharts } from '@element-plus/icons-vue'
   import * as echarts from 'echarts'
   import type { DiskMetrics } from '@/api/console/pod-monitor'
 
@@ -100,65 +166,44 @@
     loading: false
   })
 
+  // 图表相关
   const diskChartRef = ref<HTMLElement>()
   let diskChart: echarts.ECharts | null = null
-  let resizeTimer: NodeJS.Timeout | null = null
+  let resizeObserver: ResizeObserver | null = null
 
-  // 图表显示模式: rate(速率) 或 io(累计I/O)
+  // 显示模式
   const chartDisplayMode = ref<'rate' | 'io'>('rate')
 
-  // ==================== 计算属性 ====================
-
-  /** 是否有数据 */
+  // 数据状态
   const hasData = computed(() => {
     return !!(props.diskData && Object.keys(props.diskData).length > 0)
   })
 
-  /** 总 I/O */
+  // 总 I/O
   const totalIO = computed(() => {
     const read = props.diskData?.summary?.totalReadBytes || 0
     const write = props.diskData?.summary?.totalWriteBytes || 0
     return read + write
   })
 
-  // ==================== 工具函数 ====================
+  // 磁盘状态
+  const diskStatusClass = computed(() => {
+    const avgRead = props.diskData?.summary?.avgReadBytesPerSec || 0
+    const avgWrite = props.diskData?.summary?.avgWriteBytesPerSec || 0
+    const totalRate = avgRead + avgWrite
+    if (totalRate > 100 * 1024 * 1024) return 'warning'
+    return 'success'
+  })
 
-  // 🔧 智能格式化时间戳
-  const smartFormatTime = (timestamp: any): string => {
-    try {
-      let date: Date
+  const diskStatusText = computed(() => {
+    const avgRead = props.diskData?.summary?.avgReadBytesPerSec || 0
+    const avgWrite = props.diskData?.summary?.avgWriteBytesPerSec || 0
+    const totalRate = avgRead + avgWrite
+    if (totalRate > 100 * 1024 * 1024) return '高负载'
+    return '正常'
+  })
 
-      if (typeof timestamp === 'number') {
-        if (timestamp < 10000000000) {
-          date = new Date(timestamp * 1000) // 秒级转毫秒
-        } else {
-          date = new Date(timestamp) // 毫秒级
-        }
-      } else if (typeof timestamp === 'string') {
-        date = new Date(timestamp)
-      } else if (timestamp instanceof Date) {
-        date = timestamp
-      } else {
-        return '-'
-      }
-
-      if (isNaN(date.getTime())) return '-'
-
-      return date.toLocaleString('zh-CN', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: false
-      })
-    } catch (error) {
-      return '-'
-    }
-  }
-
-  /** 格式化字节 */
+  // 字节格式化
   const formatBytes = (bytes: number): string => {
     if (!bytes || bytes === 0) return '0 B'
     const k = 1024
@@ -167,7 +212,7 @@
     return `${(bytes / Math.pow(k, i)).toFixed(2)} ${sizes[i]}`
   }
 
-  /** 格式化字节率 */
+  // 字节速率格式化
   const formatByteRate = (bytesPerSec: number): string => {
     if (!bytesPerSec || bytesPerSec === 0) return '0 B/s'
     const k = 1024
@@ -176,13 +221,36 @@
     return `${(bytesPerSec / Math.pow(k, i)).toFixed(2)} ${sizes[i]}`
   }
 
-  /**
-   * 从趋势数据计算速率数据
-   */
-  const calculateRateData = (type: 'read' | 'write'): Array<[string, number]> => {
-    if (!props.diskData?.trend || props.diskData.trend.length < 2) {
-      return []
+  // 时间格式化
+  const formatTime = (timestamp: any): string => {
+    try {
+      let date: Date
+      if (typeof timestamp === 'number') {
+        date = timestamp < 10000000000 ? new Date(timestamp * 1000) : new Date(timestamp)
+      } else if (typeof timestamp === 'string') {
+        date = new Date(timestamp)
+      } else if (timestamp instanceof Date) {
+        date = timestamp
+      } else {
+        return '-'
+      }
+      if (isNaN(date.getTime())) return '-'
+      return date.toLocaleString('zh-CN', {
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      })
+    } catch {
+      return '-'
     }
+  }
+
+  // 计算速率数据
+  const calculateRateData = (type: 'read' | 'write'): Array<[string, number]> => {
+    if (!props.diskData?.trend || props.diskData.trend.length < 2) return []
 
     const trend = props.diskData.trend
     const rateData: Array<[string, number]> = []
@@ -190,17 +258,13 @@
     for (let i = 1; i < trend.length; i++) {
       const currentPoint = trend[i]
       const prevPoint = trend[i - 1]
-
       const currentBytes = type === 'read' ? currentPoint.readBytes : currentPoint.writeBytes
       const prevBytes = type === 'read' ? prevPoint.readBytes : prevPoint.writeBytes
-
-      // 计算时间差 (秒)
       const timeDiff =
         (new Date(currentPoint.timestamp).getTime() - new Date(prevPoint.timestamp).getTime()) /
         1000
 
       if (timeDiff > 0) {
-        // 计算速率 (bytes/s)
         const rate = Math.max(0, (currentBytes - prevBytes) / timeDiff)
         rateData.push([currentPoint.timestamp, rate])
       }
@@ -209,10 +273,7 @@
     return rateData
   }
 
-  // ==================== 图表管理 ====================
-
-  /** 初始化图表 */
-  /** 初始化图表 */
+  // 初始化图表
   const initChart = () => {
     if (!diskChartRef.value) return
 
@@ -221,114 +282,62 @@
     const option: echarts.EChartsOption = {
       tooltip: {
         trigger: 'axis',
-        axisPointer: {
-          type: 'cross',
-          crossStyle: {
-            color: '#999'
-          }
-        },
-        backgroundColor: 'rgba(255, 255, 255, 0.96)',
-        borderColor: '#e6e9f0',
+        backgroundColor: 'rgba(255, 255, 255, 0.98)',
+        borderColor: '#eaecef',
         borderWidth: 1,
-        textStyle: {
-          color: '#333',
-          fontSize: 13
-        },
         padding: [12, 16],
+        textStyle: { color: '#1f2937', fontSize: 12 },
+        axisPointer: { type: 'cross', crossStyle: { color: '#999' } },
         formatter: (params: any) => {
           if (!Array.isArray(params)) return ''
-          // 🔥 使用 smartFormatTime 正确格式化时间
-          let result = `<div style="font-weight: 600; margin-bottom: 8px; font-size: 13px;">${smartFormatTime(params[0].value[0])}</div>`
+          let result = `<div style="font-weight: 600; margin-bottom: 8px; font-size: 13px;">${formatTime(params[0].value[0])}</div>`
           params.forEach((item: any) => {
-            let value: string
-            if (chartDisplayMode.value === 'rate') {
-              value = formatByteRate(item.value[1])
-            } else {
-              value = formatBytes(item.value[1])
-            }
+            const value =
+              chartDisplayMode.value === 'rate'
+                ? formatByteRate(item.value[1])
+                : formatBytes(item.value[1])
             result += `<div style="margin: 4px 0; display: flex; align-items: center; font-size: 13px;">
-          <span style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: ${item.color}; margin-right: 8px;"></span>
-          <span style="flex: 1;">${item.seriesName}:</span>
-          <span style="font-weight: 600; margin-left: 12px;">${value}</span>
-        </div>`
+            <span style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: ${item.color}; margin-right: 8px;"></span>
+            <span style="flex: 1;">${item.seriesName}:</span>
+            <span style="font-weight: 600; margin-left: 12px;">${value}</span>
+          </div>`
           })
           return result
         }
       },
-      legend: {
-        data: ['读取', '写入'],
-        textStyle: {
-          fontSize: 13,
-          color: '#4a5568'
-        },
-        orient: 'horizontal',
-        bottom: 10,
-        left: 'center',
-        itemWidth: 20,
-        itemHeight: 12,
-        itemGap: 24
-      },
       grid: {
         left: '3%',
-        right: '1%',
-        bottom: '15%',
-        top: '10%',
+        right: '4%',
+        bottom: '8%',
+        top: '12%',
         containLabel: true
       },
       xAxis: {
         type: 'time',
         boundaryGap: false,
-        axisLine: {
-          lineStyle: {
-            color: '#e6e9f0',
-            width: 1
-          }
-        },
+        axisLine: { lineStyle: { color: '#e5e7eb' } },
         axisLabel: {
-          color: '#718096',
-          fontSize: 12
+          color: '#6b7280',
+          fontSize: 11,
+          formatter: (v: number) =>
+            new Date(v).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
         },
-        splitLine: {
-          show: true,
-          lineStyle: {
-            color: '#f0f2f5',
-            type: 'dashed'
-          }
-        }
+        splitLine: { show: true, lineStyle: { color: '#f3f4f6', type: 'dashed' } }
       },
       yAxis: {
         type: 'value',
         name: '数据量',
-        nameTextStyle: {
-          color: '#4a5568',
-          fontSize: 13
-        },
-        nameGap: 25,
-        nameLocation: 'end',
-        axisLine: {
-          show: true,
-          lineStyle: {
-            color: '#e6e9f0',
-            width: 1
-          }
-        },
+        nameTextStyle: { color: '#6b7280', fontSize: 11 },
+        axisLine: { show: false },
+        axisTick: { show: false },
         axisLabel: {
+          color: '#6b7280',
+          fontSize: 11,
           formatter: (value: number) => {
-            if (chartDisplayMode.value === 'rate') {
-              return formatByteRate(value)
-            } else {
-              return formatBytes(value)
-            }
-          },
-          color: '#718096',
-          fontSize: 12
-        },
-        splitLine: {
-          lineStyle: {
-            color: '#f0f2f5',
-            type: 'dashed'
+            return chartDisplayMode.value === 'rate' ? formatByteRate(value) : formatBytes(value)
           }
-        }
+        },
+        splitLine: { lineStyle: { color: '#f3f4f6', type: 'dashed' } }
       },
       series: [
         {
@@ -336,19 +345,12 @@
           type: 'line',
           smooth: true,
           data: [],
-          symbol: 'circle',
-          symbolSize: 6,
-          showSymbol: false,
-          lineStyle: {
-            width: 3
-          },
-          itemStyle: {
-            color: '#67c23a'
-          },
+          symbol: 'none',
+          lineStyle: { width: 2, color: '#10b981' },
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: 'rgba(103, 194, 58, 0.25)' },
-              { offset: 1, color: 'rgba(103, 194, 58, 0.05)' }
+              { offset: 0, color: 'rgba(16, 185, 129, 0.2)' },
+              { offset: 1, color: 'rgba(16, 185, 129, 0.02)' }
             ])
           }
         },
@@ -357,19 +359,12 @@
           type: 'line',
           smooth: true,
           data: [],
-          symbol: 'circle',
-          symbolSize: 6,
-          showSymbol: false,
-          lineStyle: {
-            width: 3
-          },
-          itemStyle: {
-            color: '#e6a23c'
-          },
+          symbol: 'none',
+          lineStyle: { width: 2, color: '#f59e0b' },
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: 'rgba(230, 162, 60, 0.25)' },
-              { offset: 1, color: 'rgba(230, 162, 60, 0.05)' }
+              { offset: 0, color: 'rgba(245, 158, 11, 0.2)' },
+              { offset: 1, color: 'rgba(245, 158, 11, 0.02)' }
             ])
           }
         }
@@ -379,110 +374,72 @@
     diskChart.setOption(option)
   }
 
-  /**
-   * 更新图表数据
-   * ✅ 优化：添加动态 Y 轴范围调整
-   */
+  // 更新图表数据
   const updateChart = () => {
-    if (!diskChart || !props.diskData?.trend || props.diskData.trend.length === 0) {
-      console.warn('磁盘图表:无数据或图表未初始化')
-      return
-    }
+    if (!diskChart || !props.diskData?.trend || props.diskData.trend.length === 0) return
 
     let readData: Array<[string, number]>
     let writeData: Array<[string, number]>
     let yAxisName: string
 
     if (chartDisplayMode.value === 'rate') {
-      // 显示速率
       readData = calculateRateData('read')
       writeData = calculateRateData('write')
       yAxisName = '速率'
     } else {
-      // 显示累计 I/O
       readData = props.diskData.trend.map((item) => [item.timestamp, item.readBytes])
       writeData = props.diskData.trend.map((item) => [item.timestamp, item.writeBytes])
       yAxisName = '累计 I/O'
     }
 
-    // ✅ 动态计算 Y 轴范围
+    // 计算 Y 轴范围
     const allValues = [
       ...readData.map((d) => d[1] as number),
       ...writeData.map((d) => d[1] as number)
     ].filter((v) => !isNaN(v) && v >= 0)
 
-    if (allValues.length === 0) {
-      console.warn('磁盘图表：没有有效的数据点')
-      return
-    }
+    if (allValues.length === 0) return
 
     const maxValue = Math.max(...allValues)
     const minValue = Math.min(...allValues)
-
     const valueRange = maxValue - minValue
 
     let yMax: number
     let yMin: number
 
     if (valueRange > 0) {
-      // 有数据变化，留出 10% 的上下空间
       yMax = maxValue + valueRange * 0.1
       yMin = Math.max(0, minValue - valueRange * 0.1)
     } else {
-      // 数据基本不变
       if (maxValue < 1024) {
-        // 小于 1KB
         yMax = maxValue * 2 || 1024
         yMin = 0
       } else {
-        // 大于 1KB
         yMax = maxValue * 1.2
         yMin = Math.max(0, maxValue * 0.8)
       }
     }
 
-    // 确保最小范围
-    if (yMax < 1024) {
-      yMax = 1024 // 至少 1KB
-    }
+    if (yMax < 1024) yMax = 1024
 
     diskChart.setOption({
-      yAxis: {
-        name: yAxisName,
-        // ✅ 动态设置 Y 轴范围
-        min: yMin,
-        max: yMax
-      },
-      series: [
-        {
-          data: readData
-        },
-        {
-          data: writeData
-        }
-      ]
+      yAxis: { name: yAxisName, min: yMin, max: yMax },
+      series: [{ data: readData }, { data: writeData }]
     })
   }
 
-  /** 窗口大小改变时调整图表(防抖) */
+  // 窗口尺寸变化处理
   const handleResize = () => {
-    if (resizeTimer) {
-      clearTimeout(resizeTimer)
-    }
-    resizeTimer = setTimeout(() => {
-      diskChart?.resize()
-    }, 300)
+    diskChart?.resize()
   }
 
-  // ==================== 监听数据变化 ====================
+  // 监听数据变化
   watch(
     () => props.diskData,
     () => {
       nextTick(() => {
         if (hasData.value) {
-          if (!diskChart) {
-            initChart()
-          }
+          if (!diskChart) initChart()
           updateChart()
         }
       })
@@ -490,261 +447,389 @@
     { deep: true }
   )
 
-  // 监听图表显示模式变化
+  // 监听显示模式变化
   watch(chartDisplayMode, () => {
     if (hasData.value && diskChart) {
       updateChart()
     }
   })
 
-  // ==================== 生命周期 ====================
   onMounted(() => {
     if (hasData.value) {
       initChart()
       updateChart()
     }
     window.addEventListener('resize', handleResize)
+
+    if (diskChartRef.value) {
+      resizeObserver = new ResizeObserver(handleResize)
+      resizeObserver.observe(diskChartRef.value)
+    }
   })
 
   onUnmounted(() => {
     window.removeEventListener('resize', handleResize)
-    if (resizeTimer) {
-      clearTimeout(resizeTimer)
-    }
+    resizeObserver?.disconnect()
     diskChart?.dispose()
   })
 </script>
 
 <style lang="scss" scoped>
-  /* 样式从原文件复制 - 保持不变 */
+  $primary: #667eea;
+  $success: #10b981;
+  $warning: #f59e0b;
+  $danger: #ef4444;
+  $gray-50: #f9fafb;
+  $gray-100: #f3f4f6;
+  $gray-200: #e5e7eb;
+  $gray-300: #d1d5db;
+  $gray-400: #9ca3af;
+  $gray-500: #6b7280;
+  $gray-600: #4b5563;
+  $gray-700: #374151;
+  $gray-800: #1f2937;
+  $radius: 14px;
+  $radius-sm: 10px;
+  $radius-xs: 6px;
+
   .disk-monitor {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
     .monitor-card {
-      background: white;
-      border-radius: 12px;
-      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
-      overflow: hidden;
-      animation: slideInUp 0.5s ease-out;
+      background: #fff;
+      border-radius: $radius;
+      padding: 24px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
     }
 
     .card-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 20px 24px;
-      background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
-      border-bottom: 1px solid #a7f3d0;
-      flex-wrap: wrap;
-      gap: 14px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid $gray-200;
 
-      .header-left {
+      .header-info {
         display: flex;
         align-items: center;
-        gap: 12px;
+        gap: 14px;
 
-        .icon-wrapper {
-          width: 36px;
-          height: 36px;
-          border-radius: 10px;
+        .icon-badge {
+          width: 46px;
+          height: 46px;
+          border-radius: $radius-sm;
           display: flex;
           align-items: center;
           justify-content: center;
-          color: white;
-          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+          color: #fff;
 
-          svg {
-            width: 20px;
-            height: 20px;
-          }
-
-          &.disk-icon {
-            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+          &.disk {
+            background: linear-gradient(135deg, $success, #059669);
           }
         }
 
-        .header-title {
-          h3 {
-            margin: 0;
-            font-size: 16px;
-            font-weight: 700;
-            color: #1a202c;
-            line-height: 1.3;
-          }
+        h3 {
+          margin: 0;
+          font-size: 16px;
+          font-weight: 600;
+          color: $gray-800;
+        }
 
-          p {
-            margin: 2px 0 0;
-            font-size: 12px;
-            color: #718096;
-          }
+        p {
+          margin: 2px 0 0;
+          font-size: 12px;
+          color: $gray-500;
         }
       }
 
-      .header-stats {
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
+      .status-tag {
+        padding: 6px 14px;
+        border-radius: 16px;
+        font-size: 12px;
+        font-weight: 600;
 
-        .stat-badge {
-          padding: 6px 12px;
-          border-radius: 6px;
-          display: flex;
-          align-items: center;
-          gap: 4px;
-          font-size: 12px;
+        &.success {
+          background: rgba($success, 0.1);
+          color: #059669;
+        }
 
-          &.total {
-            background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
-            color: #4c51bf;
-          }
-
-          &.read {
-            background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
-            color: #065f46;
-          }
-
-          &.write {
-            background: linear-gradient(135deg, #fed7aa 0%, #fdba74 100%);
-            color: #92400e;
-          }
-
-          &.avg-read {
-            background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
-            color: #1e40af;
-          }
-
-          &.avg-write {
-            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
-            color: #92400e;
-          }
-
-          .label {
-            opacity: 0.8;
-          }
-
-          .value {
-            font-weight: 700;
-            font-size: 14px;
-          }
+        &.warning {
+          background: rgba($warning, 0.1);
+          color: #d97706;
         }
       }
     }
 
-    .chart-section {
-      padding: 2px;
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 20px;
+
+      @media (max-width: 1200px) {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      @media (max-width: 640px) {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .metric-box {
+      padding: 16px;
+      border-radius: $radius-sm;
+      background: $gray-50;
+      border: 1px solid $gray-200;
+      transition: all 0.2s ease;
+
+      &:hover {
+        border-color: $gray-300;
+      }
+
+      &.primary {
+        background: rgba($success, 0.04);
+        border-color: rgba($success, 0.15);
+      }
+
+      .box-header {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 10px;
+        color: $gray-500;
+
+        span {
+          font-size: 12px;
+          font-weight: 500;
+        }
+      }
+
+      .box-value {
+        display: flex;
+        align-items: baseline;
+        gap: 4px;
+
+        .value {
+          font-size: 20px;
+          font-weight: 700;
+          color: $gray-800;
+
+          &.success {
+            color: $success;
+          }
+
+          &.warning {
+            color: $warning;
+          }
+        }
+
+        .unit {
+          font-size: 12px;
+          color: $gray-400;
+        }
+      }
+    }
+
+    .stats-bar {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+
+      .stats-item {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        padding: 12px;
+        background: $gray-50;
+        border-radius: $radius-xs;
+        border: 1px solid $gray-200;
+
+        &.success {
+          border-color: rgba($success, 0.3);
+        }
+
+        &.warning {
+          border-color: rgba($warning, 0.3);
+        }
+
+        .stats-label {
+          font-size: 11px;
+          color: $gray-500;
+        }
+
+        .stats-value {
+          font-size: 14px;
+          font-weight: 700;
+          color: $gray-800;
+        }
+      }
+    }
+
+    .chart-area {
+      padding: 18px;
+      background: $gray-50;
+      border-radius: $radius-sm;
 
       .chart-header {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        margin-bottom: 20px;
+        margin-bottom: 14px;
         flex-wrap: wrap;
         gap: 12px;
 
-        h4 {
-          margin: 0;
-          font-size: 16px;
-          font-weight: 700;
-          color: #1a202c;
-          display: flex;
-          align-items: center;
-          gap: 8px;
+        .chart-title {
+          font-size: 13px;
+          font-weight: 600;
+          color: $gray-600;
         }
 
         .chart-controls {
+          .control-group {
+            display: flex;
+            background: #fff;
+            border-radius: $radius-xs;
+            padding: 2px;
+            border: 1px solid $gray-200;
+
+            .control-btn {
+              padding: 6px 12px;
+              font-size: 11px;
+              font-weight: 500;
+              color: $gray-500;
+              background: transparent;
+              border: none;
+              border-radius: 4px;
+              cursor: pointer;
+              transition: all 0.2s ease;
+
+              &:hover {
+                color: $gray-700;
+              }
+
+              &.active {
+                background: $primary;
+                color: #fff;
+              }
+            }
+          }
+        }
+
+        .chart-legend {
           display: flex;
-          align-items: center;
-          gap: 12px;
-          flex: 1;
-          justify-content: center;
+          gap: 14px;
+
+          .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11px;
+            color: $gray-500;
+
+            .dot {
+              width: 8px;
+              height: 3px;
+              border-radius: 2px;
+
+              &.read {
+                background: $success;
+              }
+
+              &.write {
+                background: $warning;
+              }
+            }
+          }
         }
 
         .chart-info {
-          font-size: 12px;
-          color: #909399;
-          padding: 4px 12px;
-          background: #f5f7fa;
-          border-radius: 6px;
+          font-size: 11px;
+          color: $gray-400;
+          padding: 4px 10px;
+          background: #fff;
+          border-radius: $radius-xs;
         }
       }
 
-      .chart {
+      .chart-container {
+        height: 280px;
         width: 100%;
-        height: 380px;
       }
     }
 
     .empty-state {
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
       min-height: 350px;
-      background: white;
-      border-radius: 12px;
+      background: #fff;
+      border-radius: $radius;
+      padding: 60px 40px;
+
+      .empty-icon {
+        color: $gray-300;
+        margin-bottom: 20px;
+      }
+
+      h3 {
+        margin: 0 0 10px;
+        font-size: 16px;
+        color: $gray-600;
+        font-weight: 500;
+      }
+
+      p {
+        margin: 0;
+        font-size: 13px;
+        color: $gray-400;
+      }
     }
   }
 
-  @keyframes slideInUp {
-    from {
-      opacity: 0;
-      transform: translateY(20px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
+  .fade-enter-active,
+  .fade-leave-active {
+    transition: opacity 0.3s ease;
   }
 
-  // 响应式处理
+  .fade-enter-from,
+  .fade-leave-to {
+    opacity: 0;
+  }
+
   @media (max-width: 768px) {
     .disk-monitor {
+      .monitor-card {
+        padding: 16px;
+      }
+
       .card-header {
-        padding: 14px 18px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+      }
 
-        .header-left {
-          .icon-wrapper {
-            width: 32px;
-            height: 32px;
+      .stats-bar {
+        flex-wrap: wrap;
 
-            svg {
-              width: 18px;
-              height: 18px;
-            }
-          }
-
-          .header-title h3 {
-            font-size: 15px;
-          }
-        }
-
-        .header-stats {
-          width: 100%;
-
-          .stat-badge {
-            padding: 5px 10px;
-            font-size: 11px;
-
-            .value {
-              font-size: 13px;
-            }
-          }
+        .stats-item {
+          min-width: calc(50% - 6px);
         }
       }
 
-      .chart-section {
-        padding: 18px;
+      .chart-area {
+        padding: 14px;
 
         .chart-header {
-          .chart-controls {
-            width: 100%;
-            justify-content: flex-start;
-          }
-
-          h4 {
-            font-size: 15px;
-          }
+          flex-direction: column;
+          align-items: flex-start;
         }
 
-        .chart {
-          height: 300px;
+        .chart-container {
+          height: 220px;
         }
       }
     }

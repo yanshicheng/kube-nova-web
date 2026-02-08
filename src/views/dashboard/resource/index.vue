@@ -904,9 +904,7 @@
     try {
       const res = await searchClusterApi({ pageSize: 100 })
       clusterList.value = res.items || []
-    } catch (e) {
-      console.error('加载集群列表失败', e)
-    }
+    } catch (e) {}
   }
 
   // 加载项目列表
@@ -914,9 +912,7 @@
     try {
       const res = await getProjectsByUserApi()
       projectList.value = res || []
-    } catch (e) {
-      console.error('加载项目列表失败', e)
-    }
+    } catch (e) {}
   }
 
   // 加载汇总数据
@@ -927,9 +923,7 @@
         projectId: filterForm.projectId || undefined
       })
       summaryData.value = res
-    } catch (e) {
-      console.error('加载汇总数据失败', e)
-    }
+    } catch (e) {}
   }
 
   // 加载排行数据 - 使用后端排序
@@ -976,9 +970,7 @@
         })
         workspaceRankingData.value = res
       }
-    } catch (e) {
-      console.error('加载排行数据失败', e)
-    }
+    } catch (e) {}
   }
 
   // 切换维度

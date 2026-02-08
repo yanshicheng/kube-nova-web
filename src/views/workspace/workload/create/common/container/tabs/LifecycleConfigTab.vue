@@ -57,12 +57,8 @@
           <div class="quick-templates">
             <div class="templates-title">快速模板：</div>
             <ElSpace wrap>
-              <ElButton size="small" @click="applyPostStartTemplate('init')">
-                初始化脚本
-              </ElButton>
-              <ElButton size="small" @click="applyPostStartTemplate('notify')">
-                发送通知
-              </ElButton>
+              <ElButton size="small" @click="applyPostStartTemplate('init')"> 初始化脚本 </ElButton>
+              <ElButton size="small" @click="applyPostStartTemplate('notify')"> 发送通知 </ElButton>
             </ElSpace>
           </div>
         </template>
@@ -195,9 +191,7 @@
               <ElButton size="small" @click="applyPreStopTemplate('graceful')">
                 Nginx 优雅关闭
               </ElButton>
-              <ElButton size="small" @click="applyPreStopTemplate('cleanup')">
-                清理资源
-              </ElButton>
+              <ElButton size="small" @click="applyPreStopTemplate('cleanup')"> 清理资源 </ElButton>
             </ElSpace>
           </div>
         </template>
@@ -286,258 +280,254 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import { useContainersStore } from '@/store/workload'
-import { Play, StopCircle, Info } from 'lucide-vue-next'
-import type { V1LifecycleHandler } from '@kubernetes/client-node'
-import { ElMessage } from 'element-plus'
+  import { ref, computed, watch } from 'vue'
+  import { useContainersStore } from '@/store/workload'
+  import { Play, StopCircle, Info } from 'lucide-vue-next'
+  import type { V1LifecycleHandler } from '@kubernetes/client-node'
+  import { ElMessage } from 'element-plus'
 
-const containersStore = useContainersStore()
+  const containersStore = useContainersStore()
 
-// 获取当前容器
-const container = computed(() => containersStore.selectedContainer)
+  // 获取当前容器
+  const container = computed(() => containersStore.selectedContainer)
 
-// PostStart 钩子
-const postStartEnabled = ref(false)
-const postStartType = ref<'exec' | 'httpGet' | 'tcpSocket'>('exec')
-const postStartConfig = ref({
-  exec: { commandStr: '' },
-  httpGet: { path: '/hooks/poststart', port: 8080, scheme: 'HTTP', host: '' },
-  tcpSocket: { port: 8080, host: '' }
-})
-
-// PreStop 钩子
-const preStopEnabled = ref(false)
-const preStopType = ref<'exec' | 'httpGet' | 'tcpSocket'>('exec')
-const preStopConfig = ref({
-  exec: { commandStr: '' },
-  httpGet: { path: '/hooks/prestop', port: 8080, scheme: 'HTTP', host: '' },
-  tcpSocket: { port: 8080, host: '' }
-})
-
-// 从容器加载配置
-watch(
-  () => container.value,
-  (newContainer) => {
-    if (newContainer && newContainer.lifecycle) {
-      // PostStart
-      if (newContainer.lifecycle.postStart) {
-        postStartEnabled.value = true
-        loadHookConfig(
-          newContainer.lifecycle.postStart,
-          postStartType,
-          postStartConfig.value
-        )
-      }
-
-      // PreStop
-      if (newContainer.lifecycle.preStop) {
-        preStopEnabled.value = true
-        loadHookConfig(newContainer.lifecycle.preStop, preStopType, preStopConfig.value)
-      }
-    }
-  },
-  { immediate: true }
-)
-
-// 加载钩子配置
-function loadHookConfig(hook: V1LifecycleHandler, typeRef: any, configRef: any) {
-  if (hook.exec) {
-    typeRef.value = 'exec'
-    configRef.exec.commandStr = (hook.exec.command || []).join('\n')
-  } else if (hook.httpGet) {
-    typeRef.value = 'httpGet'
-    configRef.httpGet = {
-      path: hook.httpGet.path || '/',
-      port: hook.httpGet.port || 80,
-      scheme: hook.httpGet.scheme || 'HTTP',
-      host: hook.httpGet.host || ''
-    }
-  } else if (hook.tcpSocket) {
-    typeRef.value = 'tcpSocket'
-    configRef.tcpSocket = {
-      port: hook.tcpSocket.port || 80,
-      host: hook.tcpSocket.host || ''
-    }
-  }
-}
-
-// 处理开关
-function handlePostStartToggle() {
-  updatePostStartHook()
-}
-
-function handlePreStopToggle() {
-  updatePreStopHook()
-}
-
-// 更新钩子
-function updatePostStartHook() {
-  if (!container.value) return
-
-  const lifecycle: any = {}
-
-  if (postStartEnabled.value) {
-    lifecycle.postStart = buildHook(postStartType.value, postStartConfig.value)
-  }
-
-  if (preStopEnabled.value && container.value.lifecycle?.preStop) {
-    lifecycle.preStop = container.value.lifecycle.preStop
-  }
-
-  containersStore.updateContainer(container.value.id, {
-    lifecycle: Object.keys(lifecycle).length > 0 ? lifecycle : undefined
+  // PostStart 钩子
+  const postStartEnabled = ref(false)
+  const postStartType = ref<'exec' | 'httpGet' | 'tcpSocket'>('exec')
+  const postStartConfig = ref({
+    exec: { commandStr: '' },
+    httpGet: { path: '/hooks/poststart', port: 8080, scheme: 'HTTP', host: '' },
+    tcpSocket: { port: 8080, host: '' }
   })
-}
 
-function updatePreStopHook() {
-  if (!container.value) return
-
-  const lifecycle: any = {}
-
-  if (postStartEnabled.value && container.value.lifecycle?.postStart) {
-    lifecycle.postStart = container.value.lifecycle.postStart
-  }
-
-  if (preStopEnabled.value) {
-    lifecycle.preStop = buildHook(preStopType.value, preStopConfig.value)
-  }
-
-  containersStore.updateContainer(container.value.id, {
-    lifecycle: Object.keys(lifecycle).length > 0 ? lifecycle : undefined
+  // PreStop 钩子
+  const preStopEnabled = ref(false)
+  const preStopType = ref<'exec' | 'httpGet' | 'tcpSocket'>('exec')
+  const preStopConfig = ref({
+    exec: { commandStr: '' },
+    httpGet: { path: '/hooks/prestop', port: 8080, scheme: 'HTTP', host: '' },
+    tcpSocket: { port: 8080, host: '' }
   })
-}
 
-// 构建钩子对象
-function buildHook(type: string, config: any): V1LifecycleHandler {
-  const hook: any = {}
+  // 从容器加载配置
+  watch(
+    () => container.value,
+    (newContainer) => {
+      if (newContainer && newContainer.lifecycle) {
+        // PostStart
+        if (newContainer.lifecycle.postStart) {
+          postStartEnabled.value = true
+          loadHookConfig(newContainer.lifecycle.postStart, postStartType, postStartConfig.value)
+        }
 
-  if (type === 'exec') {
-    hook.exec = {
-      command: config.exec.commandStr
-        .split('\n')
-        .map((s: string) => s.trim())
-        .filter((s: string) => s)
-    }
-  } else if (type === 'httpGet') {
-    hook.httpGet = {
-      path: config.httpGet.path,
-      port: config.httpGet.port,
-      scheme: config.httpGet.scheme
-    }
-    if (config.httpGet.host) {
-      hook.httpGet.host = config.httpGet.host
-    }
-  } else if (type === 'tcpSocket') {
-    hook.tcpSocket = { port: config.tcpSocket.port }
-    if (config.tcpSocket.host) {
-      hook.tcpSocket.host = config.tcpSocket.host
+        // PreStop
+        if (newContainer.lifecycle.preStop) {
+          preStopEnabled.value = true
+          loadHookConfig(newContainer.lifecycle.preStop, preStopType, preStopConfig.value)
+        }
+      }
+    },
+    { immediate: true }
+  )
+
+  // 加载钩子配置
+  function loadHookConfig(hook: V1LifecycleHandler, typeRef: any, configRef: any) {
+    if (hook.exec) {
+      typeRef.value = 'exec'
+      configRef.exec.commandStr = (hook.exec.command || []).join('\n')
+    } else if (hook.httpGet) {
+      typeRef.value = 'httpGet'
+      configRef.httpGet = {
+        path: hook.httpGet.path || '/',
+        port: hook.httpGet.port || 80,
+        scheme: hook.httpGet.scheme || 'HTTP',
+        host: hook.httpGet.host || ''
+      }
+    } else if (hook.tcpSocket) {
+      typeRef.value = 'tcpSocket'
+      configRef.tcpSocket = {
+        port: hook.tcpSocket.port || 80,
+        host: hook.tcpSocket.host || ''
+      }
     }
   }
 
-  return hook
-}
-
-// 应用 PostStart 模板
-function applyPostStartTemplate(template: string) {
-  if (template === 'init') {
-    postStartConfig.value.exec.commandStr = '/bin/sh\n-c\necho "Container started" && sleep 2'
-  } else if (template === 'notify') {
-    postStartConfig.value.exec.commandStr =
-      '/bin/sh\n-c\ncurl -X POST http://notify-service/api/notify'
+  // 处理开关
+  function handlePostStartToggle() {
+    updatePostStartHook()
   }
-  updatePostStartHook()
-  ElMessage.success('已应用模板')
-}
 
-// 应用 PreStop 模板
-function applyPreStopTemplate(template: string) {
-  if (template === 'graceful') {
-    preStopConfig.value.exec.commandStr = '/bin/sh\n-c\nnginx -s quit; sleep 10'
-  } else if (template === 'cleanup') {
-    preStopConfig.value.exec.commandStr = '/bin/sh\n-c\nrm -rf /tmp/* && echo "Cleanup done"'
+  function handlePreStopToggle() {
+    updatePreStopHook()
   }
-  updatePreStopHook()
-  ElMessage.success('已应用模板')
-}
+
+  // 更新钩子
+  function updatePostStartHook() {
+    if (!container.value) return
+
+    const lifecycle: any = {}
+
+    if (postStartEnabled.value) {
+      lifecycle.postStart = buildHook(postStartType.value, postStartConfig.value)
+    }
+
+    if (preStopEnabled.value && container.value.lifecycle?.preStop) {
+      lifecycle.preStop = container.value.lifecycle.preStop
+    }
+
+    containersStore.updateContainer(container.value.id, {
+      lifecycle: Object.keys(lifecycle).length > 0 ? lifecycle : undefined
+    })
+  }
+
+  function updatePreStopHook() {
+    if (!container.value) return
+
+    const lifecycle: any = {}
+
+    if (postStartEnabled.value && container.value.lifecycle?.postStart) {
+      lifecycle.postStart = container.value.lifecycle.postStart
+    }
+
+    if (preStopEnabled.value) {
+      lifecycle.preStop = buildHook(preStopType.value, preStopConfig.value)
+    }
+
+    containersStore.updateContainer(container.value.id, {
+      lifecycle: Object.keys(lifecycle).length > 0 ? lifecycle : undefined
+    })
+  }
+
+  // 构建钩子对象
+  function buildHook(type: string, config: any): V1LifecycleHandler {
+    const hook: any = {}
+
+    if (type === 'exec') {
+      hook.exec = {
+        command: config.exec.commandStr
+          .split('\n')
+          .map((s: string) => s.trim())
+          .filter((s: string) => s)
+      }
+    } else if (type === 'httpGet') {
+      hook.httpGet = {
+        path: config.httpGet.path,
+        port: config.httpGet.port,
+        scheme: config.httpGet.scheme
+      }
+      if (config.httpGet.host) {
+        hook.httpGet.host = config.httpGet.host
+      }
+    } else if (type === 'tcpSocket') {
+      hook.tcpSocket = { port: config.tcpSocket.port }
+      if (config.tcpSocket.host) {
+        hook.tcpSocket.host = config.tcpSocket.host
+      }
+    }
+
+    return hook
+  }
+
+  // 应用 PostStart 模板
+  function applyPostStartTemplate(template: string) {
+    if (template === 'init') {
+      postStartConfig.value.exec.commandStr = '/bin/sh\n-c\necho "Container started" && sleep 2'
+    } else if (template === 'notify') {
+      postStartConfig.value.exec.commandStr =
+        '/bin/sh\n-c\ncurl -X POST http://notify-service/api/notify'
+    }
+    updatePostStartHook()
+    ElMessage.success('已应用模板')
+  }
+
+  // 应用 PreStop 模板
+  function applyPreStopTemplate(template: string) {
+    if (template === 'graceful') {
+      preStopConfig.value.exec.commandStr = '/bin/sh\n-c\nnginx -s quit; sleep 10'
+    } else if (template === 'cleanup') {
+      preStopConfig.value.exec.commandStr = '/bin/sh\n-c\nrm -rf /tmp/* && echo "Cleanup done"'
+    }
+    updatePreStopHook()
+    ElMessage.success('已应用模板')
+  }
 </script>
 
 <style lang="scss" scoped>
-.lifecycle-config {
-  .lifecycle-section {
-    margin-bottom: 24px;
+  .lifecycle-config {
+    .lifecycle-section {
+      margin-bottom: 24px;
 
-    .section-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 20px;
-
-      .header-left {
+      .section-header {
         display: flex;
-        align-items: flex-start;
-        gap: 12px;
-
-        .section-icon {
-          color: #409eff;
-          flex-shrink: 0;
-          margin-top: 2px;
-        }
-
-        h4 {
-          margin: 0 0 4px 0;
-          font-size: 16px;
-          font-weight: 600;
-          color: #303133;
-        }
-
-        .section-desc {
-          margin: 0;
-          font-size: 13px;
-          color: #909399;
-        }
-      }
-    }
-
-    .lifecycle-content {
-      padding: 16px;
-      background: #fafbfc;
-      border-radius: 8px;
-      border: 1px solid #e4e7ed;
-
-      .hook-type-selector {
-        display: flex;
+        justify-content: space-between;
         align-items: center;
-        gap: 12px;
-        margin-bottom: 16px;
+        margin-bottom: 20px;
 
-        .selector-label {
-          font-size: 14px;
-          font-weight: 500;
-          color: #606266;
+        .header-left {
+          display: flex;
+          align-items: flex-start;
+          gap: 12px;
+
+          .section-icon {
+            color: #409eff;
+            flex-shrink: 0;
+            margin-top: 2px;
+          }
+
+          h4 {
+            margin: 0 0 4px 0;
+            font-size: 16px;
+            font-weight: 600;
+            color: #303133;
+          }
+
+          .section-desc {
+            margin: 0;
+            font-size: 13px;
+            color: #909399;
+          }
         }
       }
 
-      .field-hint {
-        font-size: 12px;
-        color: #909399;
-        margin-top: 4px;
-      }
+      .lifecycle-content {
+        padding: 16px;
+        background: #fafbfc;
+        border-radius: 8px;
+        border: 1px solid #e4e7ed;
 
-      .quick-templates {
-        margin-top: 16px;
-        padding: 12px;
-        background: #f0f9ff;
-        border-radius: 6px;
+        .hook-type-selector {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          margin-bottom: 16px;
 
-        .templates-title {
-          font-size: 13px;
-          font-weight: 600;
-          color: #303133;
-          margin-bottom: 8px;
+          .selector-label {
+            font-size: 14px;
+            font-weight: 500;
+            color: #606266;
+          }
+        }
+
+        .field-hint {
+          font-size: 12px;
+          color: #909399;
+          margin-top: 4px;
+        }
+
+        .quick-templates {
+          margin-top: 16px;
+          padding: 12px;
+          background: #f0f9ff;
+          border-radius: 6px;
+
+          .templates-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #303133;
+            margin-bottom: 8px;
+          }
         }
       }
     }
   }
-}
 </style>

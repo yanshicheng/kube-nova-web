@@ -292,8 +292,7 @@
     }
   })
   const clusterUuidRef = inject<Ref<string>>('clusterUuid')
-  const clusterUuid = computed(() => clusterUuidRef?.value ?? "")
-
+  const clusterUuid = computed(() => clusterUuidRef?.value ?? '')
 
   // 加载 StorageClass 列表
   async function loadStorageClasses() {
@@ -315,7 +314,6 @@
       }
     } catch (error) {
       console.error('Failed to load StorageClasses:', error)
-      ElMessage.error('加载 StorageClass 列表失败')
       storageClasses.value = []
     } finally {
       storageClassLoading.value = false

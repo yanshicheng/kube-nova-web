@@ -1,5 +1,5 @@
 <template>
-  <div class="node-page">
+  <div class="node-page" v-loading="initialLoading" element-loading-text="加载中...">
     <ElCard v-show="showSearchBar" class="search-card" shadow="never">
       <NodeSearch
         v-model="searchForm"
@@ -30,7 +30,7 @@
               clearable
               style="width: 200px"
               @change="handleClusterChange"
-              :disabled="loading || operationLoading"
+              :disabled="loading || operationLoading || initialLoading"
             >
               <ElOption
                 v-for="cluster in clusters"
@@ -49,7 +49,11 @@
                 </div>
               </ElOption>
             </ElSelect>
-            <ElRadioGroup v-model="viewMode" @change="handleViewModeChange" :disabled="loading">
+            <ElRadioGroup
+              v-model="viewMode"
+              @change="handleViewModeChange"
+              :disabled="loading || initialLoading"
+            >
               <ElRadioButton value="card"
                 ><ElIcon><Grid /></ElIcon>卡片视图</ElRadioButton
               >
@@ -62,7 +66,7 @@
         </template>
       </ArtTableHeader>
 
-      <div v-if="!selectedClusterId" class="empty-state">
+      <div v-if="!selectedClusterId && !initialLoading" class="empty-state">
         <ElEmpty description="">
           <template #image
             ><ElIcon :size="100" color="#c0c4cc"><Select /></ElIcon
@@ -83,7 +87,11 @@
         </ElEmpty>
       </div>
 
-      <div v-else-if="viewMode === 'card'" class="card-container" v-loading="operationLoading">
+      <div
+        v-else-if="viewMode === 'card' && selectedClusterId"
+        class="card-container"
+        v-loading="operationLoading"
+      >
         <div v-if="loading" class="loading-container">
           <ElSkeleton v-for="i in 6" :key="i" animated style="width: 100%">
             <template #template>
@@ -110,7 +118,7 @@
         <ElEmpty v-else description="暂无节点数据" />
       </div>
 
-      <div v-else v-loading="operationLoading">
+      <div v-else-if="viewMode === 'table' && selectedClusterId" v-loading="operationLoading">
         <ArtTable
           :loading="loading"
           :data="displayData"
@@ -175,14 +183,40 @@
 
   defineOptions({ name: 'ClusterNode' })
 
+  const STORAGE_KEY_CLUSTER = 'cluster-node-selected-cluster'
+  const STORAGE_KEY_VIEW_MODE = 'cluster-node-view-mode'
+
+  function loadFromStorage(key: string): string | null {
+    try {
+      return localStorage.getItem(key) || null
+    } catch {
+      return null
+    }
+  }
+
+  function saveToStorage(key: string, value: string | number | null) {
+    try {
+      if (value !== null && value !== undefined) {
+        localStorage.setItem(key, String(value))
+      } else {
+        localStorage.removeItem(key)
+      }
+    } catch {
+      // 静默处理
+    }
+  }
+
   const router = useRouter()
   const route = useRoute()
   const { loading, showSearchBar, operationLoading, createTableColumns } = useNodeTableConfig()
 
-  const viewMode = ref<'card' | 'table'>('card')
+  const viewMode = ref<'card' | 'table'>(
+    (loadFromStorage(STORAGE_KEY_VIEW_MODE) as 'card' | 'table') || 'card'
+  )
   const selectedClusterId = ref<number | null>(null)
   const clusters = ref<Cluster[]>([])
   const clusterUuidMap = ref<Map<number, string>>(new Map())
+  const initialLoading = ref(true)
   const nodeData = ref<ClusterNodeInfo[]>([])
   const filteredData = ref<ClusterNodeInfo[]>([])
   const yamlDialogVisible = ref(false)
@@ -233,11 +267,28 @@
     'info'
 
   const getClusterList = async () => {
-    const response = await searchClusterApi({ pageSize: 100 })
-    clusters.value = response.items || []
-    if (clusters.value.length === 1) {
-      selectedClusterId.value = clusters.value[0].id
-      await getNodeData()
+    try {
+      initialLoading.value = true
+      const response = await searchClusterApi({ pageSize: 100 })
+      clusters.value = response.items || []
+
+      const savedClusterId = loadFromStorage(STORAGE_KEY_CLUSTER)
+      if (savedClusterId) {
+        const clusterId = Number(savedClusterId)
+        const cluster = clusters.value.find((c) => c.id === clusterId)
+        if (cluster) {
+          selectedClusterId.value = clusterId
+          await getNodeData()
+        } else {
+          saveToStorage(STORAGE_KEY_CLUSTER, null)
+        }
+      } else if (clusters.value.length === 1) {
+        selectedClusterId.value = clusters.value[0].id
+        saveToStorage(STORAGE_KEY_CLUSTER, clusters.value[0].id)
+        await getNodeData()
+      }
+    } finally {
+      initialLoading.value = false
     }
   }
 
@@ -248,18 +299,13 @@
       pagination.value.total = 0
       return
     }
+    loading.value = true
     try {
-      loading.value = true
       const clusterUuid = await getClusterUuid(selectedClusterId.value)
       const params: SearchClusterNodeRequest = { clusterUuid, page: 1, pageSize: 200 }
       const response = await getNodeListApi(params)
       nodeData.value = response.items || []
       applyFilters()
-    } catch (error) {
-      console.error('获取节点列表失败:', error)
-      nodeData.value = []
-      filteredData.value = []
-      pagination.value.total = 0
     } finally {
       loading.value = false
     }
@@ -286,6 +332,7 @@
   const handleClusterChange = () => {
     searchForm.value = { nodeName: '', nodeIp: '', nodeRole: '', nodeStatus: '' }
     pagination.value.current = 1
+    saveToStorage(STORAGE_KEY_CLUSTER, selectedClusterId.value)
     if (selectedClusterId.value) getNodeData()
   }
 
@@ -304,6 +351,7 @@
     pagination.value.size = viewMode.value === 'card' ? 12 : 20
     pagination.value.current = 1
     showSearchBar.value = viewMode.value === 'table'
+    saveToStorage(STORAGE_KEY_VIEW_MODE, viewMode.value)
   }
   const handleSizeChange = (size: number) => {
     pagination.value.size = size

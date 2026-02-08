@@ -3,9 +3,7 @@
     <!-- 页面头部 -->
     <div class="page-header">
       <div class="header-left">
-        <h1 class="page-title">
-          镜像仓库管理
-        </h1>
+        <h1 class="page-title"> 镜像仓库管理 </h1>
         <p class="page-description"
           >管理和配置容器镜像仓库,支持 Harbor、Docker Registry 等多种类型</p
         >

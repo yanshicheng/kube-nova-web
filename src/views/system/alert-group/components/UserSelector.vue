@@ -69,8 +69,6 @@
 
       hasMore.value = (res.total || 0) > page * pageSize.value
       currentPage.value = page
-    } catch (error) {
-      console.error('加载用户列表失败', error)
     } finally {
       loading.value = false
     }

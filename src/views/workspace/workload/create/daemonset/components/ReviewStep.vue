@@ -1,18 +1,7 @@
 <template>
   <div class="review-step">
-    <div class="review-actions">
-      <ElButton @click="activeView = 'summary'" :type="activeView === 'summary' ? 'primary' : ''">
-        <FileText :size="16" />
-        配置汇总
-      </ElButton>
-      <ElButton @click="activeView = 'yaml'" :type="activeView === 'yaml' ? 'primary' : ''">
-        <Code :size="16" />
-        YAML预览
-      </ElButton>
-    </div>
-
     <!-- 配置汇总视图 -->
-    <div v-show="activeView === 'summary'" class="config-summary">
+    <div class="config-summary">
       <!-- 元数据信息 -->
       <ElCard class="summary-card">
         <template #header>
@@ -69,10 +58,7 @@
               {{ strategyType }}
             </ElTag>
           </ElDescriptionsItem>
-          <ElDescriptionsItem
-            v-if="strategyType === 'RollingUpdate'"
-            label="最大不可用"
-          >
+          <ElDescriptionsItem v-if="strategyType === 'RollingUpdate'" label="最大不可用">
             {{ daemonSetStore.updateStrategy.rollingUpdate?.maxUnavailable || 1 }}
           </ElDescriptionsItem>
           <ElDescriptionsItem label="保留历史版本">
@@ -240,303 +226,353 @@
         </ElDescriptions>
       </ElCard>
     </div>
-
-    <!-- YAML 预览视图 -->
-    <div v-show="activeView === 'yaml'" class="yaml-preview">
-      <ElCard>
-        <template #header>
-          <div class="yaml-header">
-            <div class="header-left">
-              <FileCode :size="18" />
-              <span>完整 YAML 配置</span>
-            </div>
-            <ElButton size="small" @click="copyYaml" :icon="Copy">复制</ElButton>
-          </div>
-        </template>
-        <pre class="yaml-content">{{ yamlPreview }}</pre>
-      </ElCard>
-    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
-import {
-  FileText,
-  Code,
-  Info,
-  Copy,
-  Box,
-  HardDrive,
-  Package,
-  FileCode,
-  Cpu,
-  Layers
-} from 'lucide-vue-next'
-import yaml from 'js-yaml'
-import type { V1Volume } from '@kubernetes/client-node'
+  import { ref, computed, onMounted } from 'vue'
+  import { Info, Box, HardDrive, Package, Layers } from 'lucide-vue-next'
+  import type { V1Volume } from '@kubernetes/client-node'
 
-// 导入 Store
-import { useMetadataStore, useContainersStore, useVolumesStore } from '@/store/workload'
-import { useDaemonSetStore } from '@/store/workload/daemonset'
+  // 导入 Store
+  import { useMetadataStore, useContainersStore, useVolumesStore } from '@/store/workload'
+  import { useDaemonSetStore } from '@/store/workload/daemonset'
 
-// Props
-interface Props {
-  mode?: string
-}
-
-defineProps<Props>()
-
-// Emits
-const emit = defineEmits<{
-  validate: [result: { valid: boolean; errors: string[]; warnings: string[] }]
-}>()
-
-// Store
-const metadataStore = useMetadataStore()
-const containersStore = useContainersStore()
-const volumesStore = useVolumesStore()
-const daemonSetStore = useDaemonSetStore()
-
-// 状态
-const activeView = ref<'summary' | 'yaml'>('summary')
-const validationWarnings = ref<string[]>([])
-
-// DaemonSet 名称
-const daemonSetName = computed(() => {
-  return `${metadataStore.metadata.nameEn}-${metadataStore.metadata.version}`
-})
-
-// 更新策略类型
-const strategyType = computed(() => {
-  return daemonSetStore.updateStrategy.type || 'RollingUpdate'
-})
-
-// 容器数量
-const containerCount = computed(() => {
-  return containersStore.initContainers.length + containersStore.mainContainers.length
-})
-
-// 存储卷数量
-const volumeCount = computed(() => {
-  return volumesStore.volumes.length
-})
-
-// 是否有存储卷
-const hasVolumes = computed(() => {
-  return volumeCount.value > 0
-})
-
-// 卷类型映射
-const volumeTypeMap: Record<string, string> = {
-  emptyDir: 'EmptyDir',
-  persistentVolumeClaim: 'PVC',
-  hostPath: 'HostPath',
-  configMap: 'ConfigMap',
-  secret: 'Secret',
-  nfs: 'NFS'
-}
-
-// 获取存储卷类型
-function getVolumeType(volume: V1Volume): string {
-  for (const [key, label] of Object.entries(volumeTypeMap)) {
-    if (volume[key as keyof V1Volume]) return label
+  // Props
+  interface Props {
+    mode?: string
   }
-  return '其他'
-}
 
-// 获取存储卷配置
-function getVolumeConfig(volume: V1Volume): string {
-  if (volume.emptyDir) {
-    const medium = volume.emptyDir.medium || '磁盘'
-    const sizeLimit = volume.emptyDir.sizeLimit || '无限制'
-    return `介质: ${medium}, 大小限制: ${sizeLimit}`
-  }
-  if (volume.persistentVolumeClaim) {
-    return `Claim: ${volume.persistentVolumeClaim.claimName}${volume.persistentVolumeClaim.readOnly ? ' (只读)' : ''}`
-  }
-  if (volume.hostPath) {
-    return `主机路径: ${volume.hostPath.path}`
-  }
-  if (volume.configMap) {
-    return `ConfigMap: ${volume.configMap.name}`
-  }
-  if (volume.secret) {
-    return `Secret: ${volume.secret.secretName}`
-  }
-  if (volume.nfs) {
-    return `NFS: ${volume.nfs.server}:${volume.nfs.path}`
-  }
-  return '-'
-}
+  defineProps<Props>()
 
-// 计算每节点资源
-const calculatePerNodeResources = (field: string) => {
-  const containers = [...containersStore.mainContainers, ...containersStore.initContainers]
+  // Emits
+  const emit = defineEmits<{
+    validate: [result: { valid: boolean; errors: string[]; warnings: string[] }]
+  }>()
 
-  let total = 0
-  containers.forEach((container) => {
-    const value =
-      field === 'cpu-request'
-        ? container.resources?.requests?.cpu
-        : field === 'cpu-limit'
-          ? container.resources?.limits?.cpu
-          : field === 'memory-request'
-            ? container.resources?.requests?.memory
-            : container.resources?.limits?.memory
+  // Store
+  const metadataStore = useMetadataStore()
+  const containersStore = useContainersStore()
+  const volumesStore = useVolumesStore()
+  const daemonSetStore = useDaemonSetStore()
 
-    if (value) {
-      if (typeof value === 'string') {
-        if (field.startsWith('cpu')) {
-          if (value.endsWith('m')) {
-            total += parseFloat(value) / 1000
+  // 状态
+  const validationWarnings = ref<string[]>([])
+
+  // DaemonSet 名称
+  const daemonSetName = computed(() => {
+    return `${metadataStore.metadata.nameEn}-${metadataStore.metadata.version}`
+  })
+
+  // 更新策略类型
+  const strategyType = computed(() => {
+    return daemonSetStore.updateStrategy.type || 'RollingUpdate'
+  })
+
+  // 容器数量
+  const containerCount = computed(() => {
+    return containersStore.initContainers.length + containersStore.mainContainers.length
+  })
+
+  // 存储卷数量
+  const volumeCount = computed(() => {
+    return volumesStore.volumes.length
+  })
+
+  // 是否有存储卷
+  const hasVolumes = computed(() => {
+    return volumeCount.value > 0
+  })
+
+  // 卷类型映射
+  const volumeTypeMap: Record<string, string> = {
+    emptyDir: 'EmptyDir',
+    persistentVolumeClaim: 'PVC',
+    hostPath: 'HostPath',
+    configMap: 'ConfigMap',
+    secret: 'Secret',
+    nfs: 'NFS'
+  }
+
+  // 获取存储卷类型
+  function getVolumeType(volume: V1Volume): string {
+    for (const [key, label] of Object.entries(volumeTypeMap)) {
+      if (volume[key as keyof V1Volume]) return label
+    }
+    return '其他'
+  }
+
+  // 获取存储卷配置
+  function getVolumeConfig(volume: V1Volume): string {
+    if (volume.emptyDir) {
+      const medium = volume.emptyDir.medium || '磁盘'
+      const sizeLimit = volume.emptyDir.sizeLimit || '无限制'
+      return `介质: ${medium}, 大小限制: ${sizeLimit}`
+    }
+    if (volume.persistentVolumeClaim) {
+      return `Claim: ${volume.persistentVolumeClaim.claimName}${volume.persistentVolumeClaim.readOnly ? ' (只读)' : ''}`
+    }
+    if (volume.hostPath) {
+      return `主机路径: ${volume.hostPath.path}`
+    }
+    if (volume.configMap) {
+      return `ConfigMap: ${volume.configMap.name}`
+    }
+    if (volume.secret) {
+      return `Secret: ${volume.secret.secretName}`
+    }
+    if (volume.nfs) {
+      return `NFS: ${volume.nfs.server}:${volume.nfs.path}`
+    }
+    return '-'
+  }
+
+  // 计算每节点资源
+  const calculatePerNodeResources = (field: string) => {
+    const containers = [...containersStore.mainContainers, ...containersStore.initContainers]
+
+    let total = 0
+    containers.forEach((container) => {
+      const value =
+        field === 'cpu-request'
+          ? container.resources?.requests?.cpu
+          : field === 'cpu-limit'
+            ? container.resources?.limits?.cpu
+            : field === 'memory-request'
+              ? container.resources?.requests?.memory
+              : container.resources?.limits?.memory
+
+      if (value) {
+        if (typeof value === 'string') {
+          if (field.startsWith('cpu')) {
+            if (value.endsWith('m')) {
+              total += parseFloat(value) / 1000
+            } else {
+              total += parseFloat(value)
+            }
           } else {
-            total += parseFloat(value)
+            if (value.endsWith('Mi')) {
+              total += parseFloat(value)
+            } else if (value.endsWith('Gi')) {
+              total += parseFloat(value) * 1024
+            } else if (value.endsWith('Ki')) {
+              total += parseFloat(value) / 1024
+            }
           }
-        } else {
-          if (value.endsWith('Mi')) {
-            total += parseFloat(value)
-          } else if (value.endsWith('Gi')) {
-            total += parseFloat(value) * 1024
-          } else if (value.endsWith('Ki')) {
-            total += parseFloat(value) / 1024
+        }
+      }
+    })
+
+    return total
+  }
+
+  const perNodeCpuRequest = computed(() => {
+    const total = calculatePerNodeResources('cpu-request')
+    return total > 0 ? `${total.toFixed(2)} Core` : '-'
+  })
+
+  const perNodeCpuLimit = computed(() => {
+    const total = calculatePerNodeResources('cpu-limit')
+    return total > 0 ? `${total.toFixed(2)} Core` : '-'
+  })
+
+  const perNodeMemoryRequest = computed(() => {
+    const total = calculatePerNodeResources('memory-request')
+    return total > 0 ? `${total.toFixed(0)} Mi` : '-'
+  })
+
+  const perNodeMemoryLimit = computed(() => {
+    const total = calculatePerNodeResources('memory-limit')
+    return total > 0 ? `${total.toFixed(0)} Mi` : '-'
+  })
+
+  // YAML 预览
+  const yamlPreview = computed(() => {
+    try {
+      const daemonSet = {
+        apiVersion: 'apps/v1',
+        kind: 'DaemonSet',
+        metadata: {
+          name: daemonSetName.value,
+          namespace: metadataStore.namespace
+        },
+        spec: {
+          updateStrategy: daemonSetStore.updateStrategy
+        }
+      }
+
+      return yaml.dump(daemonSet, {
+        indent: 2,
+        lineWidth: -1,
+        noRefs: true,
+        sortKeys: false
+      })
+    } catch (error) {
+      return '# YAML 生成失败'
+    }
+  })
+
+  // 复制 YAML
+  const copyYaml = async () => {
+    try {
+      await navigator.clipboard.writeText(yamlPreview.value)
+      ElMessage.success('YAML 已复制到剪贴板')
+    } catch (error) {}
+  }
+
+  // 验证
+  function validate() {
+    const errors: string[] = []
+    const warnings: string[] = []
+
+    if (!metadataStore.metadata.nameCn) {
+      errors.push('缺少中文名称')
+    }
+    if (!metadataStore.metadata.nameEn) {
+      errors.push('缺少英文名称')
+    }
+    if (!metadataStore.metadata.version) {
+      errors.push('缺少版本号')
+    }
+    if (containersStore.mainContainers.length === 0) {
+      errors.push('至少需要一个主容器')
+    }
+
+    if (!metadataStore.metadata.desc) {
+      warnings.push('建议填写描述信息')
+    }
+
+    validationWarnings.value = warnings
+
+    emit('validate', {
+      valid: errors.length === 0,
+      errors,
+      warnings
+    })
+
+    return errors.length === 0
+  }
+
+  // 挂载时验证
+  onMounted(() => {
+    validate()
+  })
+
+  // 导出
+  defineExpose({
+    validate
+  })
+</script>
+
+<style lang="scss" scoped>
+  .review-step {
+    .review-actions {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+      padding: 16px;
+      background: #f5f7fa;
+      border-radius: 8px;
+
+      .el-button {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+    }
+
+    .config-summary {
+      .summary-card {
+        margin-bottom: 16px;
+
+        &:last-child {
+          margin-bottom: 0;
+        }
+
+        .card-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+
+          .header-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+            font-size: 16px;
+          }
+        }
+
+        ::v-deep(.desc-label) {
+          font-weight: 500;
+          background: #fafafa;
+        }
+      }
+
+      .container-section {
+        .section-title {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          margin-bottom: 16px;
+          font-size: 15px;
+          font-weight: 600;
+          color: #303133;
+        }
+
+        .containers-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+          gap: 16px;
+
+          .container-card {
+            background: #f5f7fa;
+            border: 1px solid #e4e7ed;
+            border-radius: 8px;
+            padding: 16px;
+
+            .container-header {
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              margin-bottom: 12px;
+              padding-bottom: 12px;
+              border-bottom: 1px solid #e4e7ed;
+            }
+
+            .container-details {
+              .detail-row {
+                display: flex;
+                margin-bottom: 8px;
+                font-size: 13px;
+
+                &:last-child {
+                  margin-bottom: 0;
+                }
+
+                label {
+                  min-width: 70px;
+                  color: #909399;
+                  font-weight: 500;
+                }
+
+                .detail-value {
+                  flex: 1;
+                  color: #606266;
+                  word-break: break-all;
+                  line-height: 1.5;
+                }
+              }
+            }
           }
         }
       }
     }
-  })
 
-  return total
-}
-
-const perNodeCpuRequest = computed(() => {
-  const total = calculatePerNodeResources('cpu-request')
-  return total > 0 ? `${total.toFixed(2)} Core` : '-'
-})
-
-const perNodeCpuLimit = computed(() => {
-  const total = calculatePerNodeResources('cpu-limit')
-  return total > 0 ? `${total.toFixed(2)} Core` : '-'
-})
-
-const perNodeMemoryRequest = computed(() => {
-  const total = calculatePerNodeResources('memory-request')
-  return total > 0 ? `${total.toFixed(0)} Mi` : '-'
-})
-
-const perNodeMemoryLimit = computed(() => {
-  const total = calculatePerNodeResources('memory-limit')
-  return total > 0 ? `${total.toFixed(0)} Mi` : '-'
-})
-
-// YAML 预览
-const yamlPreview = computed(() => {
-  try {
-    const daemonSet = {
-      apiVersion: 'apps/v1',
-      kind: 'DaemonSet',
-      metadata: {
-        name: daemonSetName.value,
-        namespace: metadataStore.namespace
-      },
-      spec: {
-        updateStrategy: daemonSetStore.updateStrategy
-      }
-    }
-
-    return yaml.dump(daemonSet, {
-      indent: 2,
-      lineWidth: -1,
-      noRefs: true,
-      sortKeys: false
-    })
-  } catch (error) {
-    return '# YAML 生成失败'
-  }
-})
-
-// 复制 YAML
-const copyYaml = async () => {
-  try {
-    await navigator.clipboard.writeText(yamlPreview.value)
-    ElMessage.success('YAML 已复制到剪贴板')
-  } catch (error) {
-  }
-}
-
-// 验证
-function validate() {
-  const errors: string[] = []
-  const warnings: string[] = []
-
-  if (!metadataStore.metadata.nameCn) {
-    errors.push('缺少中文名称')
-  }
-  if (!metadataStore.metadata.nameEn) {
-    errors.push('缺少英文名称')
-  }
-  if (!metadataStore.metadata.version) {
-    errors.push('缺少版本号')
-  }
-  if (containersStore.mainContainers.length === 0) {
-    errors.push('至少需要一个主容器')
-  }
-
-  if (!metadataStore.metadata.desc) {
-    warnings.push('建议填写描述信息')
-  }
-
-  validationWarnings.value = warnings
-
-  emit('validate', {
-    valid: errors.length === 0,
-    errors,
-    warnings
-  })
-
-  return errors.length === 0
-}
-
-// 挂载时验证
-onMounted(() => {
-  validate()
-})
-
-// 导出
-defineExpose({
-  validate
-})
-</script>
-
-<style lang="scss" scoped>
-.review-step {
-  .review-actions {
-    display: flex;
-    gap: 12px;
-    margin-bottom: 20px;
-    padding: 16px;
-    background: #f5f7fa;
-    border-radius: 8px;
-
-    .el-button {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-    }
-  }
-
-  .config-summary {
-    .summary-card {
-      margin-bottom: 16px;
-
-      &:last-child {
-        margin-bottom: 0;
-      }
-
-      .card-header {
+    .yaml-preview {
+      .yaml-header {
         display: flex;
         justify-content: space-between;
         align-items: center;
@@ -550,99 +586,18 @@ defineExpose({
         }
       }
 
-      ::v-deep(.desc-label) {
-        font-weight: 500;
-        background: #fafafa;
-      }
-    }
-
-    .container-section {
-      .section-title {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-bottom: 16px;
-        font-size: 15px;
-        font-weight: 600;
-        color: #303133;
-      }
-
-      .containers-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-        gap: 16px;
-
-        .container-card {
-          background: #f5f7fa;
-          border: 1px solid #e4e7ed;
-          border-radius: 8px;
-          padding: 16px;
-
-          .container-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 12px;
-            padding-bottom: 12px;
-            border-bottom: 1px solid #e4e7ed;
-          }
-
-          .container-details {
-            .detail-row {
-              display: flex;
-              margin-bottom: 8px;
-              font-size: 13px;
-
-              &:last-child {
-                margin-bottom: 0;
-              }
-
-              label {
-                min-width: 70px;
-                color: #909399;
-                font-weight: 500;
-              }
-
-              .detail-value {
-                flex: 1;
-                color: #606266;
-                word-break: break-all;
-                line-height: 1.5;
-              }
-            }
-          }
-        }
+      .yaml-content {
+        margin: 0;
+        padding: 16px;
+        background: #282c34;
+        color: #abb2bf;
+        border-radius: 4px;
+        font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
+        font-size: 13px;
+        line-height: 1.6;
+        overflow-x: auto;
+        max-height: 600px;
       }
     }
   }
-
-  .yaml-preview {
-    .yaml-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-
-      .header-left {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-weight: 600;
-        font-size: 16px;
-      }
-    }
-
-    .yaml-content {
-      margin: 0;
-      padding: 16px;
-      background: #282c34;
-      color: #abb2bf;
-      border-radius: 4px;
-      font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
-      font-size: 13px;
-      line-height: 1.6;
-      overflow-x: auto;
-      max-height: 600px;
-    }
-  }
-}
 </style>

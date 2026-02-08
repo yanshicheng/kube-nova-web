@@ -1298,7 +1298,6 @@
       console.log('✅ loadNodes: 加载成功，节点数量:', availableNodes.value.length)
     } catch (error) {
       console.error('❌ loadNodes: 加载节点列表失败:', error)
-      ElMessage.error('加载节点列表失败')
       availableNodes.value = []
     } finally {
       loadingNodes.value = false
@@ -1420,7 +1419,6 @@
       nodeLabelsFromSelected.value = labels || []
     } catch (error) {
       console.error('加载节点标签失败:', error)
-      ElMessage.error('加载节点标签失败')
       nodeLabelsFromSelected.value = []
     } finally {
       loadingNodeLabels.value = false
@@ -1702,7 +1700,6 @@
       nodeTaintsFromSelected.value = taints || []
     } catch (error) {
       console.error('加载节点污点失败:', error)
-      ElMessage.error('加载节点污点失败')
       nodeTaintsFromSelected.value = []
     } finally {
       loadingNodeTaints.value = false

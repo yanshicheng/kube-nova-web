@@ -155,7 +155,6 @@
     const projectId = Number(route.query.appProjectId) || 0
     const ns = String(route.query.namespace || '')
 
-
     if (!clusterId || !uuid || !spaceId || !projectId || !ns) {
       console.error(
         '缺少必要参数，请检查 resourceClusterId, clusterUuid, workspaceId, appProjectId, namespace'
@@ -186,8 +185,6 @@
       return
     }
 
-    loading.value = true
-
     // 跳转到对应的创建页面（携带所有必要参数）
     router.push({
       name: resource.routeName,
@@ -207,6 +204,10 @@
   }
 
   onMounted(() => {
+    // 页面挂载时重置加载状态
+    loading.value = false
+    selectedType.value = ''
+
     const paramsValid = validateAndInitParams()
     if (!paramsValid) {
       setTimeout(() => {

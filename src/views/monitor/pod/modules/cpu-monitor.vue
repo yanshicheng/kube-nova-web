@@ -192,7 +192,6 @@
         padding: [12, 16],
         formatter: (params: any) => {
           if (!Array.isArray(params)) return ''
-          // 🔥 使用 smartFormatTime 正确格式化时间
           let result = `<div style="font-weight: 600; margin-bottom: 8px; font-size: 13px;">${smartFormatTime(params[0].value[0])}</div>`
           params.forEach((item: any) => {
             const value =

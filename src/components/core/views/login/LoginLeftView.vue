@@ -7,7 +7,7 @@
     </div>
 
     <div class="left-img" v-if="!hideContent">
-      <ThemeSvg :src="kubeNovaIcon" size="100%" />
+      <img :src="kubeNovaImage" alt="Kube Nova" class="kube-nova-img" />
     </div>
 
     <div class="text-wrap" v-if="!hideContent">
@@ -18,8 +18,14 @@
     <!-- 几何装饰元素 -->
     <div class="geometric-decorations" v-if="!hideContent">
       <!-- 基础几何形状 -->
-      <div class="geo-element circle-outline animate-fade-in-up" style="animation-delay: 0.1s"></div>
-      <div class="geo-element square-rotated animate-fade-in-left" style="animation-delay: 0.2s"></div>
+      <div
+        class="geo-element circle-outline animate-fade-in-up"
+        style="animation-delay: 0.1s"
+      ></div>
+      <div
+        class="geo-element square-rotated animate-fade-in-left"
+        style="animation-delay: 0.2s"
+      ></div>
       <div class="geo-element circle-small animate-fade-in-up" style="animation-delay: 0.3s"></div>
 
       <!-- 太阳/月亮切换 -->
@@ -39,9 +45,18 @@
 
       <!-- 叠加方块组 -->
       <div class="squares-group">
-        <i class="geo-element square square-blue animate-fade-in-left" style="animation-delay: 0.3s"></i>
-        <i class="geo-element square square-cyan animate-fade-in-left" style="animation-delay: 0.5s"></i>
-        <i class="geo-element square square-purple animate-fade-in-left" style="animation-delay: 0.7s"></i>
+        <i
+          class="geo-element square square-blue animate-fade-in-left"
+          style="animation-delay: 0.3s"
+        ></i>
+        <i
+          class="geo-element square square-cyan animate-fade-in-left"
+          style="animation-delay: 0.5s"
+        ></i>
+        <i
+          class="geo-element square square-purple animate-fade-in-left"
+          style="animation-delay: 0.7s"
+        ></i>
       </div>
     </div>
   </div>
@@ -49,7 +64,7 @@
 
 <script setup lang="ts">
   import AppConfig from '@/config'
-  import kubeNovaIcon from '@imgs/svg/kube_nova.svg'
+  import kubeNovaImage from '@/assets/images/login/kube-nova.png'
   import { themeAnimation } from '@/utils/ui/animation'
 
   defineProps<{
@@ -98,13 +113,16 @@
       max-width: 800px;
       margin: auto;
       animation: slideInLeft 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+      display: flex;
+      align-items: center;
+      justify-content: center;
 
-      :deep(svg) {
+      .kube-nova-img {
         width: 100%;
-        height: 100%;
-        shape-rendering: geometricPrecision;
-        image-rendering: -webkit-optimize-contrast;
-        image-rendering: crisp-edges;
+        height: auto;
+        max-height: 100%;
+        object-fit: contain;
+        border-radius: 16px;
         filter: drop-shadow(0 12px 32px rgba(50, 108, 229, 0.18));
       }
     }
@@ -211,11 +229,23 @@
         }
       }
 
-      .animate-fade-in-up { animation-name: fadeInUp; }
-      .animate-fade-in-down { animation-name: fadeInDown; }
-      .animate-fade-in-left { animation-name: fadeInLeft; }
-      .animate-scale-in { animation-name: scaleIn; animation-duration: 1.2s; }
-      .animate-bounce-in { animation-name: bounceIn; animation-duration: 0.6s; }
+      .animate-fade-in-up {
+        animation-name: fadeInUp;
+      }
+      .animate-fade-in-down {
+        animation-name: fadeInDown;
+      }
+      .animate-fade-in-left {
+        animation-name: fadeInLeft;
+      }
+      .animate-scale-in {
+        animation-name: scaleIn;
+        animation-duration: 1.2s;
+      }
+      .animate-bounce-in {
+        animation-name: bounceIn;
+        animation-duration: 0.6s;
+      }
 
       // 基础几何形状
       .circle-outline {
@@ -273,7 +303,9 @@
 
         &:hover {
           box-shadow: 0 0 36px #fffc00;
-          &::after { opacity: 1; }
+          &::after {
+            opacity: 1;
+          }
         }
       }
 
@@ -381,8 +413,12 @@
 
       .text-wrap {
         bottom: 50px;
-        h1 { font-size: 24px; }
-        p { font-size: 14px; }
+        h1 {
+          font-size: 24px;
+        }
+        p {
+          font-size: 14px;
+        }
       }
     }
 
@@ -463,8 +499,12 @@
         &:hover {
           background-color: transparent;
           box-shadow: 0 40px 25px #ddd inset;
-          &::before { left: 18px; }
-          &::after { opacity: 0; }
+          &::before {
+            left: 18px;
+          }
+          &::after {
+            opacity: 0;
+          }
         }
       }
 

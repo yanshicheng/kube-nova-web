@@ -3,6 +3,7 @@ import { ElTag } from 'element-plus'
 import ArtButtonMore from '@/components/core/forms/art-button-more/index.vue'
 import { ButtonMoreItem } from '@/components/core/forms/art-button-more/index.vue'
 import type { ServiceListItem } from '@/api'
+import { formatK8sAge } from '../../utils/format'
 
 export function useServiceTableConfig() {
   const loading = ref(true)
@@ -85,9 +86,14 @@ export function useServiceTableConfig() {
       },
       {
         prop: 'age',
-        label: '创建时间',
-        minWidth: 150,
-        visible: true
+        label: '运行时长',
+        width: 140,
+        align: 'center' as const,
+        visible: true,
+        formatter: (row: Record<string, any>) => {
+          const serviceRow = row as ServiceListItem
+          return formatK8sAge(serviceRow.age)
+        }
       },
       {
         prop: 'operation',

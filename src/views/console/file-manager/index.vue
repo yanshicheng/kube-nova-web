@@ -526,7 +526,6 @@
 
       return true
     } catch (error) {
-      console.error('加载容器列表失败:', error)
       return false
     } finally {
       loadingContainers.value = false
@@ -564,7 +563,6 @@
       ElMessage.success('连接成功')
       await loadFiles()
     } catch (error: any) {
-      console.error('连接失败:', error)
       errorMessage.value = error.message || '连接失败，请检查参数'
     } finally {
       isConnecting.value = false
@@ -593,7 +591,6 @@
       })
       files.value = response.files || []
     } catch (error) {
-      console.error('加载文件列表失败:', error)
       files.value = []
     } finally {
       loading.value = false
@@ -705,7 +702,6 @@
         })
         fileSize = stats.size
       } catch (error) {
-        console.error('获取文件信息失败:', error)
         fileSize = 0
       }
     }
@@ -753,11 +749,7 @@
       if (selectedFiles.value.some((f) => f.path === file.path)) {
         selectedFiles.value = []
       }
-    } catch (error: any) {
-      if (error !== 'cancel') {
-        console.error('删除失败:', error)
-      }
-    }
+    } catch (error: any) {}
     hideContextMenu()
   }
 
@@ -807,9 +799,7 @@
       }
 
       await loadFiles()
-    } catch (error) {
-      console.error('粘贴失败:', error)
-    }
+    } catch (error) {}
     hideContextMenu()
   }
 

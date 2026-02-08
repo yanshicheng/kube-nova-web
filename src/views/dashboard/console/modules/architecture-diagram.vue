@@ -25,34 +25,13 @@
       <svg class="connections-svg" :style="{ display: showConnections ? 'block' : 'none' }">
         <defs>
           <!-- 箭头标记 - 紫色系 -->
-          <marker
-            id="arrow-web"
-            markerWidth="8"
-            markerHeight="8"
-            refX="7"
-            refY="2.5"
-            orient="auto"
-          >
+          <marker id="arrow-web" markerWidth="8" markerHeight="8" refX="7" refY="2.5" orient="auto">
             <polygon points="0 0, 8 2.5, 0 5" fill="#8B5CF6" />
           </marker>
-          <marker
-            id="arrow-bff"
-            markerWidth="8"
-            markerHeight="8"
-            refX="7"
-            refY="2.5"
-            orient="auto"
-          >
+          <marker id="arrow-bff" markerWidth="8" markerHeight="8" refX="7" refY="2.5" orient="auto">
             <polygon points="0 0, 8 2.5, 0 5" fill="#667eea" />
           </marker>
-          <marker
-            id="arrow-rpc"
-            markerWidth="8"
-            markerHeight="8"
-            refX="7"
-            refY="2.5"
-            orient="auto"
-          >
+          <marker id="arrow-rpc" markerWidth="8" markerHeight="8" refX="7" refY="2.5" orient="auto">
             <polygon points="0 0, 8 2.5, 0 5" fill="#06b6d4" />
           </marker>
           <marker
@@ -332,12 +311,7 @@
         <div class="detail-section" v-if="currentNode.dependencies">
           <h4><ArtSvgIcon icon="ri:links-line" /> 依赖服务</h4>
           <div class="dep-tags">
-            <ElTag
-              v-for="dep in currentNode.dependencies"
-              :key="dep"
-              type="info"
-              effect="plain"
-            >
+            <ElTag v-for="dep in currentNode.dependencies" :key="dep" type="info" effect="plain">
               {{ dep }}
             </ElTag>
           </div>
@@ -907,7 +881,9 @@
                 border-radius: 16px;
                 padding: 2px;
                 background: linear-gradient(135deg, transparent, transparent);
-                -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+                -webkit-mask:
+                  linear-gradient(#fff 0 0) content-box,
+                  linear-gradient(#fff 0 0);
                 -webkit-mask-composite: xor;
                 mask-composite: exclude;
                 opacity: 0;
@@ -920,9 +896,9 @@
                 inset: 0;
                 border-radius: 16px;
                 background: radial-gradient(
-                    circle at top right,
-                    rgba(255, 255, 255, 0.8),
-                    transparent 60%
+                  circle at top right,
+                  rgba(255, 255, 255, 0.8),
+                  transparent 60%
                 );
                 opacity: 0;
                 transition: opacity 0.4s;

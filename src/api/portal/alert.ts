@@ -808,8 +808,6 @@ export const GroupTypeNames: Record<GroupType, string> = {
   [GroupType.DUTY]: '值班组'
 }
 
-
-
 // 定义基础路径
 const ALERT_INSTANCE_BASE_PATH = '/manager/v1/alert/instance'
 
@@ -1005,7 +1003,10 @@ export function formatAnnotations(annotationsJson: string): Record<string, strin
 /** 获取通知组ID列表 */
 export function getNotifiedGroupIds(notifiedGroups: string): number[] {
   if (!notifiedGroups) return []
-  return notifiedGroups.split(',').map(id => parseInt(id.trim())).filter(id => !isNaN(id))
+  return notifiedGroups
+    .split(',')
+    .map((id) => parseInt(id.trim()))
+    .filter((id) => !isNaN(id))
 }
 
 /** 格式化Unix时间戳为可读时间 */
@@ -1024,7 +1025,11 @@ export function formatTimestamp(timestamp: number): string {
 }
 
 /** 计算告警持续时间（从开始到现在或结束时间） */
-export function calculateAlertDuration(startsAt: number, endsAt?: number, resolvedAt?: number): number {
+export function calculateAlertDuration(
+  startsAt: number,
+  endsAt?: number,
+  resolvedAt?: number
+): number {
   const start = startsAt
   const end = resolvedAt || endsAt || Math.floor(Date.now() / 1000)
   return Math.max(0, end - start)

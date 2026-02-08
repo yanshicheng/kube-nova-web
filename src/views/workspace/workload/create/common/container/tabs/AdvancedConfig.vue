@@ -191,228 +191,228 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, nextTick } from 'vue'
-import { ElMessage } from 'element-plus'
-import {
-  Terminal,
-  FileWarning,
-  FileText,
-  ScrollText,
-  Maximize2,
-  Plus,
-  Trash2,
-  Zap,
-  Bug,
-  RotateCw,
-  XCircle
-} from 'lucide-vue-next'
-import { useContainersStore } from '@/store/workload'
-import type { V1ContainerResizePolicy } from '@kubernetes/client-node'
+  import { ref, watch, nextTick } from 'vue'
+  import { ElMessage } from 'element-plus'
+  import {
+    Terminal,
+    FileWarning,
+    FileText,
+    ScrollText,
+    Maximize2,
+    Plus,
+    Trash2,
+    Zap,
+    Bug,
+    RotateCw,
+    XCircle
+  } from 'lucide-vue-next'
+  import { useContainersStore } from '@/store/workload'
+  import type { V1ContainerResizePolicy } from '@kubernetes/client-node'
 
-const containersStore = useContainersStore()
+  const containersStore = useContainersStore()
 
-// 本地配置状态
-const localConfig = ref({
-  restartPolicy: '',
-  stdin: false,
-  stdinOnce: false,
-  tty: false,
-  terminationMessagePath: '/dev/termination-log',
-  terminationMessagePolicy: 'File',
-  resizePolicies: [] as V1ContainerResizePolicy[]
-})
+  // 本地配置状态
+  const localConfig = ref({
+    restartPolicy: '',
+    stdin: false,
+    stdinOnce: false,
+    tty: false,
+    terminationMessagePath: '/dev/termination-log',
+    terminationMessagePolicy: 'File',
+    resizePolicies: [] as V1ContainerResizePolicy[]
+  })
 
-// 容器类型
-const containerType = ref<'init' | 'main'>('main')
+  // 容器类型
+  const containerType = ref<'init' | 'main'>('main')
 
-// 监听选中容器变化
-watch(
-  () => containersStore.selectedContainer,
-  (newContainer) => {
-    if (newContainer) {
-      nextTick(() => {
-        // 更新容器类型
-        containerType.value = newContainer.type
+  // 监听选中容器变化
+  watch(
+    () => containersStore.selectedContainer,
+    (newContainer) => {
+      if (newContainer) {
+        nextTick(() => {
+          // 更新容器类型
+          containerType.value = newContainer.type
 
-        // 深拷贝容器配置到本地状态
-        localConfig.value = {
-          restartPolicy: newContainer.restartPolicy || '',
-          stdin: newContainer.stdin || false,
-          stdinOnce: newContainer.stdinOnce || false,
-          tty: newContainer.tty || false,
-          terminationMessagePath: newContainer.terminationMessagePath || '/dev/termination-log',
-          terminationMessagePolicy: newContainer.terminationMessagePolicy || 'File',
-          resizePolicies: newContainer.resizePolicy
-            ? JSON.parse(JSON.stringify(newContainer.resizePolicy))
-            : []
-        }
-      })
-    }
-  },
-  { immediate: true, deep: true }
-)
-
-// 发送更新到 store
-function emitUpdate() {
-  const container = containersStore.selectedContainer
-  if (!container) return
-
-  const updates: any = {
-    stdin: localConfig.value.stdin || undefined,
-    stdinOnce: localConfig.value.stdinOnce || undefined,
-    tty: localConfig.value.tty || undefined,
-    terminationMessagePath: localConfig.value.terminationMessagePath,
-    terminationMessagePolicy: localConfig.value.terminationMessagePolicy,
-    resizePolicy:
-      localConfig.value.resizePolicies.length > 0 ? localConfig.value.resizePolicies : undefined
-  }
-
-  // Init 容器特有的重启策略
-  if (containerType.value === 'init') {
-    updates.restartPolicy = localConfig.value.restartPolicy || undefined
-  }
-
-  containersStore.updateContainer(container.id, updates)
-}
-
-// 添加资源调整策略
-const addResizePolicy = () => {
-  localConfig.value.resizePolicies.push({ resourceName: 'cpu', restartPolicy: 'NotRequired' })
-  emitUpdate()
-}
-
-// 删除资源调整策略
-const removeResizePolicy = (index: number) => {
-  localConfig.value.resizePolicies.splice(index, 1)
-  emitUpdate()
-}
-
-// 恢复默认配置
-const applyDefaultTemplate = () => {
-  localConfig.value.restartPolicy = ''
-  localConfig.value.stdin = false
-  localConfig.value.stdinOnce = false
-  localConfig.value.tty = false
-  localConfig.value.terminationMessagePath = '/dev/termination-log'
-  localConfig.value.terminationMessagePolicy = 'File'
-  localConfig.value.resizePolicies = []
-  emitUpdate()
-  ElMessage.success('已恢复 K8s 默认配置')
-}
-
-// 应用模板
-const applyTemplate = (template: string) => {
-  switch (template) {
-    case 'interactive':
-      localConfig.value.stdin = true
-      localConfig.value.tty = true
-      ElMessage.success('已应用交互式容器模板')
-      break
-    case 'debug':
-      localConfig.value.stdin = true
-      localConfig.value.tty = true
-      localConfig.value.terminationMessagePolicy = 'FallbackToLogsOnError'
-      ElMessage.success('已应用调试模式模板')
-      break
-    case 'sidecar':
-      if (containerType.value === 'init') {
-        localConfig.value.restartPolicy = 'Always'
-        ElMessage.success('已应用 Sidecar 模式模板（Always 重启策略）')
+          // 深拷贝容器配置到本地状态
+          localConfig.value = {
+            restartPolicy: newContainer.restartPolicy || '',
+            stdin: newContainer.stdin || false,
+            stdinOnce: newContainer.stdinOnce || false,
+            tty: newContainer.tty || false,
+            terminationMessagePath: newContainer.terminationMessagePath || '/dev/termination-log',
+            terminationMessagePolicy: newContainer.terminationMessagePolicy || 'File',
+            resizePolicies: newContainer.resizePolicy
+              ? JSON.parse(JSON.stringify(newContainer.resizePolicy))
+              : []
+          }
+        })
       }
-      break
+    },
+    { immediate: true, deep: true }
+  )
+
+  // 发送更新到 store
+  function emitUpdate() {
+    const container = containersStore.selectedContainer
+    if (!container) return
+
+    const updates: any = {
+      stdin: localConfig.value.stdin || undefined,
+      stdinOnce: localConfig.value.stdinOnce || undefined,
+      tty: localConfig.value.tty || undefined,
+      terminationMessagePath: localConfig.value.terminationMessagePath,
+      terminationMessagePolicy: localConfig.value.terminationMessagePolicy,
+      resizePolicy:
+        localConfig.value.resizePolicies.length > 0 ? localConfig.value.resizePolicies : undefined
+    }
+
+    // Init 容器特有的重启策略
+    if (containerType.value === 'init') {
+      updates.restartPolicy = localConfig.value.restartPolicy || undefined
+    }
+
+    containersStore.updateContainer(container.id, updates)
   }
-  emitUpdate()
-}
+
+  // 添加资源调整策略
+  const addResizePolicy = () => {
+    localConfig.value.resizePolicies.push({ resourceName: 'cpu', restartPolicy: 'NotRequired' })
+    emitUpdate()
+  }
+
+  // 删除资源调整策略
+  const removeResizePolicy = (index: number) => {
+    localConfig.value.resizePolicies.splice(index, 1)
+    emitUpdate()
+  }
+
+  // 恢复默认配置
+  const applyDefaultTemplate = () => {
+    localConfig.value.restartPolicy = ''
+    localConfig.value.stdin = false
+    localConfig.value.stdinOnce = false
+    localConfig.value.tty = false
+    localConfig.value.terminationMessagePath = '/dev/termination-log'
+    localConfig.value.terminationMessagePolicy = 'File'
+    localConfig.value.resizePolicies = []
+    emitUpdate()
+    ElMessage.success('已恢复 K8s 默认配置')
+  }
+
+  // 应用模板
+  const applyTemplate = (template: string) => {
+    switch (template) {
+      case 'interactive':
+        localConfig.value.stdin = true
+        localConfig.value.tty = true
+        ElMessage.success('已应用交互式容器模板')
+        break
+      case 'debug':
+        localConfig.value.stdin = true
+        localConfig.value.tty = true
+        localConfig.value.terminationMessagePolicy = 'FallbackToLogsOnError'
+        ElMessage.success('已应用调试模式模板')
+        break
+      case 'sidecar':
+        if (containerType.value === 'init') {
+          localConfig.value.restartPolicy = 'Always'
+          ElMessage.success('已应用 Sidecar 模式模板（Always 重启策略）')
+        }
+        break
+    }
+    emitUpdate()
+  }
 </script>
 
 <style lang="scss" scoped>
-.advanced-config {
-  padding: var(--ct-spacing-lg, 16px) 0;
+  .advanced-config {
+    padding: var(--ct-spacing-lg, 16px) 0;
 
-  .quick-actions-bar {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 12px 16px;
-    margin-bottom: 20px;
-    background: #f5f7fa;
-    border: 1px solid #e4e7ed;
-    border-radius: 8px;
-
-    .actions-title {
+    .quick-actions-bar {
       display: flex;
       align-items: center;
-      gap: 6px;
-      font-size: 14px;
-      font-weight: 600;
-      color: #606266;
-      white-space: nowrap;
+      gap: 16px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      background: #f5f7fa;
+      border: 1px solid #e4e7ed;
+      border-radius: 8px;
 
-      :deep(svg) {
-        color: #409eff;
-      }
-    }
+      .actions-title {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 14px;
+        font-weight: 600;
+        color: #606266;
+        white-space: nowrap;
 
-    .actions-buttons {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex: 1;
-
-      .el-button {
         :deep(svg) {
-          margin-right: 4px;
+          color: #409eff;
+        }
+      }
+
+      .actions-buttons {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 1;
+
+        .el-button {
+          :deep(svg) {
+            margin-right: 4px;
+          }
         }
       }
     }
-  }
 
-  .ct-section {
-    margin-bottom: 24px;
-    padding: 16px;
-    background: #fafafa;
-    border-radius: 8px;
+    .ct-section {
+      margin-bottom: 24px;
+      padding: 16px;
+      background: #fafafa;
+      border-radius: 8px;
 
-    .ct-section-header {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 16px;
-      font-size: 14px;
-      font-weight: 600;
-      color: #303133;
-    }
-  }
-
-  .ct-field-hint {
-    font-size: 12px;
-    color: #909399;
-  }
-
-  .policy-desc {
-    margin-top: 8px;
-    font-size: 12px;
-    color: #606266;
-    line-height: 1.6;
-
-    p {
-      margin: 0;
-    }
-  }
-
-  .resize-policies {
-    .policy-header {
-      margin-bottom: 12px;
+      .ct-section-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 16px;
+        font-size: 14px;
+        font-weight: 600;
+        color: #303133;
+      }
     }
 
-    .policy-hint {
+    .ct-field-hint {
+      font-size: 12px;
+      color: #909399;
+    }
+
+    .policy-desc {
+      margin-top: 8px;
       font-size: 12px;
       color: #606266;
+      line-height: 1.6;
+
+      p {
+        margin: 0;
+      }
+    }
+
+    .resize-policies {
+      .policy-header {
+        margin-bottom: 12px;
+      }
+
+      .policy-hint {
+        font-size: 12px;
+        color: #606266;
+      }
+    }
+
+    ::v-deep(.el-form-item) {
+      margin-bottom: 16px;
     }
   }
-
-  ::v-deep(.el-form-item) {
-    margin-bottom: 16px;
-  }
-}
 </style>

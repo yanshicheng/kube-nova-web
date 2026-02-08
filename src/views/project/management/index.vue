@@ -145,7 +145,6 @@
 
   // 编辑项目
   const handleEditProject = (row: any) => {
-    // 🔥 新增：检查是否为系统项目
     if (row.isSystem === 1) {
       ElMessage.warning('系统项目不允许编辑')
       return
@@ -160,7 +159,6 @@
   const handleDeleteProject = async (id: number) => {
     if (submitLoading.value) return
 
-    // 🔥 新增：查找项目并检查是否为系统项目
     const project = data.value.find((item) => item.id === id)
     if (project && project.isSystem === 1) {
       ElMessage.warning('系统项目不允许删除')
@@ -184,7 +182,6 @@
       refreshData()
     } catch (error: any) {
       if (error !== 'cancel') {
-        console.error('删除失败:', error)
       }
     } finally {
       deleteLoadingMap.value[id] = false
@@ -213,7 +210,6 @@
       data.value = response.items || []
       pagination.value.total = response.total || 0
     } catch (error) {
-      console.error('获取项目数据失败:', error)
     } finally {
       loading.value = false
     }
@@ -263,7 +259,6 @@
     submitLoading.value = true
     try {
       if (formData.id) {
-        // 🔥 新增：编辑时再次检查是否为系统项目
         const project = data.value.find((item) => item.id === formData.id)
         if (project && project.isSystem === 1) {
           ElMessage.warning('系统项目不允许编辑')
@@ -279,7 +274,6 @@
       dialogVisible.value = false
       refreshData()
     } catch (error: any) {
-      console.error('提交失败:', error)
     } finally {
       submitLoading.value = false
     }
@@ -297,7 +291,6 @@
       memberDialogVisible.value = false
       refreshData()
     } catch (error: any) {
-      console.error('分配成员失败:', error)
     } finally {
       memberSubmitLoading.value = false
     }
@@ -322,7 +315,6 @@
       refreshData()
     } catch (error: any) {
       if (error !== 'cancel') {
-        console.error('同步全部数据失败:', error)
       }
     } finally {
       syncAllLoading.value = false

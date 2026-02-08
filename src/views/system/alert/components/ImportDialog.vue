@@ -144,8 +144,6 @@
         visible.value = false
         emit('success')
       }, 2000)
-    } catch (error: any) {
-      console.error('导入失败:', error)
     } finally {
       loading.value = false
     }

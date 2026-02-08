@@ -11,6 +11,7 @@
             :cluster="cluster"
             :workspace="workspace"
             :refresh-trigger="refreshTriggers.pods"
+            @refresh="handleSuccess"
           />
         </ElTabPane>
 
@@ -25,7 +26,6 @@
             :refresh-trigger="refreshTriggers.scale"
             @success="handleSuccess"
           />
-          <!-- 🔥 非stable版本显示提示 -->
           <div v-else-if="!isStableVersion" class="permission-tip">
             <ElEmpty description="当前版本无权限操作" :image-size="120">
               <template #description>
@@ -50,7 +50,6 @@
             :refresh-trigger="refreshTriggers.update"
             @success="handleSuccess"
           />
-          <!-- 🔥 非stable版本显示提示 -->
           <div v-else-if="!isStableVersion" class="permission-tip">
             <ElEmpty description="当前版本无权限操作" :image-size="120">
               <template #description>
@@ -69,12 +68,12 @@
           <AdvancedManagement
             v-if="loadedTabs.advanced && isStableVersion"
             :version="version"
+            :application="application"
             :cluster="cluster"
             :workspace="workspace"
             :refresh-trigger="refreshTriggers.advanced"
             @success="handleSuccess"
           />
-          <!-- 🔥 非stable版本显示提示 -->
           <div v-else-if="!isStableVersion" class="permission-tip">
             <ElEmpty description="当前版本无权限操作" :image-size="120">
               <template #description>
@@ -145,15 +144,12 @@
 
   const isInitialized = ref(false)
 
-  // 🔥 判断是否为 stable 版本
   const isStableVersion = computed(() => {
     return props.version.versionRole === 'stable'
   })
 
-  // 🔥 受限的 tabs（仅 stable 版本可访问）
   const restrictedTabs = ['scale', 'update', 'advanced']
 
-  // 🔥 获取版本角色提示信息
   const getVersionTipMessage = () => {
     const roleMessages: Record<string, string> = {
       primary: '当前为 Flagger 管理的金丝雀主版本，无法直接操作副本、更新和高级管理功能',
@@ -171,7 +167,6 @@
   const handleTabChange = (tabName: string) => {
     const tab = tabName as keyof typeof loadedTabs.value
 
-    // 🔥 移除点击检查逻辑，改为通过 v-if 控制内容显示
     // 标记为已加载（用于 v-if 懒加载）
     if (!loadedTabs.value[tab]) {
       loadedTabs.value[tab] = true

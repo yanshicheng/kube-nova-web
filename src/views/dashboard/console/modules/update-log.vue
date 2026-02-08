@@ -5,13 +5,13 @@
         <ArtSvgIcon icon="ri:file-list-3-line" class="title-icon" />
         更新日志
       </h3>
-      <ElSelect v-model="selectedVersion" placeholder="选择版本" size="small" class="version-select">
-        <ElOption
-          v-for="version in versions"
-          :key="version"
-          :label="version"
-          :value="version"
-        />
+      <ElSelect
+        v-model="selectedVersion"
+        placeholder="选择版本"
+        size="small"
+        class="version-select"
+      >
+        <ElOption v-for="version in versions" :key="version" :label="version" :value="version" />
       </ElSelect>
     </div>
 
@@ -292,16 +292,8 @@
         '支持集群认证和授权',
         '新增集群审计日志'
       ],
-      improvements: [
-        '优化 Go-Zero 微服务架构',
-        '改进 gRPC 通信性能',
-        '优化 Redis 缓存策略'
-      ],
-      bugfixes: [
-        '修复用户权限缓存问题',
-        '修复菜单权限树加载错误',
-        '修复 API 权限校验遗漏'
-      ],
+      improvements: ['优化 Go-Zero 微服务架构', '改进 gRPC 通信性能', '优化 Redis 缓存策略'],
+      bugfixes: ['修复用户权限缓存问题', '修复菜单权限树加载错误', '修复 API 权限校验遗漏'],
       docs: ['新增多集群接入文档', '新增 Harbor 集成指南'],
       stats: {
         commits: 142,

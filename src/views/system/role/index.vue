@@ -215,8 +215,6 @@
     } catch (error: any) {
       if (error !== 'cancel') {
         console.error('删除失败:', error)
-      } else {
-        ElMessage.info('已取消删除')
       }
     } finally {
       deleteLoadingMap.value[row.id] = false

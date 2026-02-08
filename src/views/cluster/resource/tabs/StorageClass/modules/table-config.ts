@@ -107,22 +107,9 @@ export function useStorageClassTableConfig() {
         visible: true,
         formatter: (row: StorageClassListItem) => {
           const info = getProvisionerInfo(row.provisioner)
-          return h('div', { class: 'provisioner-cell' }, [
-            h('span', {
-              class: 'provisioner-dot',
-              style: {
-                display: 'inline-block',
-                width: '8px',
-                height: '8px',
-                borderRadius: '50%',
-                backgroundColor: info.color,
-                marginRight: '8px'
-              }
-            }),
-            h(ElTooltip, { content: row.provisioner, placement: 'top' }, () =>
-              h('span', { class: 'provisioner-text' }, info.name)
-            )
-          ])
+          return h(ElTooltip, { content: row.provisioner, placement: 'top' }, () =>
+            h('span', { class: 'provisioner-text' }, info.name)
+          )
         }
       },
       {
@@ -131,17 +118,13 @@ export function useStorageClassTableConfig() {
         width: 120,
         visible: true,
         formatter: (row: StorageClassListItem) => {
-          const typeMap: Record<string, { type: string; icon: string }> = {
-            Delete: { type: 'danger', icon: '🗑️' },
-            Retain: { type: 'success', icon: '💾' },
-            Recycle: { type: 'warning', icon: '♻️' }
+          const typeMap: Record<string, string> = {
+            Delete: 'danger',
+            Retain: 'success',
+            Recycle: 'warning'
           }
-          const info = typeMap[row.reclaimPolicy] || { type: 'info', icon: '❓' }
-          return h(
-            ElTag,
-            { type: info.type as any, size: 'small' },
-            () => `${info.icon} ${row.reclaimPolicy}`
-          )
+          const type = typeMap[row.reclaimPolicy] || 'info'
+          return h(ElTag, { type: type as any, size: 'small' }, () => row.reclaimPolicy)
         }
       },
       {
@@ -176,7 +159,7 @@ export function useStorageClassTableConfig() {
               size: 'small',
               effect: row.allowVolumeExpansion ? 'dark' : 'plain'
             },
-            () => (row.allowVolumeExpansion ? '✓ 是' : '✗ 否')
+            () => (row.allowVolumeExpansion ? '是' : '否')
           )
         }
       },

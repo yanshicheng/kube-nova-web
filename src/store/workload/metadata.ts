@@ -12,6 +12,16 @@ export interface MetadataConfig {
   annotations: Record<string, string> // 自定义注解
 }
 
+// createNewService 模式下用户选择的目标位置
+export interface TargetLocation {
+  clusterId: number
+  clusterUuid: string
+  clusterName: string
+  workspaceId: number
+  workspaceName: string
+  namespace: string
+}
+
 export const useMetadataStore = defineStore('workload-metadata', () => {
   // 元数据配置
   const metadata = ref<MetadataConfig>({
@@ -28,10 +38,15 @@ export const useMetadataStore = defineStore('workload-metadata', () => {
   const namespace = ref('default')
 
   // 资源类型（pod/deployment/statefulset等）
-  const resourceType = ref<'pod' | 'deployment' | 'statefulset' | 'daemonset' | 'job' | 'cronjob'>('pod')
+  const resourceType = ref<'pod' | 'deployment' | 'statefulset' | 'daemonset' | 'job' | 'cronjob'>(
+    'pod'
+  )
 
   // 是否手动修改过 resourceName（用于判断是否需要自动更新）
   const resourceNameManuallySet = ref<boolean>(false)
+
+  // createNewService 模式下用户选择的目标位置
+  const targetLocation = ref<TargetLocation | null>(null)
 
   // 监听 nameEn 和 version 变化，自动更新 resourceName
   watch(
@@ -89,7 +104,19 @@ export const useMetadataStore = defineStore('workload-metadata', () => {
   // 设置资源类型
   function setResourceType(type: typeof resourceType.value) {
     resourceType.value = type
-    console.log(`资源类型已设置为: ${type}`)
+  }
+
+  // 设置 createNewService 模式下的目标位置
+  function setTargetLocation(location: TargetLocation | null) {
+    targetLocation.value = location
+    if (location) {
+      namespace.value = location.namespace
+    }
+  }
+
+  // 获取 createNewService 模式下的目标位置
+  function getTargetLocation(): TargetLocation | null {
+    return targetLocation.value
   }
 
   // 添加标签
@@ -140,7 +167,7 @@ export const useMetadataStore = defineStore('workload-metadata', () => {
     namespace.value = 'default'
     resourceType.value = 'pod'
     resourceNameManuallySet.value = false
-    console.log('Metadata store 已重置')
+    targetLocation.value = null
   }
 
   // 验证元数据
@@ -170,7 +197,9 @@ export const useMetadataStore = defineStore('workload-metadata', () => {
     } else {
       // K8s 资源名称规则：DNS子域名格式
       if (!/^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/.test(metadata.value.resourceName)) {
-        errors.push('资源名称格式不正确（只能包含小写字母、数字和连字符，必须以字母或数字开头和结尾）')
+        errors.push(
+          '资源名称格式不正确（只能包含小写字母、数字和连字符，必须以字母或数字开头和结尾）'
+        )
       }
       if (metadata.value.resourceName.length > 253) {
         errors.push('资源名称长度不能超过 253 个字符')
@@ -179,7 +208,9 @@ export const useMetadataStore = defineStore('workload-metadata', () => {
 
     // 如果资源名称是自定义的，给出警告
     if (resourceNameManuallySet.value) {
-      warnings.push('⚠️ 您已自定义资源名称，不推荐此操作。建议使用默认的"英文名-版本"格式以避免资源名冲突')
+      warnings.push(
+        '⚠️ 您已自定义资源名称，不推荐此操作。建议使用默认的"英文名-版本"格式以避免资源名冲突'
+      )
     }
 
     // 验证标签格式
@@ -188,7 +219,9 @@ export const useMetadataStore = defineStore('workload-metadata', () => {
         errors.push('标签的键和值不能为空')
         break
       }
-      if (!/^([a-z0-9]([-a-z0-9.]*[a-z0-9])?\/)?[a-z0-9A-Z]([-a-z0-9A-Z._]*[a-z0-9A-Z])?$/.test(key)) {
+      if (
+        !/^([a-z0-9]([-a-z0-9.]*[a-z0-9])?\/)?[a-z0-9A-Z]([-a-z0-9A-Z._]*[a-z0-9A-Z])?$/.test(key)
+      ) {
         errors.push(`标签键 "${key}" 格式不正确`)
         break
       }
@@ -238,6 +271,7 @@ export const useMetadataStore = defineStore('workload-metadata', () => {
     namespace,
     resourceType,
     resourceNameManuallySet,
+    targetLocation,
 
     // Actions
     updateMetadata,
@@ -246,6 +280,8 @@ export const useMetadataStore = defineStore('workload-metadata', () => {
     isResourceNameCustomized,
     setNamespace,
     setResourceType,
+    setTargetLocation,
+    getTargetLocation,
     addLabel,
     removeLabel,
     setLabels,

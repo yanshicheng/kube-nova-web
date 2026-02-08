@@ -42,7 +42,13 @@
                 </div>
               </ElOption>
             </ElSelect>
-            <ElButton :icon="RefreshCw" @click="loadClusters" :loading="clustersLoading" circle size="small" />
+            <ElButton
+              :icon="RefreshCw"
+              @click="loadClusters"
+              :loading="clustersLoading"
+              circle
+              size="small"
+            />
           </div>
         </div>
       </div>
@@ -91,14 +97,7 @@
 <script setup lang="ts">
   import { ref, onMounted } from 'vue'
   import { ElMessage } from 'element-plus'
-  import {
-    RefreshCw,
-    Activity,
-    Target,
-    Globe,
-    Settings,
-    BarChart3
-  } from 'lucide-vue-next'
+  import { RefreshCw, Activity, Target, Globe, Settings, BarChart3 } from 'lucide-vue-next'
   import {
     searchClusterApi,
     getClusterDetailApi,

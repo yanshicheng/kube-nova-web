@@ -115,11 +115,7 @@ export function useAuditLogTableConfig() {
         formatter: (row: Record<string, any>) => {
           const auditRow = row as ProjectAuditLog
           const statusInfo = getAuditStatusInfo(auditRow.status)
-          return h(
-            ElTag,
-            { type: statusInfo.type as any, size: 'small' },
-            () => statusInfo.label
-          )
+          return h(ElTag, { type: statusInfo.type as any, size: 'small' }, () => statusInfo.label)
         }
       },
       {

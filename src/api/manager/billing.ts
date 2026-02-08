@@ -660,7 +660,6 @@ export function getCostCompositionColor(index: number): string {
   return COST_COMPOSITION_COLORS[index % COST_COMPOSITION_COLORS.length]
 }
 
-
 /** 立即生成账单请求 */
 export interface BillingStatementGenerateRequest {
   clusterUuid?: string
@@ -672,5 +671,26 @@ export async function generateBillingStatementApi(data: BillingStatementGenerate
   return request.post<string>({
     url: `${BILLING_BASE_PATH}/statement/generate`,
     data
+  })
+}
+
+// 导出账单请求参数
+export interface BillingStatementExportRequest {
+  startTime?: number
+  endTime?: number
+  clusterUuid?: string
+  projectId?: number
+  statementType?: string
+  orderField?: string
+  isAsc?: boolean
+}
+
+// 导出账单Excel
+export async function exportBillingStatementApi(params: BillingStatementExportRequest) {
+  return request.get<string>({
+    url: `${BILLING_BASE_PATH}/statement/export`,
+    responseType: 'blob',
+    timeout: 60000,
+    params
   })
 }

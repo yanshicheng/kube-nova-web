@@ -97,12 +97,10 @@
 
   // 获取数据
   const getData = async () => {
+    loading.value = true
     try {
-      loading.value = true
       const response = await searchBillingPriceConfigApi(searchParams.value)
       data.value = response.data || []
-    } catch (error) {
-      console.error('获取收费配置列表失败:', error)
     } finally {
       loading.value = false
     }
@@ -157,7 +155,7 @@
       refreshData()
     } catch (error: any) {
       if (error !== 'cancel') {
-        console.error('删除失败:', error)
+        deleteLoadingMap.value[row.id] = false
       }
     } finally {
       deleteLoadingMap.value[row.id] = false

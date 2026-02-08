@@ -64,7 +64,6 @@ export function useClusterMonitor() {
    * 统一的错误处理
    */
   const handleError = (error: any, message: string) => {
-    console.error(`${message}:`, error)
     const errorMsg = error?.response?.data?.message || error?.message || message
   }
 

@@ -215,9 +215,9 @@ export function useContainerPresets() {
 
   return {
     presets,
-    getPreset: (name: string) => presets.find(p => p.name === name),
+    getPreset: (name: string) => presets.find((p) => p.name === name),
     applyPreset: (container: Partial<V1Container>, presetName: string) => {
-      const preset = presets.find(p => p.name === presetName)
+      const preset = presets.find((p) => p.name === presetName)
       if (!preset) return container
 
       return {

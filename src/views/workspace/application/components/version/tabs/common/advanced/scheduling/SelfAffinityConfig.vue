@@ -15,13 +15,7 @@
         <div class="card-header">
           <Tag :size="14" />
           <span>当前服务标签</span>
-          <ElButton
-            type="primary"
-            text
-            size="small"
-            :loading="loadingLabels"
-            @click="loadLabels"
-          >
+          <ElButton type="primary" text size="small" :loading="loadingLabels" @click="loadLabels">
             <RefreshCw :size="12" />
             刷新
           </ElButton>
@@ -35,12 +29,7 @@
       </div>
 
       <div v-else class="labels-display">
-        <ElTag
-          v-for="(value, key) in currentLabels"
-          :key="key"
-          type="primary"
-          size="small"
-        >
+        <ElTag v-for="(value, key) in currentLabels" :key="key" type="primary" size="small">
           {{ key }}={{ value }}
         </ElTag>
       </div>
@@ -60,7 +49,10 @@
           <div class="radio-content">
             <UserX2 :size="16" />
             <span>Pod 内反亲和性</span>
-            <ElBadge v-if="selfAntiAffinityValue.length > 0" :value="selfAntiAffinityValue.length" />
+            <ElBadge
+              v-if="selfAntiAffinityValue.length > 0"
+              :value="selfAntiAffinityValue.length"
+            />
           </div>
         </ElRadioButton>
       </ElRadioGroup>
@@ -109,13 +101,7 @@
 
             <div v-if="rule.type === 'preferred'" class="form-row">
               <label>权重 (1-100)</label>
-              <ElSlider
-                v-model="rule.weight"
-                :disabled="!editing"
-                :min="1"
-                :max="100"
-                show-input
-              />
+              <ElSlider v-model="rule.weight" :disabled="!editing" :min="1" :max="100" show-input />
             </div>
 
             <div class="form-row">
@@ -185,13 +171,7 @@
 
             <div v-if="rule.type === 'preferred'" class="form-row">
               <label>权重 (1-100)</label>
-              <ElSlider
-                v-model="rule.weight"
-                :disabled="!editing"
-                :min="1"
-                :max="100"
-                show-input
-              />
+              <ElSlider v-model="rule.weight" :disabled="!editing" :min="1" :max="100" show-input />
             </div>
 
             <div class="form-row">
@@ -227,10 +207,7 @@
         </div>
       </template>
       <div class="templates-grid">
-        <div
-          class="template-item"
-          @click="applyTemplate('high-availability')"
-        >
+        <div class="template-item" @click="applyTemplate('high-availability')">
           <div class="template-icon">
             <Shield :size="20" />
           </div>
@@ -239,10 +216,7 @@
             <div class="template-desc">每台主机最多一个 Pod</div>
           </div>
         </div>
-        <div
-          class="template-item"
-          @click="applyTemplate('zone-spread')"
-        >
+        <div class="template-item" @click="applyTemplate('zone-spread')">
           <div class="template-icon">
             <Globe :size="20" />
           </div>
@@ -257,302 +231,289 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
-import {
-  Globe,
-  Tag,
-  RefreshCw,
-  Plus,
-  X,
-  Users2,
-  UserX2,
-  Zap,
-  Shield
-} from 'lucide-vue-next'
-import {
-  getResourceLabelsApi,
-  type OnecProjectVersion
-} from '@/api'
+  import { ref, onMounted } from 'vue'
+  import { ElMessage } from 'element-plus'
+  import { Globe, Tag, RefreshCw, Plus, X, Users2, UserX2, Zap, Shield } from 'lucide-vue-next'
+  import { getResourceLabelsApi, type OnecProjectVersion } from '@/api'
 
-interface Props {
-  editing: boolean
-  version: OnecProjectVersion
-}
-
-const props = defineProps<Props>()
-
-const selfAffinityValue = defineModel<any[]>('selfAffinity', { default: [] })
-const selfAntiAffinityValue = defineModel<any[]>('selfAntiAffinity', { default: [] })
-
-const affinityType = ref<'affinity' | 'antiAffinity'>('affinity')
-const loadingLabels = ref(false)
-const currentLabels = ref<Record<string, string>>({})
-
-const loadLabels = async () => {
-  loadingLabels.value = true
-  try {
-    const response = await getResourceLabelsApi(props.version.id)
-    currentLabels.value = response.labels || {}
-  } catch (error) {
-    console.error('获取标签失败:', error)
-  } finally {
-    loadingLabels.value = false
-  }
-}
-
-const addRule = (type: 'affinity' | 'antiAffinity') => {
-  const rule = {
-    type: 'required',
-    weight: 50,
-    topologyKey: 'kubernetes.io/hostname',
-    description: ''
+  interface Props {
+    editing: boolean
+    version: OnecProjectVersion
   }
 
-  if (type === 'affinity') {
-    selfAffinityValue.value = [...selfAffinityValue.value, rule]
-  } else {
-    selfAntiAffinityValue.value = [...selfAntiAffinityValue.value, rule]
-  }
-}
+  const props = defineProps<Props>()
 
-const removeRule = (type: 'affinity' | 'antiAffinity', index: number) => {
-  if (type === 'affinity') {
-    selfAffinityValue.value = selfAffinityValue.value.filter((_, i) => i !== index)
-  } else {
-    selfAntiAffinityValue.value = selfAntiAffinityValue.value.filter((_, i) => i !== index)
-  }
-}
+  const selfAffinityValue = defineModel<any[]>('selfAffinity', { default: [] })
+  const selfAntiAffinityValue = defineModel<any[]>('selfAntiAffinity', { default: [] })
 
-const applyTemplate = (template: string) => {
-  if (template === 'high-availability') {
-    selfAntiAffinityValue.value = [
-      ...selfAntiAffinityValue.value,
-      {
-        type: 'required',
-        weight: 100,
-        topologyKey: 'kubernetes.io/hostname',
-        description: '每台主机最多一个 Pod（高可用）'
-      }
-    ]
-    ElMessage.success('已添加高可用配置')
-  } else if (template === 'zone-spread') {
-    selfAntiAffinityValue.value = [
-      ...selfAntiAffinityValue.value,
-      {
-        type: 'preferred',
-        weight: 100,
-        topologyKey: 'topology.kubernetes.io/zone',
-        description: 'Pod 尽量分散在不同可用区'
-      }
-    ]
-    ElMessage.success('已添加跨可用区分散配置')
-  }
-}
+  const affinityType = ref<'affinity' | 'antiAffinity'>('affinity')
+  const loadingLabels = ref(false)
+  const currentLabels = ref<Record<string, string>>({})
 
-onMounted(() => {
-  loadLabels()
-})
+  const loadLabels = async () => {
+    loadingLabels.value = true
+    try {
+      const response = await getResourceLabelsApi(props.version.id)
+      currentLabels.value = response.labels || {}
+    } catch (error) {
+      console.error('获取标签失败:', error)
+    } finally {
+      loadingLabels.value = false
+    }
+  }
+
+  const addRule = (type: 'affinity' | 'antiAffinity') => {
+    const rule = {
+      type: 'required',
+      weight: 50,
+      topologyKey: 'kubernetes.io/hostname',
+      description: ''
+    }
+
+    if (type === 'affinity') {
+      selfAffinityValue.value = [...selfAffinityValue.value, rule]
+    } else {
+      selfAntiAffinityValue.value = [...selfAntiAffinityValue.value, rule]
+    }
+  }
+
+  const removeRule = (type: 'affinity' | 'antiAffinity', index: number) => {
+    if (type === 'affinity') {
+      selfAffinityValue.value = selfAffinityValue.value.filter((_, i) => i !== index)
+    } else {
+      selfAntiAffinityValue.value = selfAntiAffinityValue.value.filter((_, i) => i !== index)
+    }
+  }
+
+  const applyTemplate = (template: string) => {
+    if (template === 'high-availability') {
+      selfAntiAffinityValue.value = [
+        ...selfAntiAffinityValue.value,
+        {
+          type: 'required',
+          weight: 100,
+          topologyKey: 'kubernetes.io/hostname',
+          description: '每台主机最多一个 Pod（高可用）'
+        }
+      ]
+      ElMessage.success('已添加高可用配置')
+    } else if (template === 'zone-spread') {
+      selfAntiAffinityValue.value = [
+        ...selfAntiAffinityValue.value,
+        {
+          type: 'preferred',
+          weight: 100,
+          topologyKey: 'topology.kubernetes.io/zone',
+          description: 'Pod 尽量分散在不同可用区'
+        }
+      ]
+      ElMessage.success('已添加跨可用区分散配置')
+    }
+  }
+
+  onMounted(() => {
+    loadLabels()
+  })
 </script>
 
 <style lang="scss" scoped>
-.self-affinity-config {
-  .section-header {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 20px;
-
-    h4 {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 600;
-      color: #303133;
-    }
-  }
-
-  :deep(.el-alert) {
-    margin-bottom: 16px;
-  }
-
-  .labels-card {
-    margin-bottom: 20px;
-
-    .card-header {
+  .self-affinity-config {
+    .section-header {
       display: flex;
       align-items: center;
-      gap: 8px;
-      font-size: 14px;
-      font-weight: 600;
-    }
+      gap: 10px;
+      margin-bottom: 20px;
 
-    .loading-box {
-      height: 60px;
-    }
-
-    .labels-display {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-  }
-
-  .affinity-type-selector {
-    margin-bottom: 20px;
-
-    .type-radio-group {
-      width: 100%;
-
-      :deep(.el-radio-button) {
-        flex: 1;
-
-        .el-radio-button__inner {
-          width: 100%;
-          padding: 12px 20px;
-          border-radius: 8px;
-
-          &:hover {
-            color: #409eff;
-          }
-        }
-
-        &.is-active .el-radio-button__inner {
-          background: #409eff;
-          border-color: #409eff;
-        }
-      }
-
-      .radio-content {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
+      h4 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 600;
+        color: #303133;
       }
     }
-  }
 
-  .affinity-content {
-    .action-bar {
+    :deep(.el-alert) {
       margin-bottom: 16px;
     }
 
-    .rules-list {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
+    .labels-card {
+      margin-bottom: 20px;
 
-      .rule-card {
-        padding: 16px;
-        background: #fafbfc;
-        border: 1px solid #e4e7ed;
-        border-radius: 8px;
+      .card-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+        font-weight: 600;
+      }
 
-        .card-header {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          margin-bottom: 12px;
-          padding-bottom: 8px;
-          border-bottom: 1px solid #e4e7ed;
+      .loading-box {
+        height: 60px;
+      }
 
-          .rule-number {
-            font-size: 13px;
-            font-weight: 600;
-            color: #606266;
+      .labels-display {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+    }
+
+    .affinity-type-selector {
+      margin-bottom: 20px;
+
+      .type-radio-group {
+        width: 100%;
+
+        :deep(.el-radio-button) {
+          flex: 1;
+
+          .el-radio-button__inner {
+            width: 100%;
+            padding: 12px 20px;
+            border-radius: 8px;
+
+            &:hover {
+              color: #409eff;
+            }
+          }
+
+          &.is-active .el-radio-button__inner {
+            background: #409eff;
+            border-color: #409eff;
           }
         }
 
-        .card-content {
+        .radio-content {
           display: flex;
-          flex-direction: column;
-          gap: 12px;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+        }
+      }
+    }
 
-          .form-row {
+    .affinity-content {
+      .action-bar {
+        margin-bottom: 16px;
+      }
+
+      .rules-list {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+
+        .rule-card {
+          padding: 16px;
+          background: #fafbfc;
+          border: 1px solid #e4e7ed;
+          border-radius: 8px;
+
+          .card-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #e4e7ed;
+
+            .rule-number {
+              font-size: 13px;
+              font-weight: 600;
+              color: #606266;
+            }
+          }
+
+          .card-content {
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 12px;
 
-            label {
+            .form-row {
+              display: flex;
+              flex-direction: column;
+              gap: 6px;
+
+              label {
+                font-size: 13px;
+                font-weight: 500;
+                color: #606266;
+              }
+            }
+          }
+        }
+      }
+
+      .empty-tip {
+        padding: 40px 20px;
+        text-align: center;
+        font-size: 13px;
+        color: #909399;
+        background: #fafbfc;
+        border: 1px dashed #e4e7ed;
+        border-radius: 6px;
+      }
+    }
+
+    .templates-card {
+      margin-top: 20px;
+
+      .card-header {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .templates-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+
+        .template-item {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          padding: 12px;
+          background: #f5f7fa;
+          border: 1px solid #e4e7ed;
+          border-radius: 6px;
+          cursor: pointer;
+          transition: all 0.2s;
+
+          &:hover {
+            border-color: #409eff;
+            background: #ecf5ff;
+          }
+
+          .template-icon {
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: white;
+            border-radius: 6px;
+            color: #409eff;
+          }
+
+          .template-info {
+            flex: 1;
+
+            .template-name {
               font-size: 13px;
-              font-weight: 500;
-              color: #606266;
+              font-weight: 600;
+              color: #303133;
+              margin-bottom: 2px;
+            }
+
+            .template-desc {
+              font-size: 11px;
+              color: #909399;
             }
           }
         }
       }
     }
-
-    .empty-tip {
-      padding: 40px 20px;
-      text-align: center;
-      font-size: 13px;
-      color: #909399;
-      background: #fafbfc;
-      border: 1px dashed #e4e7ed;
-      border-radius: 6px;
-    }
   }
-
-  .templates-card {
-    margin-top: 20px;
-
-    .card-header {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 14px;
-      font-weight: 600;
-    }
-
-    .templates-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-
-      .template-item {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 12px;
-        background: #f5f7fa;
-        border: 1px solid #e4e7ed;
-        border-radius: 6px;
-        cursor: pointer;
-        transition: all 0.2s;
-
-        &:hover {
-          border-color: #409eff;
-          background: #ecf5ff;
-        }
-
-        .template-icon {
-          width: 36px;
-          height: 36px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          background: white;
-          border-radius: 6px;
-          color: #409eff;
-        }
-
-        .template-info {
-          flex: 1;
-
-          .template-name {
-            font-size: 13px;
-            font-weight: 600;
-            color: #303133;
-            margin-bottom: 2px;
-          }
-
-          .template-desc {
-            font-size: 11px;
-            color: #909399;
-          }
-        }
-      }
-    }
-  }
-}
 </style>

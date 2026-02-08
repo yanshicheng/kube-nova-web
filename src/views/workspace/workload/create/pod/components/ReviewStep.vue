@@ -1,18 +1,7 @@
 <template>
   <div class="review-step">
-    <div class="review-actions">
-      <ElButton @click="activeView = 'summary'" :type="activeView === 'summary' ? 'primary' : ''">
-        <FileText :size="16" />
-        配置汇总
-      </ElButton>
-      <ElButton @click="activeView = 'yaml'" :type="activeView === 'yaml' ? 'primary' : ''">
-        <Code :size="16" />
-        YAML预览
-      </ElButton>
-    </div>
-
     <!-- 配置汇总视图 -->
-    <div v-show="activeView === 'summary'" class="config-summary">
+    <div class="config-summary">
       <!-- 元数据信息 -->
       <ElCard class="summary-card">
         <template #header>
@@ -393,42 +382,12 @@
         </ul>
       </ElAlert>
     </div>
-
-    <!-- YAML 预览视图 -->
-    <div v-show="activeView === 'yaml'" class="yaml-preview">
-      <ElCard>
-        <template #header>
-          <div class="yaml-header">
-            <div class="header-left">
-              <FileCode :size="18" />
-              <span>完整 YAML 配置</span>
-            </div>
-            <ElButton size="small" @click="copyYaml" :icon="Copy">复制</ElButton>
-          </div>
-        </template>
-        <pre class="yaml-content">{{ yamlPreview }}</pre>
-      </ElCard>
-    </div>
   </div>
 </template>
 
 <script setup lang="ts">
   import { ref, computed, onMounted } from 'vue'
-  import { ElMessage } from 'element-plus'
-  import {
-    CheckSquare,
-    FileText,
-    Code,
-    Info,
-    Box,
-    HardDrive,
-    GitBranch,
-    Settings,
-    Package,
-    FileCode,
-    Copy
-  } from 'lucide-vue-next'
-  import yaml from 'js-yaml'
+  import { Info, Box, HardDrive, GitBranch, Settings, Package } from 'lucide-vue-next'
 
   // 导入 Store
   import {
@@ -436,8 +395,7 @@
     useContainersStore,
     useVolumesStore,
     useSchedulingStore,
-    useAdvancedStore,
-    generatePodFromStores
+    useAdvancedStore
   } from '@/store/workload'
 
   import type { V1Volume } from '@kubernetes/client-node'
@@ -462,7 +420,6 @@
   const advancedStore = useAdvancedStore()
 
   // 状态
-  const activeView = ref<'summary' | 'yaml'>('summary')
   const validationWarnings = ref<string[]>([])
 
   // 计算属性
@@ -505,21 +462,6 @@
       advancedStore.priorityClassName ||
       advancedStore.runtimeClassName
     )
-  })
-
-  const yamlPreview = computed(() => {
-    try {
-      const pod = generatePodFromStores()
-      return yaml.dump(pod, {
-        indent: 2,
-        lineWidth: -1,
-        noRefs: true,
-        sortKeys: false
-      })
-    } catch (error) {
-      console.error('生成 YAML 失败:', error)
-      return '# 生成 YAML 失败，请检查配置'
-    }
   })
 
   // 卷类型映射
@@ -568,15 +510,6 @@
       return `NFS服务器: ${volume.nfs.server}, 路径: ${volume.nfs.path}`
     }
     return '-'
-  }
-
-  // 复制 YAML
-  async function copyYaml() {
-    try {
-      await navigator.clipboard.writeText(yamlPreview.value)
-      ElMessage.success('YAML 已复制到剪贴板')
-    } catch (error) {
-    }
   }
 
   // 验证
@@ -644,23 +577,6 @@
 
 <style lang="scss" scoped>
   .review-step {
-    .review-actions {
-      display: flex;
-      gap: 12px;
-      margin-bottom: 20px;
-      padding: 16px;
-      background: #f5f7fa;
-      border-radius: 8px;
-
-      .el-button {
-        flex: 1;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-      }
-    }
-
     .config-summary {
       .summary-card {
         margin-bottom: 20px;
@@ -788,35 +704,6 @@
           margin: 4px 0;
           color: #e6a23c;
         }
-      }
-    }
-
-    .yaml-preview {
-      .yaml-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-
-        .header-left {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          font-weight: 600;
-          font-size: 16px;
-        }
-      }
-
-      .yaml-content {
-        margin: 0;
-        padding: 16px;
-        background: #282c34;
-        color: #abb2bf;
-        border-radius: 4px;
-        font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
-        font-size: 13px;
-        line-height: 1.6;
-        overflow-x: auto;
-        max-height: 600px;
       }
     }
   }

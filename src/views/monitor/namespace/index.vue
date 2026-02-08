@@ -3,28 +3,53 @@
     <!-- 页面头部 -->
     <div class="page-header">
       <div class="header-left">
-        <h2 class="page-title">
-          <span class="icon">📦</span>
-          Namespace 监控
-        </h2>
-        <div class="breadcrumb">
-          <span class="breadcrumb-item">集群: {{ clusterId }}</span>
-          <span class="breadcrumb-divider">/</span>
-          <span class="breadcrumb-item current">{{ namespace }}</span>
+        <!-- 返回按钮 -->
+        <ElButton class="back-btn" @click="handleGoBack">
+          <ElIcon><ArrowLeft /></ElIcon>
+          <span>返回</span>
+        </ElButton>
+        <div class="title-section">
+          <!--          <h2 class="page-title">-->
+          <!--            <span class="icon">📦</span>-->
+          <!--            Namespace 监控-->
+          <!--          </h2>-->
+          <div class="breadcrumb">
+            <span class="breadcrumb-item">集群: {{ clusterId }}</span>
+            <span class="breadcrumb-divider">/</span>
+            <span class="breadcrumb-item current">{{ namespace }}</span>
+          </div>
         </div>
       </div>
       <div class="header-right">
         <ElTag v-if="namespaceStatus" :type="getStatusType(namespaceStatus)" size="large">
           {{ namespaceStatus }}
         </ElTag>
-        <div
-          v-if="healthScore !== null"
-          class="health-score"
-          :class="getHealthScoreClass(healthScore)"
-        >
-          <span class="label">健康分数</span>
-          <span class="value">{{ healthScore }}</span>
-        </div>
+        <!-- 优化后的健康分数组件 -->
+        <!--        <div-->
+        <!--          v-if="healthScore !== null"-->
+        <!--          class="health-score-card"-->
+        <!--          :class="getHealthScoreClass(healthScore)"-->
+        <!--        >-->
+        <!--          <div class="score-ring">-->
+        <!--            <svg viewBox="0 0 36 36" class="circular-chart">-->
+        <!--              <path-->
+        <!--                class="circle-bg"-->
+        <!--                d="M18 2.0845-->
+        <!--                  a 15.9155 15.9155 0 0 1 0 31.831-->
+        <!--                  a 15.9155 15.9155 0 0 1 0 -31.831"-->
+        <!--              />-->
+        <!--              <path-->
+        <!--                class="circle"-->
+        <!--                :stroke-dasharray="`${healthScore}, 100`"-->
+        <!--                d="M18 2.0845-->
+        <!--                  a 15.9155 15.9155 0 0 1 0 31.831-->
+        <!--                  a 15.9155 15.9155 0 0 1 0 -31.831"-->
+        <!--              />-->
+        <!--            </svg>-->
+        <!--            <span class="score-value">{{ healthScore }}</span>-->
+        <!--          </div>-->
+        <!--          <span class="score-label">健康分</span>-->
+        <!--        </div>-->
         <span v-if="lastUpdateTime" class="update-time">
           <ElIcon><Clock /></ElIcon>
           {{ formatUpdateTime(lastUpdateTime) }}
@@ -171,7 +196,8 @@
     Monitor,
     DataAnalysis,
     TrendCharts,
-    Trophy
+    Trophy,
+    ArrowLeft
   } from '@element-plus/icons-vue'
   import MonitorToolbar from './modules/MonitorToolbar.vue'
   import MonitorOverview from './modules/MonitorOverview.vue'
@@ -433,6 +459,13 @@
   // ==================== 事件处理 ====================
 
   /**
+   * 返回上一页
+   */
+  const handleGoBack = () => {
+    router.back()
+  }
+
+  /**
    * 处理工具栏刷新事件
    */
   const handleToolbarRefresh = async (start: string, end: string, silent: boolean = false) => {
@@ -542,39 +575,69 @@
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 
     .header-left {
-      .page-title {
-        font-size: 24px;
-        font-weight: 600;
-        color: #303133;
-        margin: 0 0 8px 0;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+
+      .back-btn {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 4px;
+        padding: 8px 16px;
+        border-radius: 8px;
+        background: #f5f7fa;
+        border: 1px solid #e4e7ed;
+        color: #606266;
+        font-size: 14px;
+        cursor: pointer;
+        transition: all 0.3s ease;
 
-        .icon {
-          font-size: 28px;
+        &:hover {
+          background: #ecf5ff;
+          border-color: #409eff;
+          color: #409eff;
+        }
+
+        .el-icon {
+          font-size: 16px;
         }
       }
 
-      .breadcrumb {
-        font-size: 14px;
-        color: #909399;
-        display: flex;
-        align-items: center;
-        gap: 8px;
+      .title-section {
+        .page-title {
+          font-size: 24px;
+          font-weight: 600;
+          color: #303133;
+          margin: 0 0 8px 0;
+          display: flex;
+          align-items: center;
+          gap: 8px;
 
-        .breadcrumb-item {
-          &.current {
-            color: #409eff;
-            font-weight: 500;
-            padding: 4px 8px;
-            background: #ecf5ff;
-            border-radius: 4px;
+          .icon {
+            font-size: 28px;
           }
         }
 
-        .breadcrumb-divider {
-          color: #dcdfe6;
+        .breadcrumb {
+          font-size: 14px;
+          color: #909399;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+
+          .breadcrumb-item {
+            &.current {
+              color: #409eff;
+              font-weight: 500;
+              padding: 4px 8px;
+              background: #ecf5ff;
+              border-radius: 4px;
+            }
+          }
+
+          .breadcrumb-divider {
+            color: #dcdfe6;
+          }
         }
       }
     }
@@ -584,42 +647,110 @@
       align-items: center;
       gap: 16px;
 
-      .health-score {
-        padding: 8px 16px;
-        border-radius: 8px;
+      /* 优化后的健康分数卡片样式 */
+      .health-score-card {
         display: flex;
         flex-direction: column;
         align-items: center;
+        padding: 8px 16px;
+        border-radius: 12px;
+        background: #fff;
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+        border: 1px solid #ebeef5;
+        min-width: 80px;
 
-        .label {
-          font-size: 12px;
-          opacity: 0.8;
+        .score-ring {
+          position: relative;
+          width: 52px;
+          height: 52px;
+
+          .circular-chart {
+            width: 100%;
+            height: 100%;
+            transform: rotate(-90deg);
+
+            .circle-bg {
+              fill: none;
+              stroke: #ebeef5;
+              stroke-width: 3;
+            }
+
+            .circle {
+              fill: none;
+              stroke-width: 3;
+              stroke-linecap: round;
+              transition: stroke-dasharray 0.6s ease;
+            }
+          }
+
+          .score-value {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 16px;
+            font-weight: 700;
+          }
         }
 
-        .value {
-          font-size: 24px;
-          font-weight: 700;
+        .score-label {
           margin-top: 4px;
+          font-size: 12px;
+          color: #909399;
+          font-weight: 500;
         }
 
+        /* 不同状态的颜色 */
         &.excellent {
-          background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
-          color: #065f46;
+          border-color: #b7eb8f;
+          background: linear-gradient(135deg, #f6ffed 0%, #fff 100%);
+
+          .circle {
+            stroke: #52c41a;
+          }
+
+          .score-value {
+            color: #52c41a;
+          }
         }
 
         &.good {
-          background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
-          color: #1e40af;
+          border-color: #91d5ff;
+          background: linear-gradient(135deg, #e6f7ff 0%, #fff 100%);
+
+          .circle {
+            stroke: #1890ff;
+          }
+
+          .score-value {
+            color: #1890ff;
+          }
         }
 
         &.warning {
-          background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
-          color: #92400e;
+          border-color: #ffe58f;
+          background: linear-gradient(135deg, #fffbe6 0%, #fff 100%);
+
+          .circle {
+            stroke: #faad14;
+          }
+
+          .score-value {
+            color: #faad14;
+          }
         }
 
         &.critical {
-          background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
-          color: #991b1b;
+          border-color: #ffa39e;
+          background: linear-gradient(135deg, #fff1f0 0%, #fff 100%);
+
+          .circle {
+            stroke: #ff4d4f;
+          }
+
+          .score-value {
+            color: #ff4d4f;
+          }
         }
       }
 
@@ -752,9 +883,21 @@
       gap: 12px;
       padding: 16px;
 
+      .header-left {
+        flex-direction: column;
+        align-items: flex-start;
+        width: 100%;
+
+        .back-btn {
+          margin-bottom: 8px;
+        }
+      }
+
       .header-right {
         width: 100%;
         justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
       }
     }
 

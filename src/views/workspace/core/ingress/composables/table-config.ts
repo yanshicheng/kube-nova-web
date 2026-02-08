@@ -3,6 +3,7 @@ import { ElTag } from 'element-plus'
 import ArtButtonMore from '@/components/core/forms/art-button-more/index.vue'
 import { ButtonMoreItem } from '@/components/core/forms/art-button-more/index.vue'
 import type { IngressListItem } from '@/api'
+import { formatK8sAge } from '../../utils/format'
 
 export function useIngressTableConfig() {
   const loading = ref(true)
@@ -26,12 +27,13 @@ export function useIngressTableConfig() {
   }
 
   const createTableColumns = (handlers: {
+    handleMonitor: (row: IngressListItem) => void
     handleView: (row: IngressListItem) => void
     handleEdit: (row: IngressListItem) => void
     handleDownloadYaml: (row: IngressListItem) => void
     handleDelete: (row: IngressListItem) => void
   }) => {
-    const { handleView, handleEdit, handleDownloadYaml, handleDelete } = handlers
+    const { handleMonitor, handleView, handleEdit, handleDownloadYaml, handleDelete } = handlers
 
     const allColumns = [
       {
@@ -92,9 +94,21 @@ export function useIngressTableConfig() {
             'div',
             { style: 'display: flex; flex-wrap: wrap; gap: 4px; align-items: center;' },
             [
-              ...ingressRow.hosts
-                .slice(0, 2)
-                .map((host) => h(ElTag, { type: 'success', size: 'small' }, () => host)),
+              ...ingressRow.hosts.slice(0, 2).map((host) =>
+                h(
+                  ElTag,
+                  {
+                    type: 'success',
+                    size: 'small',
+                    style: 'cursor: pointer;',
+                    onClick: (e: Event) => {
+                      e.stopPropagation()
+                      handleMonitor(ingressRow)
+                    }
+                  },
+                  () => host
+                )
+              ),
               ingressRow.hosts.length > 2
                 ? h(ElTag, { type: 'info', size: 'small' }, () => `+${ingressRow.hosts.length - 2}`)
                 : null,
@@ -147,9 +161,14 @@ export function useIngressTableConfig() {
       },
       {
         prop: 'age',
-        label: '创建时间',
-        minWidth: 140,
-        visible: true
+        label: '运行时长',
+        width: 140,
+        align: 'center' as const,
+        visible: true,
+        formatter: (row: Record<string, any>) => {
+          const ingressRow = row as IngressListItem
+          return formatK8sAge(ingressRow.age)
+        }
       },
       {
         prop: 'operation',
@@ -166,6 +185,7 @@ export function useIngressTableConfig() {
 
           return h(ArtButtonMore, {
             list: [
+              { key: 'monitor', label: '监控', icon: 'lucide:activity', disabled: isAnyLoading },
               { key: 'view', label: '查看详情', icon: 'lucide:eye', disabled: isAnyLoading },
               { key: 'edit', label: '编辑', icon: 'lucide:edit', disabled: isAnyLoading },
               {
@@ -185,6 +205,9 @@ export function useIngressTableConfig() {
             onClick: (item: ButtonMoreItem) => {
               if (!isAnyLoading) {
                 switch (item.key) {
+                  case 'monitor':
+                    handleMonitor(ingressRow)
+                    break
                   case 'view':
                     handleView(ingressRow)
                     break

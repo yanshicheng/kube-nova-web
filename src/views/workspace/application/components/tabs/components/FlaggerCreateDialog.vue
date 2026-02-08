@@ -1769,6 +1769,7 @@
   const submitting = ref(false)
   const formRef = ref<FormInstance>()
   const yamlContent = ref('')
+  const originalYamlObj = ref<any>(null)
 
   // 数据加载状态
   const loadingServices = ref(false)
@@ -1828,7 +1829,7 @@
     provider: 'nginx' as 'istio' | 'nginx',
     serviceRef: '',
     servicePort: 80,
-    targetPort: '8080', // 🔥 保持为 string 类型，支持端口名称如 "http"
+    targetPort: '8080',
     ingressRef: '',
     hpaRef: '',
     istioGateways: [] as string[],
@@ -2174,12 +2175,12 @@
       const portMatch = firstPort.match(/(\d+):(\d+)/)
       if (portMatch) {
         formData.value.servicePort = parseInt(portMatch[1])
-        formData.value.targetPort = portMatch[2] // 🔥 保持为字符串
+        formData.value.targetPort = portMatch[2]
       } else {
         const simpleMatch = firstPort.match(/(\d+)/)
         if (simpleMatch) {
           formData.value.servicePort = parseInt(simpleMatch[1])
-          formData.value.targetPort = simpleMatch[1] // 🔥 保持为字符串
+          formData.value.targetPort = simpleMatch[1]
         }
       }
     }
@@ -2292,8 +2293,6 @@
   }
 
   // ===========================================
-  // 🔥 修复：targetPort 类型处理
-  // ===========================================
 
   /**
    * 将 targetPort 转换为正确的类型用于 YAML 生成
@@ -2315,61 +2314,55 @@
       return
     }
 
-    const canary: any = {
-      apiVersion: 'flagger.app/v1beta1',
-      kind: 'Canary',
-      metadata: {
-        name: formData.value.name,
-        namespace: targetNamespace.value
-      },
-      spec: {
-        targetRef: {
-          apiVersion: targetApiVersion.value,
-          kind: targetResourceKind.value,
-          name: selectedVersion.value.resourceName
-        },
-        progressDeadlineSeconds: formData.value.progressDeadline,
-        service: {
-          port: formData.value.servicePort,
-          // 🔥 修复：正确处理 targetPort 类型
-          targetPort: normalizeTargetPort(formData.value.targetPort)
-        },
-        analysis: {
-          interval: formData.value.interval,
-          threshold: formData.value.threshold
+    const canary: any = originalYamlObj.value
+      ? JSON.parse(JSON.stringify(originalYamlObj.value))
+      : {
+          apiVersion: 'flagger.app/v1beta1',
+          kind: 'Canary'
         }
-      }
-    }
 
-    // ==========================================
-    // 🔥 关键修复：根据发布策略选择正确的 analysis 配置
-    // ==========================================
+    if (!canary.metadata) canary.metadata = {}
+    if (!canary.spec) canary.spec = {}
+    if (!canary.spec.service) canary.spec.service = {}
+    if (!canary.spec.analysis) canary.spec.analysis = {}
+
+    canary.metadata.name = formData.value.name
+    canary.metadata.namespace = targetNamespace.value
+
+    canary.spec.targetRef = {
+      apiVersion: targetApiVersion.value,
+      kind: targetResourceKind.value,
+      name: selectedVersion.value.resourceName
+    }
+    canary.spec.progressDeadlineSeconds = formData.value.progressDeadline
+    canary.spec.service.port = formData.value.servicePort
+    canary.spec.service.targetPort = normalizeTargetPort(formData.value.targetPort)
+    canary.spec.analysis.interval = formData.value.interval
+    canary.spec.analysis.threshold = formData.value.threshold
+
+    delete canary.spec.analysis.maxWeight
+    delete canary.spec.analysis.stepWeight
+    delete canary.spec.analysis.iterations
+    delete canary.spec.analysis.mirror
+    delete canary.spec.analysis.mirrorWeight
 
     if (formData.value.analysisType === 'canary') {
       // 金丝雀发布：使用渐进式权重模式
-      // ✅ 只使用 maxWeight + stepWeight，不使用 iterations
       canary.spec.analysis.maxWeight = formData.value.maxWeight
       canary.spec.analysis.stepWeight = formData.value.stepWeight
-      // ❌ 不要添加 iterations，这会导致 oneOf 冲突
     } else if (formData.value.analysisType === 'blue-green') {
       // 蓝绿发布：使用迭代模式
-      // ✅ 只使用 iterations，不使用 maxWeight/stepWeight
       canary.spec.analysis.iterations = 10 // 固定值，蓝绿通常只需要 1-2 次验证
       canary.spec.analysis.mirror = false
-      // ❌ 不要添加 maxWeight 和 stepWeight
     } else if (formData.value.analysisType === 'ab-testing') {
       // A/B 测试：使用固定权重 + 迭代模式
-      // ✅ 使用 iterations + 固定的 maxWeight
       canary.spec.analysis.iterations = formData.value.iterations || 10
       canary.spec.analysis.maxWeight = formData.value.canaryWeight // 固定权重，不递增
-      // ❌ 不要使用 stepWeight（A/B 测试权重不变）
     } else if (formData.value.analysisType === 'mirror') {
       // 流量镜像：使用镜像模式
-      // ✅ 使用 mirror + iterations
       canary.spec.analysis.iterations = formData.value.iterations || 10
       canary.spec.analysis.mirror = true
       canary.spec.analysis.mirrorWeight = formData.value.mirrorWeight
-      // ❌ 不要使用 maxWeight/stepWeight
     }
 
     // Provider 配置
@@ -2491,6 +2484,8 @@
         return false
       }
 
+      originalYamlObj.value = JSON.parse(JSON.stringify(canary))
+
       // 基本信息
       formData.value.name = canary.metadata?.name || ''
 
@@ -2506,13 +2501,10 @@
       // 通用配置
       formData.value.progressDeadline = canary.spec?.progressDeadlineSeconds || 600
       formData.value.servicePort = canary.spec?.service?.port || 80
-      // 🔥 修复：确保 targetPort 转为字符串
       formData.value.targetPort = String(canary.spec?.service?.targetPort || '8080')
       formData.value.interval = canary.spec?.analysis?.interval || '1m'
       formData.value.threshold = canary.spec?.analysis?.threshold || 5
 
-      // ==========================================
-      // 🔥 关键修复：识别不同的 analysis 模式
       // ==========================================
 
       const analysis = canary.spec?.analysis || {}
@@ -2680,6 +2672,7 @@
     builtinMetrics.value = []
     customMetrics.value = []
     yamlContent.value = ''
+    originalYamlObj.value = null
   }
 
   // 监听弹窗打开

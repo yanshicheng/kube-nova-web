@@ -9,7 +9,11 @@
       @dblclick="$emit('open', file)"
       @contextmenu="(e) => $emit('context-menu', e, file)"
     >
-      <component :is="getFileIcon(file.mimeType || '', file.isDir)" :size="56" :class="['file-icon', getFileIconClass(file.mimeType || '', file.isDir)]" />
+      <component
+        :is="getFileIcon(file.mimeType || '', file.isDir)"
+        :size="56"
+        :class="['file-icon', getFileIconClass(file.mimeType || '', file.isDir)]"
+      />
       <div class="file-name">{{ file.name }}</div>
       <div v-if="!file.isDir" class="file-size">{{ formatFileSize(file.size) }}</div>
     </div>

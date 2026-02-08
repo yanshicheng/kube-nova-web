@@ -24,7 +24,6 @@
         :class="{
           active: selectedVersion?.id === version.id,
           abnormal: !version.status || version.status === 0,
-          // 🔥 根据版本角色添加不同样式
           'role-stable': version.versionRole === 'stable',
           'role-primary': version.versionRole === 'primary',
           'role-canary': version.versionRole === 'canary',
@@ -33,77 +32,89 @@
         }"
         @click="handleSelectVersion(version)"
       >
+        <!-- 第一行：版本号 + 操作按钮 -->
         <div class="card-header">
           <div class="version-title">
             <Tag :size="16" />
             <ElTooltip
               :content="version.version"
               placement="top"
-              :disabled="version.version.length <= 20"
+              :disabled="version.version.length <= 28"
               :show-after="300"
             >
               <span class="version-text">{{ version.version }}</span>
             </ElTooltip>
           </div>
-          <!-- 🔥 只有 stable 版本才显示操作菜单 -->
-          <ElDropdown
-            v-if="version.versionRole === 'stable'"
-            trigger="click"
-            @command="(cmd) => handleCommand(cmd, version)"
-            @click.stop
-          >
-            <ElButton class="more-btn" size="small" text circle>
-              <MoreVertical :size="16" />
-            </ElButton>
+          <!-- 修复：移除 v-if 条件，让所有版本都显示下拉菜单 -->
+          <ElDropdown trigger="click" @command="(cmd) => handleCommand(cmd, version)">
+            <span class="more-btn-wrapper" @click.stop>
+              <ElButton class="more-btn" size="small" text circle>
+                <MoreVertical :size="16" />
+              </ElButton>
+            </span>
             <template #dropdown>
               <ElDropdownMenu>
-                <ElDropdownItem command="edit">
-                  <Edit :size="14" />
-                  编辑
-                </ElDropdownItem>
-                <ElDropdownItem command="copy">
-                  <Copy :size="14" />
-                  复制
-                </ElDropdownItem>
-                <ElDropdownItem command="migrate">
-                  <ArrowRightLeft :size="14" />
-                  迁移版本
-                </ElDropdownItem>
-                <ElDropdownItem command="delete" divided>
-                  <Trash2 :size="14" />
-                  删除版本
-                </ElDropdownItem>
+                <!-- 仅 stable 版本显示编辑、复制、迁移、创建新服务按钮 -->
+                <template v-if="version.versionRole === 'stable'">
+                  <ElDropdownItem command="edit">
+                    <Edit :size="14" />
+                    编辑
+                  </ElDropdownItem>
+                  <ElDropdownItem command="copy">
+                    <Copy :size="14" />
+                    复制
+                  </ElDropdownItem>
+                  <ElDropdownItem command="createNewService" divided>
+                    <Plus :size="14" />
+                    创建新服务
+                  </ElDropdownItem>
+                  <ElDropdownItem command="migrate">
+                    <ArrowRightLeft :size="14" />
+                    迁移版本
+                  </ElDropdownItem>
+                  <ElDropdownItem command="delete" divided>
+                    <Trash2 :size="14" />
+                    删除版本
+                  </ElDropdownItem>
+                </template>
+                <!-- 非 stable 版本只显示删除按钮 -->
+                <template v-else>
+                  <ElDropdownItem command="delete">
+                    <Trash2 :size="14" />
+                    删除版本
+                  </ElDropdownItem>
+                </template>
               </ElDropdownMenu>
             </template>
           </ElDropdown>
         </div>
 
-        <!-- 🔥 版本角色标签 -->
-        <div v-if="version.versionRole" class="version-role-tag">
+        <!-- 第二行：资源名称 -->
+        <div v-if="version.resourceName" class="resource-name">
+          <ElTooltip
+            :content="version.resourceName"
+            placement="top"
+            :disabled="version.resourceName.length <= 32"
+            :show-after="300"
+          >
+            <span class="resource-name-text">{{ version.resourceName }}</span>
+          </ElTooltip>
+        </div>
+
+        <!-- 右下角：版本角色标识 -->
+        <div v-if="version.versionRole" class="version-role-corner">
           <ElTag :type="getVersionRoleTagType(version.versionRole)" size="small" effect="dark">
             {{ getVersionRoleLabel(version.versionRole) }}
           </ElTag>
         </div>
 
-        <div v-if="version.label && Object.keys(version.label).length > 0" class="card-labels">
-          <ElTooltip
-            v-for="(value, key) in version.label"
-            :key="key"
-            :content="`${key}=${value}`"
-            placement="top"
-            :show-after="300"
-          >
-            <ElTag size="small" class="label-tag"> {{ key }}={{ value }} </ElTag>
-          </ElTooltip>
-        </div>
-
-        <!-- 🔥 异常标签 - 优化提示文案 -->
+        <!-- 右下角：异常状态标识（异常时覆盖版本角色） -->
         <ElTooltip
           v-if="!version.status || version.status === 0"
-          content="该版本在K8s集群中已被删除，请检查或重新同步"
+          content="服务可能异常，请查看事件中心事件，或者后端服务被删除请联系管理员"
           placement="top"
         >
-          <ElTag type="danger" size="small" effect="dark" class="status-tag-corner"> 已删除 </ElTag>
+          <ElTag type="danger" size="small" effect="dark" class="status-tag-corner"> 异常 </ElTag>
         </ElTooltip>
       </div>
     </div>
@@ -128,7 +139,6 @@
       <p>暂无版本，请新增一个版本</p>
     </div>
 
-    <!-- 🔥 迁移版本弹窗 -->
     <ElDialog
       v-model="migrateDialogVisible"
       title="迁移版本"
@@ -216,9 +226,8 @@
 
   defineOptions({ name: 'VersionManagement' })
 
-  // 🔥 全局变量：是否启用多版本管理功能
-  // 设置为 false 表示暂未开启多版本管理，需要通过灰度发布或AB测试等方式操作
-  const ENABLE_MULTI_VERSION = false
+  // 设置为 true 表示开启多版本管理，允许用户创建多个版本
+  const ENABLE_MULTI_VERSION = true
 
   interface Props {
     application: OnecProjectApplication
@@ -294,7 +303,6 @@
     return tagMap[resourceType] || 'info'
   }
 
-  // 🔥 获取版本角色标签类型
   const getVersionRoleTagType = (role: string): string => {
     const typeMap: Record<string, string> = {
       stable: 'success', // 用户发布的稳定版本
@@ -306,7 +314,6 @@
     return typeMap[role] || 'info'
   }
 
-  // 🔥 获取版本角色标签文本
   const getVersionRoleLabel = (role: string): string => {
     const labelMap: Record<string, string> = {
       stable: '稳定版本', // 用户发布的主版本
@@ -339,7 +346,6 @@
     versionRefreshTrigger.value++
   }
 
-  // 🔥 发布新版本 - 添加多版本控制检查
   const handleAddVersion = async () => {
     // 检查是否启用多版本管理
     if (!ENABLE_MULTI_VERSION && versions.value.length > 0) {
@@ -445,6 +451,11 @@
   }
 
   const showMigrateDialog = async (version: OnecProjectVersion) => {
+    if (!props.workspace) {
+      ElMessage.warning('请先选择工作空间')
+      return
+    }
+
     migratingVersion.value = version
     migrateForm.value = {
       newVersionName: `${version.version}-copy`,
@@ -454,6 +465,7 @@
     await loadTargetApplications()
 
     if (targetApplications.value.length === 0) {
+      ElMessage.warning('当前工作空间下没有可迁移的目标服务')
       return
     }
 
@@ -484,41 +496,28 @@
   }
 
   const handleCommand = async (command: string, version: OnecProjectVersion) => {
-    if (!props.cluster || !props.workspace) return
-
-    const clusterUuid =
-      props.cluster.clusterUuid || props.cluster.uuid || `cluster-${props.cluster.id}`
-
-    const routeName = getRouteName(props.application.resourceType)
-
     const projectId = projectStore.selectedProject?.id
-
-    if (!projectId) {
-      return
-    }
 
     switch (command) {
       case 'edit':
-        if (routeName) {
-          router.push({
-            name: routeName,
-            query: {
-              resourceClusterId: String(props.cluster.id),
-              clusterUuid: clusterUuid,
-              workspaceId: String(props.workspace.id),
-              appProjectId: String(projectId),
-              namespace: props.workspace.namespace || 'default',
-              applicationId: String(props.application.id),
-              applicationVersionId: String(version.id),
-              mode: 'editAppVersion'
-            }
-          })
-        }
-        break
-
-      // 🔥 复制功能 - 添加多版本控制检查
       case 'copy':
-        if (!ENABLE_MULTI_VERSION) {
+      case 'createNewService': {
+        if (!props.cluster || !props.workspace) {
+          ElMessage.warning('请先选择集群和工作空间')
+          return
+        }
+        if (!projectId) {
+          ElMessage.warning('请先选择项目')
+          return
+        }
+
+        const clusterUuid =
+          props.cluster.clusterUuid || props.cluster.uuid || `cluster-${props.cluster.id}`
+        const routeName = getRouteName(props.application.resourceType)
+
+        if (!routeName) return
+
+        if (command === 'copy' && !ENABLE_MULTI_VERSION) {
           try {
             await ElMessageBox.confirm(
               '当前暂未开启多版本管理功能，多版本功能需要通过灰度发布或AB测试等方式操作。',
@@ -536,22 +535,25 @@
           return
         }
 
-        if (routeName) {
-          router.push({
-            name: routeName,
-            query: {
-              resourceClusterId: String(props.cluster.id),
-              clusterUuid: clusterUuid,
-              workspaceId: String(props.workspace.id),
-              appProjectId: String(projectId),
-              namespace: props.workspace.namespace || 'default',
-              applicationId: String(props.application.id),
-              applicationVersionId: String(version.id),
-              mode: 'copyAppVersion'
-            }
-          })
+        const baseQuery = {
+          resourceClusterId: String(props.cluster.id),
+          clusterUuid: clusterUuid,
+          workspaceId: String(props.workspace.id),
+          appProjectId: String(projectId),
+          namespace: props.workspace.namespace || 'default',
+          applicationId: String(props.application.id),
+          applicationVersionId: String(version.id)
+        }
+
+        if (command === 'edit') {
+          router.push({ name: routeName, query: { ...baseQuery, mode: 'editAppVersion' } })
+        } else if (command === 'copy') {
+          router.push({ name: routeName, query: { ...baseQuery, mode: 'copyAppVersion' } })
+        } else if (command === 'createNewService') {
+          router.push({ name: routeName, query: { ...baseQuery, mode: 'createNewService' } })
         }
         break
+      }
 
       case 'migrate':
         await showMigrateDialog(version)
@@ -585,7 +587,8 @@
   }
 
   const handleRefresh = () => {
-    emit('refresh')
+    // ✅ 静默刷新版本列表，更新版本状态
+    loadVersions()
   }
 
   watch(
@@ -619,20 +622,22 @@
   .version-management {
     .versions-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      // 卡片最小宽度加大到 260px，确保内容展示完整
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
       gap: 12px;
       margin-bottom: 20px;
       padding: 16px 16px 0 16px;
 
       .version-card {
         position: relative;
-        padding: 16px;
+        padding: 14px 16px;
+        padding-bottom: 40px; // 底部留空间给版本角色标识
         background: white;
         border: 2px solid #e4e7ed;
         border-radius: 8px;
         cursor: pointer;
         transition: all 0.2s;
-        min-height: 90px;
+        min-height: 88px;
 
         &:hover {
           border-color: #409eff;
@@ -649,7 +654,6 @@
           }
         }
 
-        // 🔥 版本角色样式
         &.role-stable {
           border-color: #67c23a;
           &:hover {
@@ -703,6 +707,11 @@
           &.active {
             background: #fef0f0;
           }
+
+          // 异常时隐藏版本角色标识，优先显示异常标识
+          .version-role-corner {
+            display: none;
+          }
         }
 
         &.add-card {
@@ -714,6 +723,7 @@
           border-style: dashed;
           color: #909399;
           font-size: 14px;
+          padding-bottom: 14px; // 添加卡片不需要底部额外空间
           &:hover {
             color: #409eff;
             background: #f5f7fa;
@@ -731,6 +741,7 @@
           color: #f56c6c;
           font-size: 14px;
           background: #fef0f0;
+          padding-bottom: 14px; // 删除卡片不需要底部额外空间
 
           &:hover {
             border-color: #f56c6c;
@@ -739,6 +750,7 @@
           }
         }
 
+        // 第一行：版本号 + 操作按钮
         .card-header {
           display: flex;
           align-items: center;
@@ -751,7 +763,7 @@
             align-items: center;
             gap: 6px;
             font-size: 14px;
-            font-weight: 500;
+            font-weight: 600;
             color: #303133;
             flex: 1;
             min-width: 0;
@@ -762,7 +774,7 @@
               text-overflow: ellipsis;
               white-space: nowrap;
               display: block;
-              cursor: help;
+              cursor: pointer;
               transition: color 0.2s;
 
               &:hover {
@@ -771,10 +783,14 @@
             }
           }
 
+          .more-btn-wrapper {
+            display: inline-flex;
+            flex-shrink: 0;
+          }
+
           .more-btn {
             opacity: 0;
             transition: opacity 0.2s;
-            flex-shrink: 0;
           }
         }
 
@@ -782,46 +798,57 @@
           opacity: 1;
         }
 
-        // 🔥 版本角色标签
-        .version-role-tag {
-          margin-bottom: 6px;
-        }
+        // 第二行：资源名称
+        .resource-name {
+          padding-left: 22px; // 与版本号文字对齐（Tag 图标宽度 16px + gap 6px）
 
-        .card-labels {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 4px;
-          padding-right: 50px;
-
-          .label-tag {
-            font-size: 11px;
-            height: 20px;
-            line-height: 20px;
-            max-width: 120px;
+          .resource-name-text {
+            font-size: 13px;
+            color: #606266;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
-            cursor: help;
+            display: block;
+            cursor: pointer;
+            line-height: 1.4;
 
             &:hover {
-              opacity: 0.8;
+              color: #409eff;
             }
           }
         }
 
+        // 右下角：版本角色标识
+        .version-role-corner {
+          position: absolute;
+          right: 10px;
+          bottom: 10px;
+          z-index: 1;
+
+          .el-tag {
+            font-size: 11px;
+            height: 22px;
+            line-height: 22px;
+            padding: 0 10px;
+            border-radius: 4px;
+            font-weight: 500;
+          }
+        }
+
+        // 右下角：异常状态标识
         .status-tag-corner {
           position: absolute;
-          right: 8px;
-          bottom: 8px;
+          right: 10px;
+          bottom: 10px;
           font-size: 11px;
-          height: 20px;
-          line-height: 20px;
-          padding: 0 8px;
+          height: 22px;
+          line-height: 22px;
+          padding: 0 10px;
           border-radius: 4px;
-          z-index: 1;
+          z-index: 2;
           box-shadow: 0 2px 6px rgba(245, 108, 108, 0.35);
           font-weight: 500;
-          cursor: help;
+          cursor: pointer;
         }
       }
     }

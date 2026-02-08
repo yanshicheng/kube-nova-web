@@ -500,7 +500,6 @@
         return
       }
       console.error('[EnvConfigTab] 加载资源列表失败:', error)
-      ElMessage.error('加载 ConfigMap/Secret 列表失败')
     } finally {
       loadingResources.value = false
       resourcesAbortController = null
@@ -529,7 +528,6 @@
       )
     } catch (error) {
       console.error(`[EnvConfigTab] 加载 ConfigMap "${name}" 数据失败:`, error)
-      ElMessage.error(`加载 ConfigMap "${name}" 数据失败`)
     } finally {
       loadingConfigMapKeysMap.value[name] = false
     }
@@ -555,7 +553,6 @@
       secretDataCache.value[name] = (response.data || []).map((item: SecretDataItem) => item.key)
     } catch (error) {
       console.error(`[EnvConfigTab] 加载 Secret "${name}" 数据失败:`, error)
-      ElMessage.error(`加载 Secret "${name}" 数据失败`)
     } finally {
       loadingSecretKeysMap.value[name] = false
     }

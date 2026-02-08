@@ -23,332 +23,202 @@
       <div class="config-content">
         <!-- 更新镜像 -->
         <div v-show="activeTab === 'image'" v-loading="loadingContainers" class="config-section">
-          <ElForm :model="imageForm" label-width="140px" label-position="left">
-            <!-- 容器选择 -->
+          <!-- 待更新提示 -->
+          <div v-if="hasPendingChanges" class="pending-changes-banner">
+            <div class="banner-content">
+              <AlertCircle :size="18" />
+              <span
+                >有 <strong>{{ pendingChangesCount }}</strong> 个容器镜像待更新</span
+              >
+            </div>
+            <div class="banner-actions">
+              <ElButton size="small" @click="clearAllPendingChanges">
+                <X :size="14" />
+                清除所有
+              </ElButton>
+              <ElButton size="small" type="primary" @click="handleBatchUpdate">
+                <Upload :size="14" />
+                立即更新
+              </ElButton>
+            </div>
+          </div>
+
+          <!-- Init 容器区域 -->
+          <div class="container-section">
             <div class="section-header">
-              <Box :size="16" />
-              <span>容器选择</span>
+              <div class="header-left">
+                <PlayCircle :size="16" />
+                <span>Init 容器</span>
+                <ElTag size="small" type="info">{{ initContainers.length }}</ElTag>
+              </div>
             </div>
 
-            <ElFormItem label="选择容器" required>
-              <template #label>
-                <span>选择容器</span>
-                <ElTooltip content="选择要更新镜像的容器" placement="top">
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
-              </template>
-              <ElSelect
-                v-model="imageForm.containerName"
-                placeholder="选择容器"
-                @change="handleContainerChange"
-                :disabled="containers.length === 0"
+            <div v-if="initContainers.length === 0" class="empty-container-tip">
+              <Inbox :size="32" />
+              <span>无 Init 容器</span>
+            </div>
+
+            <div v-else class="container-list">
+              <div
+                v-for="container in initContainers"
+                :key="container.containerName"
+                class="container-card"
+                :class="{ 'has-pending': hasPendingChange(container.containerName) }"
               >
-                <ElOption
-                  v-for="container in containers"
-                  :key="container.name"
-                  :label="container.name"
-                  :value="container.name"
-                >
-                  <div style="display: flex; align-items: center; gap: 8px">
+                <div class="container-info">
+                  <div class="container-name">
                     <Box :size="14" />
-                    <span>{{ container.name }}</span>
+                    <span>{{ container.containerName }}</span>
                   </div>
-                </ElOption>
-              </ElSelect>
-            </ElFormItem>
-
-            <ElFormItem label="当前镜像" v-if="currentImage">
-              <div class="current-image-display">
-                <code>{{ currentImage }}</code>
-              </div>
-            </ElFormItem>
-
-            <!-- 镜像搜索 -->
-            <div class="section-header">
-              <Search :size="16" />
-              <span>镜像搜索</span>
-            </div>
-
-            <ElFormItem label="镜像搜索">
-              <template #label>
-                <span>镜像搜索</span>
-                <ElTooltip content="快速搜索镜像，支持模糊匹配" placement="top">
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
-              </template>
-              <ElInput
-                v-model="imageSearch"
-                placeholder="搜索镜像名称，如: nginx, redis..."
-                clearable
-              >
-                <template #prefix>
-                  <Search :size="16" />
-                </template>
-                <template #append>
-                  <ElButton @click="handleImageSearchClick" :loading="searchingImages">
-                    <Search :size="14" />
-                    搜索
+                  <div class="container-image">
+                    <code class="current-image">{{ container.image }}</code>
+                    <template v-if="hasPendingChange(container.containerName)">
+                      <ArrowRight :size="14" class="arrow-icon" />
+                      <code class="new-image">{{ getPendingImage(container.containerName) }}</code>
+                    </template>
+                  </div>
+                </div>
+                <div class="container-actions">
+                  <ElButton
+                    v-if="hasPendingChange(container.containerName)"
+                    size="small"
+                    text
+                    type="danger"
+                    @click="clearPendingChange(container.containerName)"
+                  >
+                    <X :size="14" />
+                    撤销
                   </ElButton>
-                </template>
-              </ElInput>
-              <div v-if="searchApplied" class="search-hint">
-                <Info :size="12" />
-                <span>已应用搜索过滤，找到 {{ getTotalFilteredCount() }} 个结果</span>
-                <ElButton text type="primary" size="small" @click="clearSearch">
-                  清除过滤
-                </ElButton>
-              </div>
-            </ElFormItem>
-
-            <!-- 镜像配置 -->
-            <div class="section-header">
-              <Package :size="16" />
-              <span>镜像配置</span>
-            </div>
-
-            <ElFormItem label="镜像仓库" required>
-              <template #label>
-                <span>镜像仓库</span>
-                <ElTooltip content="选择镜像所在的仓库" placement="top">
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
-              </template>
-              <ElSelect
-                v-model="imageConfig.registryUuid"
-                placeholder="选择仓库"
-                filterable
-                :loading="loadingRegistries"
-                @change="handleRegistryChange"
-              >
-                <ElOption
-                  v-for="registry in displayRegistries"
-                  :key="registry.registryUuid"
-                  :label="registry.registryName"
-                  :value="registry.registryUuid"
-                >
-                  <div class="registry-option">
-                    <span>{{ registry.registryName }}</span>
-                    <ElTag size="small" type="info">{{ registry.registryType }}</ElTag>
-                  </div>
-                </ElOption>
-                <template #footer>
-                  <div
-                    v-if="registryPagination.hasMore"
-                    v-loading="loadingRegistries"
-                    class="select-loading-more"
-                    @click="loadMoreRegistries"
-                  >
-                    <span v-if="!loadingRegistries">点击加载更多</span>
-                  </div>
-                </template>
-              </ElSelect>
-            </ElFormItem>
-
-            <ElFormItem label="项目/命名空间">
-              <template #label>
-                <span>项目/命名空间</span>
-                <ElTooltip content="镜像所属的项目或命名空间" placement="top">
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
-              </template>
-              <ElSelect
-                v-model="imageConfig.project"
-                placeholder="选择项目"
-                filterable
-                :loading="loadingProjects"
-                :disabled="!imageConfig.registryUuid"
-                @change="handleProjectChange"
-              >
-                <ElOption
-                  v-for="project in displayProjects"
-                  :key="project.name"
-                  :label="project.name"
-                  :value="project.name"
-                />
-                <template #footer>
-                  <div
-                    v-if="projectPagination.hasMore"
-                    v-loading="loadingProjects"
-                    class="select-loading-more"
-                    @click="loadMoreProjects"
-                  >
-                    <span v-if="!loadingProjects">点击加载更多</span>
-                  </div>
-                </template>
-              </ElSelect>
-            </ElFormItem>
-
-            <ElFormItem label="镜像名称">
-              <template #label>
-                <span>镜像名称</span>
-                <ElTooltip content="选择具体的镜像" placement="top">
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
-              </template>
-              <ElSelect
-                v-model="imageConfig.image"
-                placeholder="选择镜像"
-                filterable
-                :loading="loadingImages"
-                :disabled="!imageConfig.project"
-                @change="handleImageChange"
-              >
-                <ElOption
-                  v-for="img in displayImages"
-                  :key="img.name"
-                  :label="img.displayName"
-                  :value="img.name"
-                />
-                <template #footer>
-                  <div
-                    v-if="imagePagination.hasMore"
-                    v-loading="loadingImages"
-                    class="select-loading-more"
-                    @click="loadMoreImages"
-                  >
-                    <span v-if="!loadingImages">点击加载更多</span>
-                  </div>
-                </template>
-              </ElSelect>
-              <div v-if="imageConfig.project && images.length > 0" class="form-tip">
-                共 {{ imagePagination.total }} 个镜像
-                <span v-if="searchApplied && displayImages.length !== images.length">
-                  （过滤后显示 {{ displayImages.length }} 个）
-                </span>
-              </div>
-            </ElFormItem>
-
-            <ElFormItem label="版本标签">
-              <template #label>
-                <span>版本标签</span>
-                <ElTooltip content="选择镜像的版本标签" placement="top">
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
-              </template>
-              <ElSelect
-                v-model="imageConfig.tag"
-                placeholder="选择标签"
-                filterable
-                :loading="loadingTags"
-                :disabled="!imageConfig.image"
-                @change="handleTagChange"
-              >
-                <ElOption
-                  v-for="tag in displayTags"
-                  :key="tag.name"
-                  :label="tag.name"
-                  :value="tag.name"
-                >
-                  <div class="tag-option">
-                    <span>{{ tag.name }}</span>
-                    <span class="tag-size">{{ tag.size }}</span>
-                  </div>
-                </ElOption>
-                <template #footer>
-                  <div
-                    v-if="tagPagination.hasMore"
-                    v-loading="loadingTags"
-                    class="select-loading-more"
-                    @click="loadMoreTags"
-                  >
-                    <span v-if="!loadingTags">点击加载更多</span>
-                  </div>
-                </template>
-              </ElSelect>
-            </ElFormItem>
-
-            <!-- 完整镜像地址 -->
-            <ElFormItem v-if="fullImageUrl" label="完整镜像地址">
-              <template #label>
-                <span>完整镜像地址</span>
-                <ElTooltip content="新镜像的完整地址" placement="top">
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
-              </template>
-              <div class="image-info-card">
-                <div class="image-url">
-                  <code>{{ fullImageUrl }}</code>
-                  <ElButton text type="primary" @click="copyImageUrl" size="small">
-                    <Copy :size="14" style="margin-right: 4px" />
-                    复制
+                  <ElButton size="small" type="primary" @click="openUpdateDialog(container)">
+                    <RefreshCw :size="14" />
+                    {{ hasPendingChange(container.containerName) ? '修改' : '更新' }}
                   </ElButton>
                 </div>
               </div>
-            </ElFormItem>
+            </div>
+          </div>
 
-            <!-- 更新原因 -->
+          <!-- Main 容器区域 -->
+          <div class="container-section">
             <div class="section-header">
-              <FileText :size="16" />
-              <span>更新说明</span>
-            </div>
-
-            <ElFormItem label="更新原因">
-              <template #label>
-                <span>更新原因</span>
-                <ElTooltip content="填写本次镜像更新的原因，便于后续追溯" placement="top">
-                  <HelpCircle :size="14" class="label-help-icon" />
-                </ElTooltip>
-              </template>
-              <ElInput
-                v-model="imageForm.reason"
-                type="textarea"
-                placeholder="请输入更新原因，如：修复安全漏洞、功能升级、性能优化等（可选）"
-                :rows="3"
-                :maxlength="500"
-                show-word-limit
-                resize="none"
-              />
-              <div class="form-tip">
-                <Info :size="12" style="margin-right: 4px" />
-                记录更新原因有助于团队了解变更历史和回滚决策
-              </div>
-            </ElFormItem>
-
-            <!-- 更新预览 -->
-            <div v-if="fullImageUrl && imageForm.containerName" class="update-preview">
-              <div class="preview-header">
-                <Eye :size="16" />
-                <span>更新预览</span>
-              </div>
-              <div class="preview-content">
-                <div class="preview-item">
-                  <span class="preview-label">目标容器</span>
-                  <span class="preview-value">{{ imageForm.containerName }}</span>
-                </div>
-                <div class="preview-item">
-                  <span class="preview-label">当前镜像</span>
-                  <code class="preview-code old">{{ currentImage || '未知' }}</code>
-                </div>
-                <div class="preview-item">
-                  <span class="preview-label">新镜像</span>
-                  <code class="preview-code new">{{ fullImageUrl }}</code>
-                </div>
-                <div v-if="imageForm.reason" class="preview-item">
-                  <span class="preview-label">更新原因</span>
-                  <span class="preview-value reason">{{ imageForm.reason }}</span>
-                </div>
+              <div class="header-left">
+                <Container :size="16" />
+                <span>主容器</span>
+                <ElTag size="small" type="success">{{ mainContainers.length }}</ElTag>
               </div>
             </div>
 
-            <!-- 操作按钮 -->
-            <ElFormItem>
-              <div class="form-actions">
-                <ElButton
-                  type="primary"
-                  :loading="updatingImage"
-                  :disabled="!imageForm.containerName || !fullImageUrl"
-                  @click="handleUpdateImage"
-                >
-                  <Check :size="16" />
-                  更新镜像
-                </ElButton>
-                <ElButton @click="resetImageForm">
-                  <RotateCcw :size="16" />
-                  重置
-                </ElButton>
+            <div v-if="mainContainers.length === 0" class="empty-container-tip">
+              <Inbox :size="32" />
+              <span>无主容器</span>
+            </div>
+
+            <div v-else class="container-list">
+              <div
+                v-for="container in mainContainers"
+                :key="container.containerName"
+                class="container-card"
+                :class="{ 'has-pending': hasPendingChange(container.containerName) }"
+              >
+                <div class="container-info">
+                  <div class="container-name">
+                    <Box :size="14" />
+                    <span>{{ container.containerName }}</span>
+                  </div>
+                  <div class="container-image">
+                    <code class="current-image">{{ container.image }}</code>
+                    <template v-if="hasPendingChange(container.containerName)">
+                      <ArrowRight :size="14" class="arrow-icon" />
+                      <code class="new-image">{{ getPendingImage(container.containerName) }}</code>
+                    </template>
+                  </div>
+                </div>
+                <div class="container-actions">
+                  <ElButton
+                    v-if="hasPendingChange(container.containerName)"
+                    size="small"
+                    text
+                    type="danger"
+                    @click="clearPendingChange(container.containerName)"
+                  >
+                    <X :size="14" />
+                    撤销
+                  </ElButton>
+                  <ElButton size="small" type="primary" @click="openUpdateDialog(container)">
+                    <RefreshCw :size="14" />
+                    {{ hasPendingChange(container.containerName) ? '修改' : '更新' }}
+                  </ElButton>
+                </div>
               </div>
-            </ElFormItem>
-          </ElForm>
+            </div>
+          </div>
+
+          <!-- Ephemeral 容器区域（如果有） -->
+          <div v-if="ephemeralContainers.length > 0" class="container-section">
+            <div class="section-header">
+              <div class="header-left">
+                <Zap :size="16" />
+                <span>临时容器</span>
+                <ElTag size="small" type="warning">{{ ephemeralContainers.length }}</ElTag>
+              </div>
+            </div>
+
+            <div class="container-list">
+              <div
+                v-for="container in ephemeralContainers"
+                :key="container.containerName"
+                class="container-card"
+                :class="{ 'has-pending': hasPendingChange(container.containerName) }"
+              >
+                <div class="container-info">
+                  <div class="container-name">
+                    <Box :size="14" />
+                    <span>{{ container.containerName }}</span>
+                  </div>
+                  <div class="container-image">
+                    <code class="current-image">{{ container.image }}</code>
+                    <template v-if="hasPendingChange(container.containerName)">
+                      <ArrowRight :size="14" class="arrow-icon" />
+                      <code class="new-image">{{ getPendingImage(container.containerName) }}</code>
+                    </template>
+                  </div>
+                </div>
+                <div class="container-actions">
+                  <ElButton
+                    v-if="hasPendingChange(container.containerName)"
+                    size="small"
+                    text
+                    type="danger"
+                    @click="clearPendingChange(container.containerName)"
+                  >
+                    <X :size="14" />
+                    撤销
+                  </ElButton>
+                  <ElButton size="small" type="primary" @click="openUpdateDialog(container)">
+                    <RefreshCw :size="14" />
+                    {{ hasPendingChange(container.containerName) ? '修改' : '更新' }}
+                  </ElButton>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 底部操作区 -->
+          <div class="bottom-actions" v-if="allContainers.length > 0">
+            <ElButton @click="loadContainers" :loading="loadingContainers">
+              <RefreshCw :size="14" />
+              刷新列表
+            </ElButton>
+            <ElButton
+              type="primary"
+              :disabled="!hasPendingChanges"
+              :loading="updatingImages"
+              @click="handleBatchUpdate"
+            >
+              <Upload :size="14" />
+              批量更新 {{ hasPendingChanges ? `(${pendingChangesCount})` : '' }}
+            </ElButton>
+          </div>
         </div>
 
         <!-- 更新策略 -->
@@ -678,6 +548,296 @@
         </div>
       </div>
     </div>
+
+    <!-- 更新镜像弹窗 -->
+    <ElDialog
+      v-model="updateDialogVisible"
+      :title="`更新镜像 - ${currentEditContainer?.containerName || ''}`"
+      width="680px"
+      :close-on-click-modal="false"
+      destroy-on-close
+    >
+      <div class="update-dialog-content">
+        <!-- 当前镜像信息 -->
+        <div class="current-image-info">
+          <span class="label">当前镜像：</span>
+          <code>{{ currentEditContainer?.image || '-' }}</code>
+        </div>
+
+        <!-- 输入方式选择 -->
+        <div class="input-mode-selector">
+          <ElRadioGroup v-model="inputMode" size="default">
+            <ElRadioButton value="manual">
+              <Edit3 :size="14" />
+              手动输入
+            </ElRadioButton>
+            <ElRadioButton value="search">
+              <Search :size="14" />
+              从仓库选择
+            </ElRadioButton>
+          </ElRadioGroup>
+        </div>
+
+        <!-- 手动输入模式 -->
+        <div v-if="inputMode === 'manual'" class="manual-input-section">
+          <ElForm label-width="100px" label-position="left">
+            <ElFormItem label="新镜像地址" required>
+              <ElInput
+                v-model="manualImageInput"
+                placeholder="请输入完整镜像地址，如: nginx:latest 或 registry.example.com/project/image:tag"
+                clearable
+              >
+                <template #prefix>
+                  <Package :size="16" />
+                </template>
+              </ElInput>
+              <div class="form-tip">
+                <Info :size="12" />
+                <span>输入完整的镜像地址，包含仓库地址、项目、镜像名和标签</span>
+              </div>
+            </ElFormItem>
+          </ElForm>
+        </div>
+
+        <!-- 仓库搜索模式 -->
+        <div v-else class="search-input-section">
+          <ElForm label-width="100px" label-position="left">
+            <!-- 镜像搜索 -->
+            <ElFormItem label="镜像搜索">
+              <ElInput
+                v-model="imageSearch"
+                placeholder="搜索镜像名称，如: nginx, redis..."
+                clearable
+                @keyup.enter="handleImageSearchClick"
+              >
+                <template #prefix>
+                  <Search :size="16" />
+                </template>
+                <template #append>
+                  <ElButton @click="handleImageSearchClick" :loading="searchingImages">
+                    搜索
+                  </ElButton>
+                </template>
+              </ElInput>
+              <div v-if="searchApplied" class="search-hint">
+                <Info :size="12" />
+                <span>已应用搜索过滤，找到 {{ getTotalFilteredCount() }} 个结果</span>
+                <ElButton text type="primary" size="small" @click="clearSearch">
+                  清除过滤
+                </ElButton>
+              </div>
+            </ElFormItem>
+
+            <!-- 镜像仓库 -->
+            <ElFormItem label="镜像仓库" required>
+              <ElSelect
+                v-model="imageConfig.registryUuid"
+                placeholder="选择仓库"
+                filterable
+                :loading="loadingRegistries"
+                @change="handleRegistryChange"
+              >
+                <ElOption
+                  v-for="registry in displayRegistries"
+                  :key="registry.registryUuid"
+                  :label="registry.registryName"
+                  :value="registry.registryUuid"
+                >
+                  <div class="registry-option">
+                    <span>{{ registry.registryName }}</span>
+                    <ElTag size="small" type="info">{{ registry.registryType }}</ElTag>
+                  </div>
+                </ElOption>
+                <template #footer>
+                  <div
+                    v-if="registryPagination.hasMore"
+                    v-loading="loadingRegistries"
+                    class="select-loading-more"
+                    @click="loadMoreRegistries"
+                  >
+                    <span v-if="!loadingRegistries">点击加载更多</span>
+                  </div>
+                </template>
+              </ElSelect>
+            </ElFormItem>
+
+            <!-- 项目/命名空间 -->
+            <ElFormItem label="项目">
+              <ElSelect
+                v-model="imageConfig.project"
+                placeholder="选择项目"
+                filterable
+                :loading="loadingProjects"
+                :disabled="!imageConfig.registryUuid"
+                @change="handleProjectChange"
+              >
+                <ElOption
+                  v-for="project in displayProjects"
+                  :key="project.name"
+                  :label="project.name"
+                  :value="project.name"
+                />
+                <template #footer>
+                  <div
+                    v-if="projectPagination.hasMore"
+                    v-loading="loadingProjects"
+                    class="select-loading-more"
+                    @click="loadMoreProjects"
+                  >
+                    <span v-if="!loadingProjects">点击加载更多</span>
+                  </div>
+                </template>
+              </ElSelect>
+            </ElFormItem>
+
+            <!-- 镜像名称 -->
+            <ElFormItem label="镜像名称">
+              <ElSelect
+                v-model="imageConfig.image"
+                placeholder="选择镜像"
+                filterable
+                :loading="loadingImages"
+                :disabled="!imageConfig.project"
+                @change="handleImageChange"
+              >
+                <ElOption
+                  v-for="img in displayImages"
+                  :key="img.name"
+                  :label="img.displayName"
+                  :value="img.name"
+                />
+                <template #footer>
+                  <div
+                    v-if="imagePagination.hasMore"
+                    v-loading="loadingImages"
+                    class="select-loading-more"
+                    @click="loadMoreImages"
+                  >
+                    <span v-if="!loadingImages">点击加载更多</span>
+                  </div>
+                </template>
+              </ElSelect>
+            </ElFormItem>
+
+            <!-- 版本标签 -->
+            <ElFormItem label="版本标签">
+              <ElSelect
+                v-model="imageConfig.tag"
+                placeholder="选择标签"
+                filterable
+                :loading="loadingTags"
+                :disabled="!imageConfig.image"
+                @change="handleTagChange"
+              >
+                <ElOption
+                  v-for="tag in displayTags"
+                  :key="tag.name"
+                  :label="tag.name"
+                  :value="tag.name"
+                >
+                  <div class="tag-option">
+                    <span>{{ tag.name }} - </span>
+                    <span class="tag-size"> {{ tag.size }}</span>
+                  </div>
+                </ElOption>
+                <template #footer>
+                  <div
+                    v-if="tagPagination.hasMore"
+                    v-loading="loadingTags"
+                    class="select-loading-more"
+                    @click="loadMoreTags"
+                  >
+                    <span v-if="!loadingTags">点击加载更多</span>
+                  </div>
+                </template>
+              </ElSelect>
+            </ElFormItem>
+          </ElForm>
+        </div>
+
+        <!-- 新镜像预览 -->
+        <div v-if="dialogNewImage" class="new-image-preview">
+          <div class="preview-label">
+            <Check :size="16" />
+            <span>新镜像地址：</span>
+          </div>
+          <div class="preview-value">
+            <code>{{ dialogNewImage }}</code>
+            <ElButton text type="primary" size="small" @click="copyDialogImageUrl">
+              <Copy :size="14" />
+              复制
+            </ElButton>
+          </div>
+        </div>
+      </div>
+
+      <template #footer>
+        <div class="dialog-footer">
+          <ElButton @click="closeUpdateDialog">取消</ElButton>
+          <ElButton type="primary" :disabled="!dialogNewImage" @click="confirmUpdateImage">
+            确定
+          </ElButton>
+        </div>
+      </template>
+    </ElDialog>
+
+    <!-- 批量更新确认弹窗 -->
+    <ElDialog
+      v-model="batchConfirmDialogVisible"
+      title="确认批量更新"
+      width="600px"
+      :close-on-click-modal="false"
+    >
+      <div class="batch-confirm-content">
+        <ElAlert type="warning" :closable="false" show-icon style="margin-bottom: 16px">
+          <template #title>即将更新 {{ pendingChangesCount }} 个容器的镜像</template>
+        </ElAlert>
+
+        <div class="changes-list">
+          <div
+            v-for="(newImage, containerName) in pendingChanges"
+            :key="containerName"
+            class="change-item"
+          >
+            <div class="change-container">
+              <Box :size="14" />
+              <span>{{ containerName }}</span>
+            </div>
+            <div class="change-images">
+              <code class="old">{{ getOriginalImage(containerName as string) }}</code>
+              <ArrowRight :size="14" />
+              <code class="new">{{ newImage }}</code>
+            </div>
+          </div>
+        </div>
+
+        <!-- 更新原因 -->
+        <div class="update-reason-section">
+          <ElForm label-width="80px">
+            <ElFormItem label="更新原因">
+              <ElInput
+                v-model="batchUpdateReason"
+                type="textarea"
+                placeholder="请输入更新原因，如：修复安全漏洞、功能升级、性能优化等（可选）"
+                :rows="2"
+                :maxlength="500"
+                show-word-limit
+                resize="none"
+              />
+            </ElFormItem>
+          </ElForm>
+        </div>
+      </div>
+
+      <template #footer>
+        <div class="dialog-footer">
+          <ElButton @click="batchConfirmDialogVisible = false">取消</ElButton>
+          <ElButton type="primary" :loading="updatingImages" @click="executeBatchUpdate">
+            确认更新
+          </ElButton>
+        </div>
+      </template>
+    </ElDialog>
   </div>
 </template>
 
@@ -697,12 +857,20 @@
     Package,
     Save,
     AlertTriangle,
-    FileText,
-    Eye
+    RefreshCw,
+    Upload,
+    X,
+    ArrowRight,
+    PlayCircle,
+    Container,
+    Inbox,
+    Zap,
+    Edit3,
+    AlertCircle
   } from 'lucide-vue-next'
   import {
     getResourceImagesApi,
-    updateImageApi,
+    updateImagesApi,
     getUpdateStrategyApi,
     updateUpdateStrategyApi,
     getResourceHistoryApi,
@@ -712,8 +880,8 @@
     listRepositoriesApi,
     listArtifactsApi,
     searchImagesGlobalByProjectApi,
-    type ContainerInfo,
-    type UpdateStrategyResponse,
+    type ContainerImageInfo,
+    type UpdateImagesRequest,
     type UpdateStrategyRequest,
     type RevisionInfo,
     type OnecProjectApplication,
@@ -751,6 +919,21 @@
   interface ProjectItem {
     name: string
     projectId: number
+  }
+
+  interface SearchResultRegistry {
+    registryUuid: string
+    registryUrl?: string
+    images?: Array<{
+      projectName: string
+      repoName: string
+      tags?: string[]
+    }>
+  }
+
+  interface SearchResult {
+    data: SearchResultRegistry[]
+    total?: number
   }
 
   // ========== Props ==========
@@ -857,18 +1040,68 @@
 
   // ==================== 更新镜像相关 ====================
   const loadingContainers = ref(false)
-  const updatingImage = ref(false)
-  const containers = ref<ContainerInfo[]>([])
-  const imageForm = reactive({
-    containerName: '',
-    image: '',
-    reason: ''
-  })
+  const updatingImages = ref(false)
+  const allContainers = ref<ContainerImageInfo[]>([])
 
+  // 分类容器
+  const initContainers = computed(() =>
+    allContainers.value.filter((c) => c.containerType === 'init')
+  )
+  const mainContainers = computed(() =>
+    allContainers.value.filter((c) => c.containerType === 'main' || c.containerType === 'container')
+  )
+  const ephemeralContainers = computed(() =>
+    allContainers.value.filter((c) => c.containerType === 'ephemeral')
+  )
+
+  // 使用 ref 替代 reactive 来管理 pendingChanges，确保响应式更新
+  const pendingChanges = ref<Record<string, string>>({})
+
+  const hasPendingChanges = computed(() => Object.keys(pendingChanges.value).length > 0)
+  const pendingChangesCount = computed(() => Object.keys(pendingChanges.value).length)
+
+  const hasPendingChange = (containerName: string) => containerName in pendingChanges.value
+  const getPendingImage = (containerName: string) => pendingChanges.value[containerName] || ''
+
+  const getOriginalImage = (containerName: string): string => {
+    const container = allContainers.value.find((c) => c.containerName === containerName)
+    return container?.image || '-'
+  }
+
+  // 使用正确的方式清除响应式对象中的属性
+  const clearPendingChange = (containerName: string) => {
+    const newChanges = { ...pendingChanges.value }
+    delete newChanges[containerName]
+    pendingChanges.value = newChanges
+  }
+
+  const clearAllPendingChanges = () => {
+    pendingChanges.value = {}
+  }
+
+  // 添加待更新变更
+  const addPendingChange = (containerName: string, newImage: string) => {
+    pendingChanges.value = {
+      ...pendingChanges.value,
+      [containerName]: newImage
+    }
+  }
+
+  // 更新弹窗相关
+  const updateDialogVisible = ref(false)
+  const currentEditContainer = ref<ContainerImageInfo | null>(null)
+  const inputMode = ref<'manual' | 'search'>('manual')
+  const manualImageInput = ref('')
+
+  // 批量更新确认弹窗
+  const batchConfirmDialogVisible = ref(false)
+  const batchUpdateReason = ref('')
+
+  // 镜像搜索相关
   const imageSearch = ref('')
   const searchingImages = ref(false)
   const searchApplied = ref(false)
-  const searchResults = ref<any>(null)
+  const searchResults = ref<SearchResult | null>(null)
   const searchPagination = ref({ page: 1, pageSize: 50, total: 0, hasMore: false })
 
   const imageConfig = ref({
@@ -894,66 +1127,13 @@
   const images = ref<ImageItem[]>([])
   const tags = ref<TagItem[]>([])
 
-  function removeProjectPrefix(repoName: string, projectName: string): string {
-    if (!repoName || !projectName) return repoName || ''
-    const projectPrefix = `${projectName}/`
-    if (repoName.startsWith(projectPrefix)) {
-      return repoName.substring(projectPrefix.length)
+  // 计算弹窗中的新镜像地址
+  const dialogNewImage = computed(() => {
+    if (inputMode.value === 'manual') {
+      return manualImageInput.value.trim()
+    } else {
+      return fullImageUrl.value
     }
-    return repoName
-  }
-
-  const displayRegistries = computed(() => {
-    if (
-      !searchApplied.value ||
-      !searchResults.value?.data ||
-      !Array.isArray(searchResults.value.data)
-    ) {
-      return registries.value
-    }
-    const searchRegistryUuids = new Set(
-      searchResults.value.data.map((r: any) => r?.registryUuid).filter(Boolean)
-    )
-    return registries.value.filter((r) => searchRegistryUuids.has(r.registryUuid))
-  })
-
-  const displayProjects = computed(() => {
-    if (!searchApplied.value || !searchResults.value?.data || !imageConfig.value.registryUuid) {
-      return projects.value
-    }
-
-    const registryResult = searchResults.value.data.find(
-      (r: any) => r?.registryUuid === imageConfig.value.registryUuid
-    )
-
-    if (!registryResult?.images || !Array.isArray(registryResult.images)) {
-      return []
-    }
-
-    const searchProjectNames = new Set(
-      registryResult.images.map((img: any) => img?.projectName).filter(Boolean)
-    )
-    return projects.value.filter((p) => searchProjectNames.has(p.name))
-  })
-
-  const displayImages = computed(() => {
-    if (searchApplied.value && searchResults.value?.data && imageConfig.value.project) {
-      return images.value
-    }
-    return images.value
-  })
-
-  const displayTags = computed(() => {
-    if (searchApplied.value && searchResults.value?.data && imageConfig.value.image) {
-      return tags.value
-    }
-    return tags.value
-  })
-
-  const currentImage = computed(() => {
-    if (!imageForm.containerName) return ''
-    const container = containers.value.find((c) => c.name === imageForm.containerName)
-    return container?.image || ''
   })
 
   const fullImageUrl = computed(() => {
@@ -974,6 +1154,56 @@
     return url
   })
 
+  function removeProjectPrefix(repoName: string, projectName: string): string {
+    if (!repoName || !projectName) return repoName || ''
+    const projectPrefix = `${projectName}/`
+    if (repoName.startsWith(projectPrefix)) {
+      return repoName.substring(projectPrefix.length)
+    }
+    return repoName
+  }
+
+  const displayRegistries = computed(() => {
+    if (
+      !searchApplied.value ||
+      !searchResults.value?.data ||
+      !Array.isArray(searchResults.value.data)
+    ) {
+      return registries.value
+    }
+    const searchRegistryUuids = new Set(
+      searchResults.value.data.map((r) => r?.registryUuid).filter(Boolean)
+    )
+    return registries.value.filter((r) => searchRegistryUuids.has(r.registryUuid))
+  })
+
+  const displayProjects = computed(() => {
+    if (!searchApplied.value || !searchResults.value?.data || !imageConfig.value.registryUuid) {
+      return projects.value
+    }
+
+    const registryResult = searchResults.value.data.find(
+      (r) => r?.registryUuid === imageConfig.value.registryUuid
+    )
+
+    if (!registryResult?.images || !Array.isArray(registryResult.images)) {
+      return []
+    }
+
+    const searchProjectNames = new Set(
+      registryResult.images.map((img) => img?.projectName).filter(Boolean)
+    )
+    return projects.value.filter((p) => searchProjectNames.has(p.name))
+  })
+
+  const displayImages = computed(() => {
+    return images.value
+  })
+
+  const displayTags = computed(() => {
+    return tags.value
+  })
+
   function formatSize(bytes: number): string {
     if (!bytes || bytes === 0) return '0 B'
     const k = 1024
@@ -987,22 +1217,21 @@
     return url.replace(/^https?:\/\//, '')
   }
 
+  /**
+   * 加载容器镜像列表
+   * 添加防重复加载机制：如果正在加载中则直接返回
+   */
   const loadContainers = async () => {
+    // 防止重复加载
+    if (loadingContainers.value) return
+
     loadingContainers.value = true
     try {
       const response = await getResourceImagesApi(props.version.id)
-      const allContainers: ContainerInfo[] = []
-      if (response.initContainers?.length) allContainers.push(...response.initContainers)
-      if (response.containers?.length) allContainers.push(...response.containers)
-      if (response.ephemeralContainers?.length) allContainers.push(...response.ephemeralContainers)
-      containers.value = allContainers
-
-      if (containers.value.length > 0 && !imageForm.containerName) {
-        imageForm.containerName = containers.value[0].name
-      }
-    } catch (error: any) {
-      console.error('❌ 加载容器镜像列表失败:', error)
-      containers.value = []
+      allContainers.value = response.containers || []
+    } catch (error) {
+      console.error('加载容器镜像列表失败:', error)
+      allContainers.value = []
     } finally {
       loadingContainers.value = false
     }
@@ -1041,7 +1270,7 @@
       registryPagination.value.total = newData.length
       registryPagination.value.hasMore = false
     } catch (error) {
-      console.error('❌ 加载镜像仓库列表失败:', error)
+      console.error('加载镜像仓库列表失败:', error)
       registries.value = []
     } finally {
       loadingRegistries.value = false
@@ -1087,7 +1316,7 @@
       projectPagination.value.total = res.total
       projectPagination.value.hasMore = projects.value.length < res.total
     } catch (error) {
-      console.error('❌ 加载项目列表失败:', error)
+      console.error('加载项目列表失败:', error)
       projects.value = []
     } finally {
       loadingProjects.value = false
@@ -1152,7 +1381,7 @@
       imagePagination.value.total = res.total
       imagePagination.value.hasMore = images.value.length < res.total
     } catch (error) {
-      console.error('❌ 加载镜像列表失败:', error)
+      console.error('加载镜像列表失败:', error)
       images.value = []
     } finally {
       loadingImages.value = false
@@ -1203,7 +1432,7 @@
       })
 
       if (res?.data && Array.isArray(res.data)) {
-        res.data = res.data.map((registry: any) => ({
+        res.data = res.data.map((registry: SearchResultRegistry) => ({
           ...registry,
           registryUrl: cleanRegistryUrl(registry?.registryUrl || '')
         }))
@@ -1227,7 +1456,7 @@
 
       searchApplied.value = true
 
-      const totalImages = searchResults.value.data.reduce((sum: number, r: any) => {
+      const totalImages = searchResults.value.data.reduce((sum: number, r) => {
         return sum + (r?.images && Array.isArray(r.images) ? r.images.length : 0)
       }, 0)
 
@@ -1240,7 +1469,7 @@
         imageConfig.value.tag = ''
       }
     } catch (error) {
-      console.error('❌ 搜索镜像失败:', error)
+      console.error('搜索镜像失败:', error)
       searchApplied.value = false
     } finally {
       searchingImages.value = false
@@ -1260,7 +1489,7 @@
     if (!searchResults.value?.data || !Array.isArray(searchResults.value.data)) {
       return 0
     }
-    return searchResults.value.data.reduce((sum: number, r: any) => {
+    return searchResults.value.data.reduce((sum: number, r) => {
       return sum + (r?.images && Array.isArray(r.images) ? r.images.length : 0)
     }, 0)
   }
@@ -1309,7 +1538,7 @@
       tagPagination.value.total = res.total
       tagPagination.value.hasMore = tags.value.length < res.total
     } catch (error) {
-      console.error('❌ 加载标签列表失败:', error)
+      console.error('加载标签列表失败:', error)
       tags.value = []
     } finally {
       loadingTags.value = false
@@ -1336,40 +1565,6 @@
       tagPagination.value.page + 1,
       true
     )
-  }
-
-  const handleContainerChange = () => {
-    imageForm.image = ''
-    resetImageSelection()
-    if (searchApplied.value) {
-      clearSearch()
-    }
-  }
-
-  const resetImageSelection = () => {
-    imageConfig.value = {
-      registryUuid: '',
-      registryUrl: '',
-      project: '',
-      image: '',
-      tag: ''
-    }
-    projects.value = []
-    images.value = []
-    tags.value = []
-    projectPagination.value = { page: 1, pageSize: 20, total: 0, hasMore: false }
-    imagePagination.value = { page: 1, pageSize: 20, total: 0, hasMore: false }
-    tagPagination.value = { page: 1, pageSize: 20, total: 0, hasMore: false }
-  }
-
-  const resetImageForm = () => {
-    imageForm.image = ''
-    imageForm.reason = ''
-    if (containers.value.length > 0) {
-      imageForm.containerName = containers.value[0].name
-    }
-    resetImageSelection()
-    clearSearch()
   }
 
   async function handleRegistryChange(registryUuid: string) {
@@ -1405,15 +1600,15 @@
 
     if (searchApplied.value && searchResults.value?.data) {
       const registryResult = searchResults.value.data.find(
-        (r: any) => r?.registryUuid === imageConfig.value.registryUuid
+        (r) => r?.registryUuid === imageConfig.value.registryUuid
       )
 
       if (registryResult?.images && Array.isArray(registryResult.images)) {
         const projectImages = registryResult.images.filter(
-          (img: any) => img?.projectName === imageConfig.value.project
+          (img) => img?.projectName === imageConfig.value.project
         )
 
-        images.value = projectImages.map((img: any) => {
+        images.value = projectImages.map((img) => {
           const originalName = img.repoName || ''
           const cleanedName = removeProjectPrefix(originalName, imageConfig.value.project)
 
@@ -1451,11 +1646,11 @@
 
     if (searchApplied.value && searchResults.value?.data) {
       const registryResult = searchResults.value.data.find(
-        (r: any) => r?.registryUuid === imageConfig.value.registryUuid
+        (r) => r?.registryUuid === imageConfig.value.registryUuid
       )
 
       if (registryResult?.images && Array.isArray(registryResult.images)) {
-        const imageResult = registryResult.images.find((img: any) => {
+        const imageResult = registryResult.images.find((img) => {
           if (!img?.repoName || !img?.projectName) return false
           const cleanedName = removeProjectPrefix(img.repoName, img.projectName)
           return (
@@ -1484,77 +1679,115 @@
     await fetchTags(imageConfig.value.registryUuid, imageConfig.value.project, repoName)
   }
 
-  function handleTagChange() {
-    // 标签变化后，fullImageUrl 会自动更新
+  // 标签选择变化处理
+  function handleTagChange(selectedTag: string) {
+    console.log('选择了标签:', selectedTag)
   }
 
-  async function copyImageUrl() {
+  // 打开更新弹窗
+  const openUpdateDialog = async (container: ContainerImageInfo) => {
+    currentEditContainer.value = container
+    inputMode.value = 'manual'
+    manualImageInput.value = pendingChanges.value[container.containerName] || ''
+
+    // 重置搜索选择相关状态
+    imageSearch.value = ''
+    searchApplied.value = false
+    searchResults.value = null
+    imageConfig.value = {
+      registryUuid: '',
+      registryUrl: '',
+      project: '',
+      image: '',
+      tag: ''
+    }
+    projects.value = []
+    images.value = []
+    tags.value = []
+
+    updateDialogVisible.value = true
+
+    // 加载仓库列表供搜索使用
+    if (clusterUuid.value && registries.value.length === 0) {
+      await fetchRegistries()
+    }
+  }
+
+  const closeUpdateDialog = () => {
+    updateDialogVisible.value = false
+    currentEditContainer.value = null
+    manualImageInput.value = ''
+  }
+
+  const confirmUpdateImage = () => {
+    if (!currentEditContainer.value || !dialogNewImage.value) return
+
+    // 检查新镜像是否与当前镜像相同
+    if (dialogNewImage.value === currentEditContainer.value.image) {
+      ElMessage.warning('新镜像与当前镜像相同，无需更新')
+      return
+    }
+
+    // 使用专门的函数添加待更新变更
+    addPendingChange(currentEditContainer.value.containerName, dialogNewImage.value)
+    ElMessage.success(`已添加 ${currentEditContainer.value.containerName} 到待更新列表`)
+    closeUpdateDialog()
+  }
+
+  async function copyDialogImageUrl() {
     try {
-      await navigator.clipboard.writeText(fullImageUrl.value)
+      await navigator.clipboard.writeText(dialogNewImage.value)
       ElMessage.success('镜像地址已复制到剪贴板')
-    } catch {}
+    } catch (error) {
+      console.error('复制失败:', error)
+    }
   }
 
-  const handleUpdateImage = async () => {
-    if (!imageForm.containerName) {
-      return
-    }
-    if (!fullImageUrl.value) {
-      return
-    }
+  // 批量更新
+  const handleBatchUpdate = () => {
+    if (!hasPendingChanges.value) return
+    batchUpdateReason.value = ''
+    batchConfirmDialogVisible.value = true
+  }
 
-    // 构建确认信息
-    let confirmMessage = `
-      <div style="line-height: 1.8;">
-        <div style="margin-bottom: 12px;">
-          <strong>目标容器：</strong>
-          <span style="color: #409eff;">${imageForm.containerName}</span>
-        </div>
-        <div style="margin-bottom: 12px;">
-          <strong>当前镜像：</strong>
-          <code style="background: #f5f5f5; padding: 2px 6px; border-radius: 4px; font-size: 12px;">${currentImage.value || '未知'}</code>
-        </div>
-        <div style="margin-bottom: 12px;">
-          <strong>新镜像：</strong>
-          <code style="background: #e6f7ff; padding: 2px 6px; border-radius: 4px; font-size: 12px; color: #1890ff;">${fullImageUrl.value}</code>
-        </div>
-    `
-
-    if (imageForm.reason) {
-      confirmMessage += `
-        <div style="margin-bottom: 8px;">
-          <strong>更新原因：</strong>
-          <span style="color: #606266;">${imageForm.reason}</span>
-        </div>
-      `
-    }
-
-    confirmMessage += '</div>'
+  const executeBatchUpdate = async () => {
+    if (!hasPendingChanges.value) return
 
     try {
-      await ElMessageBox.confirm(confirmMessage, '确认更新镜像', {
-        type: 'warning',
-        dangerouslyUseHTMLString: true,
-        confirmButtonText: '确认更新',
-        cancelButtonText: '取消'
-      })
+      updatingImages.value = true
 
-      updatingImage.value = true
-      await updateImageApi(props.version.id, {
-        containerName: imageForm.containerName,
-        image: fullImageUrl.value,
-        reason: imageForm.reason || undefined
-      })
+      // 构建请求数据
+      const containersToUpdate: ContainerImageInfo[] = Object.entries(pendingChanges.value).map(
+        ([containerName, newImage]) => {
+          const originalContainer = allContainers.value.find(
+            (c) => c.containerName === containerName
+          )
+          return {
+            containerName,
+            containerType: originalContainer?.containerType || 'main',
+            image: newImage
+          }
+        }
+      )
 
-      ElMessage.success('镜像更新成功')
-      resetImageForm()
-      await loadContainers()
-      // emit('success')
-    } catch (error: any) {
-      if (error !== 'cancel') {
+      const requestData: UpdateImagesRequest = {
+        containers: {
+          containers: containersToUpdate
+        },
+        reason: batchUpdateReason.value || undefined
       }
+
+      await updateImagesApi(props.version.id, requestData)
+
+      ElMessage.success(`成功更新 ${containersToUpdate.length} 个容器的镜像`)
+      batchConfirmDialogVisible.value = false
+      clearAllPendingChanges()
+      await loadContainers()
+      emit('success')
+    } catch (error) {
+      console.error('批量更新镜像失败:', error)
     } finally {
-      updatingImage.value = false
+      updatingImages.value = false
     }
   }
 
@@ -1684,21 +1917,13 @@
   // maxSurge 变化处理
   const handleMaxSurgeChange = (value: string) => {
     if (!isDaemonSet()) return
-
-    const surgeNum = parseValue(value)
-
-    if (surgeNum > 0 && isMaxUnavailableNonZero()) {
-    }
+    console.log('maxSurge 变化:', parseValue(value))
   }
 
   // maxUnavailable 变化处理
   const handleMaxUnavailableChange = (value: string) => {
     if (!isDaemonSet()) return
-
-    const unavailableNum = parseValue(value)
-
-    if (unavailableNum > 0 && isMaxSurgeNonZero()) {
-    }
+    console.log('maxUnavailable 变化:', parseValue(value))
   }
 
   // 自动修复冲突
@@ -1742,7 +1967,14 @@
     }
   }
 
+  /**
+   * 加载更新策略
+   * 添加防重复加载机制：如果正在加载中则直接返回
+   */
   const loadStrategy = async () => {
+    // 防止重复加载
+    if (loadingStrategy.value) return
+
     if (!props.version?.id) {
       return
     }
@@ -1858,7 +2090,7 @@
       if (strategyForm.type === 'RollingUpdate') {
         const fields = supportedFields.value
         const ru = strategyForm.rollingUpdate
-        const rollingUpdate: any = {}
+        const rollingUpdate: Record<string, string | number> = {}
 
         if (fields.maxSurge && ru.maxSurge) {
           rollingUpdate.maxSurge = ru.maxSurge
@@ -1877,9 +2109,9 @@
 
       await updateUpdateStrategyApi(props.version.id, requestData)
       ElMessage.success('更新策略已保存')
+      emit('success')
       await loadStrategy()
-      // emit('success')
-    } catch (error: any) {
+    } catch (error) {
       console.error('更新策略失败:', error)
     } finally {
       updatingStrategy.value = false
@@ -1895,12 +2127,20 @@
   const formatTime = (timestamp: number) =>
     !timestamp ? '-' : dayjs(timestamp * 1000).format('MM-DD HH:mm')
 
+  /**
+   * 加载历史版本列表
+   * 添加防重复加载机制：如果正在加载中则直接返回
+   */
   const loadRevisions = async () => {
+    // 防止重复加载
+    if (loadingRevisions.value) return
+
     loadingRevisions.value = true
     try {
       const response = await getResourceHistoryApi(props.version.id)
       revisions.value = response || []
-    } catch (error: any) {
+    } catch (error) {
+      console.error('加载历史版本失败:', error)
       revisions.value = []
     } finally {
       loadingRevisions.value = false
@@ -1916,9 +2156,14 @@
       rollbackTarget.value = revision.revision
       await rollbackToRevisionApi(props.version.id, { revision: revision.revision })
       ElMessage.success(`已回滚到版本 ${revision.revision}`)
+      emit('success')
       await loadRevisions()
-      // emit('success')
-    } catch (error: any) {
+    } catch (error) {
+      // 检查是否为用户取消操作
+      if (error === 'cancel' || (error instanceof Error && error.message === 'cancel')) {
+        return
+      }
+      console.error('回滚失败:', error)
     } finally {
       rollingBack.value = false
       rollbackTarget.value = null
@@ -1932,13 +2177,15 @@
   }
 
   // ==================== 生命周期 ====================
+
+  /**
+   * 根据当前激活的 tab 加载对应数据
+   * 每个加载函数内部都有防重复机制
+   */
   const loadCurrentTabData = async () => {
     switch (activeTab.value) {
       case 'image':
         await loadContainers()
-        if (clusterUuid.value) {
-          await fetchRegistries()
-        }
         break
       case 'strategy':
         await loadStrategy()
@@ -1949,24 +2196,32 @@
     }
   }
 
+  /**
+   * 监听 refreshTrigger 变化
+   * 只在 refreshTrigger 真正变化时才触发刷新，避免与 onMounted 重复
+   */
   watch(
     () => props.refreshTrigger,
     (newVal, oldVal) => {
+      // 只有当值真正变化且新值大于0时才刷新
       if (newVal && newVal > 0 && newVal !== oldVal) {
-        resetImageSelection()
-        clearSearch()
+        clearAllPendingChanges()
         loadCurrentTabData()
       }
     }
   )
 
+  /**
+   * 组件挂载时加载数据
+   * 由于各加载函数内部有防重复机制，即使 watch 也触发也不会重复请求
+   */
   onMounted(loadCurrentTabData)
 </script>
 
 <style lang="scss" scoped>
   .update-management-container {
     height: 100%;
-    min-height: 800px;
+    min-height: 600px;
 
     .config-layout {
       display: flex;
@@ -2011,7 +2266,7 @@
         .section-header {
           display: flex;
           align-items: center;
-          gap: 8px;
+          justify-content: space-between;
           font-size: 14px;
           font-weight: 600;
           color: var(--el-text-color-primary);
@@ -2021,6 +2276,12 @@
 
           &:first-child {
             margin-top: 0;
+          }
+
+          .header-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
           }
         }
 
@@ -2078,6 +2339,7 @@
           margin-top: 4px;
           display: flex;
           align-items: center;
+          gap: 4px;
         }
 
         .tip-warning {
@@ -2095,157 +2357,160 @@
           }
         }
 
-        .current-image-display {
-          padding: 10px 14px;
-          background: var(--el-fill-color-light);
-          border-radius: 6px;
-          border: 1px solid var(--el-border-color);
-
-          code {
-            font-family: 'Monaco', 'Consolas', 'Courier New', monospace;
-            font-size: 12px;
-            color: var(--el-text-color-regular);
-          }
-        }
-
-        .search-hint {
+        // 待更新提示横幅
+        .pending-changes-banner {
           display: flex;
           align-items: center;
-          gap: 8px;
-          margin-top: 8px;
-          padding: 8px 12px;
-          background: #e6f7ff;
-          border-left: 3px solid #1890ff;
-          border-radius: 4px;
-          font-size: 12px;
-          color: var(--el-text-color-regular);
-
-          svg {
-            color: #1890ff;
-            flex-shrink: 0;
-          }
-        }
-
-        .registry-option {
-          display: flex;
           justify-content: space-between;
-          align-items: center;
-          width: 100%;
-        }
-
-        .tag-option {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          width: 100%;
-
-          .tag-size {
-            font-size: 11px;
-            color: var(--el-text-color-secondary);
-            margin-left: 8px;
-          }
-        }
-
-        .image-info-card {
-          margin-top: 0;
-          padding: 12px;
-          background: linear-gradient(135deg, #f5f7fa 0%, #e8eef5 100%);
+          padding: 12px 16px;
+          background: linear-gradient(135deg, #fff7e6 0%, #fff3cd 100%);
+          border: 1px solid #ffd591;
           border-radius: 8px;
-          border: 1px solid #d9e3f0;
+          margin-bottom: 16px;
 
-          .image-url {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            padding: 8px 12px;
-            background: white;
-            border-radius: 6px;
-
-            code {
-              flex: 1;
-              font-family: 'Monaco', 'Consolas', 'Courier New', monospace;
-              font-size: 12px;
-              color: var(--el-text-color-primary);
-              word-break: break-all;
-            }
-          }
-        }
-
-        // 更新预览样式
-        .update-preview {
-          margin: 16px 0;
-          padding: 16px;
-          background: linear-gradient(135deg, #fafbfc 0%, #f0f4f8 100%);
-          border-radius: 8px;
-          border: 1px solid #e4e7ed;
-          max-width: 500px;
-
-          .preview-header {
+          .banner-content {
             display: flex;
             align-items: center;
             gap: 8px;
+            color: #d48806;
             font-size: 14px;
-            font-weight: 600;
-            color: var(--el-text-color-primary);
-            margin-bottom: 12px;
-            padding-bottom: 8px;
-            border-bottom: 1px dashed #dcdfe6;
+
+            strong {
+              color: #ad6800;
+            }
           }
 
-          .preview-content {
+          .banner-actions {
             display: flex;
-            flex-direction: column;
-            gap: 10px;
+            gap: 8px;
+          }
+        }
+
+        // 容器区域
+        .container-section {
+          margin-bottom: 24px;
+        }
+
+        .empty-container-tip {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          padding: 32px;
+          color: var(--el-text-color-secondary);
+          background: var(--el-fill-color-lighter);
+          border-radius: 8px;
+          gap: 8px;
+
+          span {
+            font-size: 13px;
+          }
+        }
+
+        .container-list {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+
+        .container-card {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 14px 16px;
+          background: var(--el-fill-color-lighter);
+          border: 1px solid var(--el-border-color-light);
+          border-radius: 8px;
+          transition: all 0.2s ease;
+
+          &:hover {
+            border-color: var(--el-color-primary-light-5);
+            background: var(--el-color-primary-light-9);
           }
 
-          .preview-item {
-            display: flex;
-            align-items: flex-start;
-            gap: 12px;
+          &.has-pending {
+            border-color: var(--el-color-warning);
+            background: linear-gradient(135deg, #fffbe6 0%, #fff8e6 100%);
 
-            .preview-label {
-              flex-shrink: 0;
-              width: 70px;
-              font-size: 13px;
-              color: var(--el-text-color-secondary);
+            &:hover {
+              border-color: var(--el-color-warning-light-3);
+            }
+          }
+
+          .container-info {
+            flex: 1;
+            min-width: 0;
+
+            .container-name {
+              display: flex;
+              align-items: center;
+              gap: 6px;
+              font-size: 14px;
               font-weight: 500;
-            }
-
-            .preview-value {
-              font-size: 13px;
               color: var(--el-text-color-primary);
-              word-break: break-all;
+              margin-bottom: 6px;
+            }
 
-              &.reason {
-                background: #fff;
-                padding: 6px 10px;
+            .container-image {
+              display: flex;
+              align-items: center;
+              gap: 8px;
+              flex-wrap: wrap;
+
+              code {
+                font-family: 'Monaco', 'Consolas', 'Courier New', monospace;
+                font-size: 12px;
+                padding: 2px 8px;
                 border-radius: 4px;
-                border: 1px solid #e4e7ed;
-                line-height: 1.5;
+                word-break: break-all;
+              }
+
+              .current-image {
+                background: var(--el-fill-color);
+                color: var(--el-text-color-regular);
+              }
+
+              .new-image {
+                background: #e6f7ff;
+                color: #1890ff;
+                border: 1px solid #91d5ff;
+              }
+
+              .arrow-icon {
+                color: var(--el-color-warning);
+                flex-shrink: 0;
               }
             }
+          }
 
-            .preview-code {
-              font-family: 'Monaco', 'Consolas', 'Courier New', monospace;
-              font-size: 12px;
-              padding: 4px 8px;
-              border-radius: 4px;
-              word-break: break-all;
-              max-width: calc(100% - 82px);
+          .container-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+            margin-left: 16px;
 
-              &.old {
-                background: #fef0f0;
-                color: #f56c6c;
-                border: 1px solid #fde2e2;
-              }
-
-              &.new {
-                background: #f0f9eb;
-                color: #67c23a;
-                border: 1px solid #e1f3d8;
-              }
+            :deep(.el-button) {
+              display: inline-flex;
+              align-items: center;
+              gap: 4px;
             }
+          }
+        }
+
+        // 底部操作区
+        .bottom-actions {
+          display: flex;
+          justify-content: flex-end;
+          gap: 12px;
+          padding-top: 16px;
+          border-top: 1px solid var(--el-border-color-lighter);
+          margin-top: 8px;
+
+          :deep(.el-button) {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
           }
         }
 
@@ -2300,5 +2565,217 @@
     &:hover {
       background-color: var(--el-fill-color-light);
     }
+  }
+
+  // 更新弹窗样式
+  .update-dialog-content {
+    .current-image-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 16px;
+      background: var(--el-fill-color-lighter);
+      border-radius: 6px;
+      margin-bottom: 20px;
+
+      .label {
+        font-size: 13px;
+        color: var(--el-text-color-secondary);
+        flex-shrink: 0;
+      }
+
+      code {
+        font-family: 'Monaco', 'Consolas', 'Courier New', monospace;
+        font-size: 12px;
+        color: var(--el-text-color-primary);
+        word-break: break-all;
+      }
+    }
+
+    .input-mode-selector {
+      margin-bottom: 20px;
+
+      :deep(.el-radio-button__inner) {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+    }
+
+    .manual-input-section,
+    .search-input-section {
+      :deep(.el-form-item) {
+        margin-bottom: 16px;
+      }
+
+      :deep(.el-input),
+      :deep(.el-select) {
+        width: 100%;
+        max-width: none;
+      }
+
+      .form-tip {
+        font-size: 12px;
+        color: var(--el-text-color-secondary);
+        margin-top: 4px;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .search-hint {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 8px;
+        padding: 8px 12px;
+        background: #e6f7ff;
+        border-left: 3px solid #1890ff;
+        border-radius: 4px;
+        font-size: 12px;
+        color: var(--el-text-color-regular);
+
+        svg {
+          color: #1890ff;
+          flex-shrink: 0;
+        }
+      }
+
+      .registry-option {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        width: 100%;
+      }
+
+      .tag-option {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        width: 100%;
+
+        .tag-size {
+          font-size: 11px;
+          color: var(--el-text-color-secondary);
+          margin-left: 8px;
+        }
+      }
+    }
+
+    .new-image-preview {
+      margin-top: 20px;
+      padding: 12px 16px;
+      background: linear-gradient(135deg, #f6ffed 0%, #e6f7ff 100%);
+      border: 1px solid #b7eb8f;
+      border-radius: 8px;
+
+      .preview-label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+        color: #52c41a;
+        margin-bottom: 8px;
+      }
+
+      .preview-value {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 8px 12px;
+        background: white;
+        border-radius: 6px;
+
+        code {
+          flex: 1;
+          font-family: 'Monaco', 'Consolas', 'Courier New', monospace;
+          font-size: 12px;
+          color: var(--el-text-color-primary);
+          word-break: break-all;
+        }
+      }
+    }
+  }
+
+  // 批量更新确认弹窗
+  .batch-confirm-content {
+    .changes-list {
+      max-height: 300px;
+      overflow-y: auto;
+      border: 1px solid var(--el-border-color-light);
+      border-radius: 8px;
+      margin-bottom: 16px;
+
+      .change-item {
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--el-border-color-lighter);
+
+        &:last-child {
+          border-bottom: none;
+        }
+
+        .change-container {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          font-size: 14px;
+          font-weight: 500;
+          color: var(--el-text-color-primary);
+          margin-bottom: 8px;
+        }
+
+        .change-images {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+
+          code {
+            font-family: 'Monaco', 'Consolas', 'Courier New', monospace;
+            font-size: 11px;
+            padding: 3px 8px;
+            border-radius: 4px;
+            word-break: break-all;
+            max-width: 220px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+
+            &.old {
+              background: #fef0f0;
+              color: #f56c6c;
+            }
+
+            &.new {
+              background: #f0f9eb;
+              color: #67c23a;
+            }
+          }
+
+          svg {
+            color: var(--el-text-color-secondary);
+            flex-shrink: 0;
+          }
+        }
+      }
+    }
+
+    .update-reason-section {
+      :deep(.el-form-item) {
+        margin-bottom: 0;
+      }
+
+      :deep(.el-textarea) {
+        width: 100%;
+        max-width: none;
+      }
+    }
+  }
+
+  .dialog-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
   }
 </style>

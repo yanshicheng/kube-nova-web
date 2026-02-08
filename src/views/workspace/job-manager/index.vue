@@ -13,25 +13,25 @@
             v-model="selectedClusterId"
             placeholder="选择集群"
             clearable
+            filterable
+            :filter-method="filterClusters"
             size="default"
             :disabled="!selectedProject"
             :loading="loadingClusters"
             @change="handleClusterChange"
             @clear="handleClusterClear"
+            @visible-change="handleClusterDropdownVisibleChange"
             popper-class="job-cluster-dropdown"
             class="breadcrumb-select"
           >
             <ElOption
-              v-for="cluster in clusters"
+              v-for="cluster in filteredClusters"
               :key="cluster.id"
               :label="cluster.clusterName"
               :value="cluster.id"
             >
               <div class="cluster-option">
                 <span class="option-name">{{ cluster.clusterName }}</span>
-                <span class="option-meta">
-                  CPU {{ cluster.cpuCapacity }}核 · 内存 {{ cluster.memCapacity }}GB
-                </span>
               </div>
             </ElOption>
           </ElSelect>
@@ -51,16 +51,19 @@
             v-model="selectedWorkspaceId"
             placeholder="选择工作空间"
             clearable
+            filterable
+            :filter-method="filterWorkspaces"
             size="default"
             :disabled="!selectedClusterId"
             :loading="loadingWorkspaces"
             @change="handleWorkspaceChange"
             @clear="handleWorkspaceClear"
+            @visible-change="handleWorkspaceDropdownVisibleChange"
             popper-class="job-workspace-dropdown"
             class="breadcrumb-select"
           >
             <ElOption
-              v-for="workspace in workspaces"
+              v-for="workspace in filteredWorkspaces"
               :key="workspace.id"
               :label="workspace.name"
               :value="workspace.id"
@@ -73,7 +76,6 @@
           </ElSelect>
         </div>
 
-        <!-- 🔥 新增：显示当前查看的 Job 名称 -->
         <template v-if="viewMode === 'job-pods' && selectedJob">
           <div class="breadcrumb-separator">
             <ChevronRight :size="16" />
@@ -90,7 +92,6 @@
 
       <!-- 操作按钮 -->
       <div class="breadcrumb-actions">
-        <!-- 🔥 新增：返回按钮（仅在 Pod 视图显示） -->
         <ElButton v-if="viewMode === 'job-pods'" :icon="ArrowLeft" @click="handleBackToJobList">
           返回 Job 列表
         </ElButton>
@@ -140,7 +141,6 @@
 
     <!-- 主体内容 -->
     <template v-if="selectedWorkspace">
-      <!-- 🔥 视图模式：Job 列表 -->
       <template v-if="viewMode === 'list'">
         <!-- 搜索栏 -->
         <ArtSearchBar
@@ -186,7 +186,6 @@
         </ElCard>
       </template>
 
-      <!-- 🔥 视图模式：Job Pods 列表 -->
       <template v-else-if="viewMode === 'job-pods' && selectedJob">
         <!-- Job 信息卡片 -->
         <ElCard class="job-info-card" shadow="never">
@@ -203,7 +202,7 @@
                   </ElTag>
                   <span class="job-namespace">{{ selectedJob.namespace }}</span>
                   <span class="job-time"
-                  >创建于 {{ formatTime(selectedJob.creationTimestamp) }}</span
+                    >创建于 {{ formatTime(selectedJob.creationTimestamp) }}</span
                   >
                 </div>
               </div>
@@ -442,6 +441,56 @@
   const workspaces = ref<ProjectWorkspace[]>([])
   const tableData = ref<JobInfo[]>([])
   const jobPods = ref<PodResourceList[]>([])
+
+  // 前端搜索过滤关键词
+  const clusterFilterKeyword = ref('')
+  const workspaceFilterKeyword = ref('')
+
+  // 过滤后的集群列表
+  const filteredClusters = computed(() => {
+    if (!clusterFilterKeyword.value) {
+      return clusters.value
+    }
+    const keyword = clusterFilterKeyword.value.toLowerCase()
+    return clusters.value.filter((cluster) => cluster.clusterName.toLowerCase().includes(keyword))
+  })
+
+  // 过滤后的工作空间列表
+  const filteredWorkspaces = computed(() => {
+    if (!workspaceFilterKeyword.value) {
+      return workspaces.value
+    }
+    const keyword = workspaceFilterKeyword.value.toLowerCase()
+    return workspaces.value.filter(
+      (workspace) =>
+        workspace.name.toLowerCase().includes(keyword) ||
+        workspace.namespace.toLowerCase().includes(keyword)
+    )
+  })
+
+  // 集群过滤方法
+  const filterClusters = (keyword: string) => {
+    clusterFilterKeyword.value = keyword
+  }
+
+  // 工作空间过滤方法
+  const filterWorkspaces = (keyword: string) => {
+    workspaceFilterKeyword.value = keyword
+  }
+
+  // 集群下拉框显示/隐藏时重置过滤关键词
+  const handleClusterDropdownVisibleChange = (visible: boolean) => {
+    if (!visible) {
+      clusterFilterKeyword.value = ''
+    }
+  }
+
+  // 工作空间下拉框显示/隐藏时重置过滤关键词
+  const handleWorkspaceDropdownVisibleChange = (visible: boolean) => {
+    if (!visible) {
+      workspaceFilterKeyword.value = ''
+    }
+  }
 
   // 选择状态
   const selectedClusterId = ref<number | null>(null)
@@ -714,7 +763,7 @@
         label: '状态',
         width: 120,
         visible: true,
-        formatter: (row: PodDetailInfo): VNode => {
+        formatter: (row: JobInfo): VNode => {
           const Icon = getStatusIcon(row.status)
           return h(
             ElTag,
@@ -1445,7 +1494,7 @@
   }
 
   // 加载集群列表
-  const loadClusters = async () => {
+  const loadClusters = async (savedClusterId?: number | null) => {
     if (!selectedProject.value) {
       clusters.value = []
       return
@@ -1463,17 +1512,16 @@
       })
       clusters.value = response || []
 
-      if (isInitializing.value) {
-        const savedClusterId = loadFromStorage(STORAGE_KEY_CLUSTER)
-        if (savedClusterId && typeof savedClusterId === 'number') {
-          const cluster = clusters.value.find((c) => c.id === savedClusterId)
-          if (cluster) {
-            selectedClusterId.value = savedClusterId
-            selectedCluster.value = cluster
-          } else {
-            saveToStorage(STORAGE_KEY_CLUSTER, null)
-            saveToStorage(STORAGE_KEY_WORKSPACE, null)
-          }
+      // 如果提供了 savedClusterId，尝试恢复选择
+      if (savedClusterId !== undefined && savedClusterId !== null) {
+        const cluster = clusters.value.find((c) => c.id === savedClusterId)
+        if (cluster) {
+          selectedClusterId.value = savedClusterId
+          selectedCluster.value = cluster
+        } else {
+          // 找不到保存的集群，清除存储
+          saveToStorage(STORAGE_KEY_CLUSTER, null)
+          saveToStorage(STORAGE_KEY_WORKSPACE, null)
         }
       }
     } catch (error) {
@@ -1485,8 +1533,8 @@
   }
 
   // 加载工作空间列表
-  const loadWorkspaces = async () => {
-    if (!selectedClusterId.value) {
+  const loadWorkspaces = async (clusterId: number, savedWorkspaceId?: number | null) => {
+    if (!clusterId) {
       workspaces.value = []
       return
     }
@@ -1499,20 +1547,19 @@
 
     try {
       const response = await searchProjectWorkspaceApi({
-        projectClusterId: selectedClusterId.value
+        projectClusterId: clusterId
       })
       workspaces.value = response || []
 
-      if (isInitializing.value) {
-        const savedWorkspaceId = loadFromStorage(STORAGE_KEY_WORKSPACE)
-        if (savedWorkspaceId && typeof savedWorkspaceId === 'number') {
-          const workspace = workspaces.value.find((w) => w.id === savedWorkspaceId)
-          if (workspace) {
-            selectedWorkspaceId.value = savedWorkspaceId
-            selectedWorkspace.value = workspace
-          } else {
-            saveToStorage(STORAGE_KEY_WORKSPACE, null)
-          }
+      // 如果提供了 savedWorkspaceId，尝试恢复选择
+      if (savedWorkspaceId !== undefined && savedWorkspaceId !== null) {
+        const workspace = workspaces.value.find((w) => w.id === savedWorkspaceId)
+        if (workspace) {
+          selectedWorkspaceId.value = savedWorkspaceId
+          selectedWorkspace.value = workspace
+        } else {
+          // 找不到保存的工作空间，清除存储
+          saveToStorage(STORAGE_KEY_WORKSPACE, null)
         }
       }
     } catch (error) {
@@ -1636,55 +1683,54 @@
     }
   }
 
-  // 集群变化
-  const handleClusterChange = async (clusterId: number | null) => {
-    saveToStorage(STORAGE_KEY_CLUSTER, clusterId)
-
-    if (clusterId) {
-      const cluster = clusters.value.find((c) => c.id === clusterId)
-      if (cluster) {
-        selectedCluster.value = cluster
-        await loadWorkspaces()
-      }
-    } else {
-      selectedCluster.value = null
-      selectedWorkspaceId.value = null
-      selectedWorkspace.value = null
-      workspaces.value = []
-      tableData.value = []
-      pagination.total = 0
-      handleBackToJobList()
-
-      saveToStorage(STORAGE_KEY_WORKSPACE, null)
-    }
-  }
-
-  // 清除集群
-  const handleClusterClear = () => {
-    selectedCluster.value = null
+  // 清除工作空间相关状态
+  const clearWorkspaceState = () => {
     selectedWorkspaceId.value = null
     selectedWorkspace.value = null
     workspaces.value = []
     tableData.value = []
     pagination.total = 0
     handleBackToJobList()
-
-    saveToStorage(STORAGE_KEY_CLUSTER, null)
     saveToStorage(STORAGE_KEY_WORKSPACE, null)
+  }
+
+  // 集群变化
+  const handleClusterChange = async (clusterId: number | null) => {
+    // 先清除工作空间相关状态
+    clearWorkspaceState()
+
+    if (clusterId) {
+      saveToStorage(STORAGE_KEY_CLUSTER, clusterId)
+      const cluster = clusters.value.find((c) => c.id === clusterId)
+      if (cluster) {
+        selectedCluster.value = cluster
+        await loadWorkspaces(clusterId)
+      }
+    } else {
+      selectedCluster.value = null
+      saveToStorage(STORAGE_KEY_CLUSTER, null)
+    }
+  }
+
+  // 清除集群
+  const handleClusterClear = () => {
+    selectedCluster.value = null
+    clearWorkspaceState()
+    saveToStorage(STORAGE_KEY_CLUSTER, null)
   }
 
   // 工作空间变化
   const handleWorkspaceChange = async (workspaceId: number | null) => {
-    saveToStorage(STORAGE_KEY_WORKSPACE, workspaceId)
-
     if (workspaceId) {
       const workspace = workspaces.value.find((w) => w.id === workspaceId)
       if (workspace) {
+        saveToStorage(STORAGE_KEY_WORKSPACE, workspaceId)
         selectedWorkspace.value = workspace
         pagination.current = 1
         handleBackToJobList()
         await loadJobs()
       } else {
+        // 找不到工作空间，清除选择
         selectedWorkspaceId.value = null
         selectedWorkspace.value = null
         saveToStorage(STORAGE_KEY_WORKSPACE, null)
@@ -1694,6 +1740,7 @@
       tableData.value = []
       pagination.total = 0
       handleBackToJobList()
+      saveToStorage(STORAGE_KEY_WORKSPACE, null)
     }
   }
 
@@ -1703,7 +1750,6 @@
     tableData.value = []
     pagination.total = 0
     handleBackToJobList()
-
     saveToStorage(STORAGE_KEY_WORKSPACE, null)
   }
 
@@ -1763,9 +1809,11 @@
     }
 
     if (newProject?.id !== oldProject?.id) {
+      // 清除所有存储
       saveToStorage(STORAGE_KEY_CLUSTER, null)
       saveToStorage(STORAGE_KEY_WORKSPACE, null)
 
+      // 清空所有选择状态
       selectedClusterId.value = null
       selectedWorkspaceId.value = null
       selectedCluster.value = null
@@ -1799,11 +1847,18 @@
         return
       }
 
-      await loadClusters()
+      // 先从 localStorage 读取保存的值
+      const savedClusterId = loadFromStorage(STORAGE_KEY_CLUSTER)
+      const savedWorkspaceId = loadFromStorage(STORAGE_KEY_WORKSPACE)
 
+      // 加载集群列表，并尝试恢复选择
+      await loadClusters(savedClusterId)
+
+      // 如果集群恢复成功，加载工作空间列表并尝试恢复选择
       if (selectedClusterId.value) {
-        await loadWorkspaces()
+        await loadWorkspaces(selectedClusterId.value, savedWorkspaceId)
 
+        // 如果工作空间恢复成功，加载 Jobs
         if (selectedWorkspaceId.value) {
           await loadJobs()
         }

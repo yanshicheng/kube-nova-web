@@ -3,6 +3,7 @@ import { ElTag } from 'element-plus'
 import ArtButtonMore from '@/components/core/forms/art-button-more/index.vue'
 import { ButtonMoreItem } from '@/components/core/forms/art-button-more/index.vue'
 import type { ConfigMapListItem } from '@/api'
+import { formatK8sAge } from '../../utils/format'
 
 export function useConfigMapTableConfig() {
   const loading = ref(true)
@@ -24,7 +25,7 @@ export function useConfigMapTableConfig() {
       {
         prop: 'name',
         label: '名称',
-        minWidth: 200,
+        minWidth: 180,
         fixed: 'left' as const,
         showOverflowTooltip: true,
         visible: true
@@ -32,14 +33,14 @@ export function useConfigMapTableConfig() {
       {
         prop: 'namespace',
         label: '命名空间',
-        minWidth: 150,
+        minWidth: 120,
         showOverflowTooltip: true,
         visible: true
       },
       {
         prop: 'dataCount',
         label: '数据项',
-        width: 120,
+        width: 100,
         align: 'center' as const,
         visible: true,
         formatter: (row: Record<string, any>) => {
@@ -50,14 +51,18 @@ export function useConfigMapTableConfig() {
       {
         prop: 'age',
         label: '运行时长',
-        width: 150,
+        width: 160,
         align: 'center' as const,
-        visible: true
+        visible: true,
+        formatter: (row: Record<string, any>) => {
+          const configMapRow = row as ConfigMapListItem
+          return formatK8sAge(configMapRow.age)
+        }
       },
       {
         prop: 'creationTimestamp',
         label: '创建时间',
-        minWidth: 180,
+        minWidth: 160,
         visible: true,
         formatter: (row: Record<string, any>) => {
           const configMapRow = row as ConfigMapListItem

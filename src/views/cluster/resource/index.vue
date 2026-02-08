@@ -1,4 +1,3 @@
-<!-- views/cluster/resource/index.vue -->
 <template>
   <div class="cluster-resource-page">
     <!-- 页面头部 -->
@@ -224,7 +223,6 @@
     type ClusterDetail
   } from '@/api/manager'
 
-  // 导入子页面组件
   import StorageClassTab from './tabs/StorageClass/index.vue'
   import PersistentVolumeTab from './tabs/PersistentVolume/index.vue'
   import ClusterRoleTab from './tabs/ClusterRole/index.vue'
@@ -233,11 +231,9 @@
 
   defineOptions({ name: 'ClusterResource' })
 
-  // 本地存储的 key
   const STORAGE_KEY_CLUSTER = 'cluster-resource-selected-cluster'
   const STORAGE_KEY_TAB = 'cluster-resource-active-tab'
 
-  // 工具函数:从 localStorage 加载
   function loadFromStorage(key: string): number | string | null {
     try {
       const value = localStorage.getItem(key)
@@ -248,7 +244,6 @@
     }
   }
 
-  // 工具函数:保存到 localStorage
   function saveToStorage(key: string, value: number | string | null) {
     try {
       if (value !== null && value !== undefined) {
@@ -261,31 +256,26 @@
     }
   }
 
-  // 状态管理
   const selectedClusterId = ref<number | null>(null)
   const clusters = ref<Cluster[]>([])
   const currentCluster = ref<ClusterDetail | null>(null)
   const clustersLoading = ref(false)
   const activeTab = ref('storage-class')
 
-  // Tab 组件引用
   const storageClassRef = ref()
   const pvRef = ref()
   const clusterRoleRef = ref()
   const crbRef = ref()
   const ingressClassRef = ref()
 
-  // 记录每个 Tab 的上次激活时间
   const tabLastActiveTime = ref<Record<string, number>>({})
 
-  // 获取集群列表
   const loadClusters = async () => {
     try {
       clustersLoading.value = true
       const response = await searchClusterApi({ pageSize: 200 })
       clusters.value = response.items || []
 
-      // 恢复之前选择的集群
       const savedClusterId = loadFromStorage(STORAGE_KEY_CLUSTER)
       if (savedClusterId) {
         const clusterId = Number(savedClusterId)
@@ -294,13 +284,11 @@
           selectedClusterId.value = clusterId
           await getClusterDetail(clusterId)
 
-          // 恢复之前的标签页
           const savedTab = loadFromStorage(STORAGE_KEY_TAB)
           if (savedTab && typeof savedTab === 'string') {
             activeTab.value = savedTab
           }
         } else {
-          // 缓存的集群不存在,清空
           console.warn('缓存的集群不存在,清空选择')
           saveToStorage(STORAGE_KEY_CLUSTER, null)
           saveToStorage(STORAGE_KEY_TAB, null)
@@ -313,7 +301,6 @@
     }
   }
 
-  // 获取集群详情（包含UUID）
   const getClusterDetail = async (clusterId: number) => {
     try {
       const detail = await getClusterDetailApi(clusterId)
@@ -328,53 +315,42 @@
   const handleClusterChange = async (clusterId: number | null) => {
     console.log('集群切换:', clusterId)
 
-    // 保存到存储
     saveToStorage(STORAGE_KEY_CLUSTER, clusterId)
 
     if (clusterId) {
       await getClusterDetail(clusterId)
-      // 重置到第一个标签页
       activeTab.value = 'storage-class'
       saveToStorage(STORAGE_KEY_TAB, 'storage-class')
-      // 清空 Tab 激活时间记录
       tabLastActiveTime.value = {}
     } else {
       currentCluster.value = null
-      // 清除标签页存储
       saveToStorage(STORAGE_KEY_TAB, null)
     }
   }
 
-  // 处理集群清空
   const handleClusterClear = () => {
     console.log('清空集群')
 
     currentCluster.value = null
     activeTab.value = 'storage-class'
 
-    // 清除存储
     saveToStorage(STORAGE_KEY_CLUSTER, null)
     saveToStorage(STORAGE_KEY_TAB, null)
     tabLastActiveTime.value = {}
   }
 
-  // 处理标签页切换
   const handleTabChange = (tabName: string) => {
     console.log('标签页切换:', tabName)
 
-    // 保存当前标签页
     saveToStorage(STORAGE_KEY_TAB, tabName)
 
-    // 记录激活时间，触发子组件刷新
     tabLastActiveTime.value[tabName] = Date.now()
   }
 
-  // 处理子组件刷新请求
   const handleTabRefresh = (tabName: string) => {
     console.log('Tab 请求刷新:', tabName)
   }
 
-  // 获取环境类型
   const getEnvironmentType = (env?: string) => {
     const envMap: Record<string, string> = {
       production: 'danger',
@@ -385,7 +361,6 @@
     return envMap[env || ''] || 'info'
   }
 
-  // 获取状态类型
   const getStatusType = (status?: number) => {
     const statusMap: Record<number, string> = {
       1: 'warning',
@@ -395,7 +370,6 @@
     return statusMap[status || 0] || 'info'
   }
 
-  // 获取状态文本
   const getStatusText = (status?: number) => {
     const statusMap: Record<number, string> = {
       1: '同步中',
@@ -405,7 +379,6 @@
     return statusMap[status || 0] || '未知'
   }
 
-  // 获取健康状态类型
   const getHealthType = (health?: number) => {
     const healthMap: Record<number, string> = {
       1: 'success',
@@ -416,7 +389,6 @@
     return healthMap[health || 0] || 'info'
   }
 
-  // 获取健康状态文本
   const getHealthText = (health?: number) => {
     const healthMap: Record<number, string> = {
       1: '健康',
@@ -427,7 +399,6 @@
     return healthMap[health || 0] || '未知'
   }
 
-  // 初始化
   onMounted(() => {
     loadClusters()
   })
@@ -435,19 +406,18 @@
 
 <style lang="scss" scoped>
   .cluster-resource-page {
-    //padding: 20px;
     min-height: calc(100vh - 90px);
-    background: linear-gradient(180deg, #f0f2f5 0%, #ffffff 100%);
+    background: #f5f7fa;
 
     .page-header {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
       margin-bottom: 24px;
-      padding: 24px;
+      padding: 20px;
       background: white;
-      border-radius: 12px;
-      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+      border-radius: 4px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 
       .header-left {
         .page-title {
@@ -494,9 +464,9 @@
 
     .empty-state {
       .el-card {
-        border-radius: 12px;
+        border-radius: 4px;
         border: none;
-        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
       }
 
       .empty-content {
@@ -534,16 +504,13 @@
             display: flex;
             align-items: center;
             gap: 8px;
-            padding: 16px;
+            padding: 12px;
             background: #f5f7fa;
-            border-radius: 8px;
-            transition: all 0.3s;
-            color: #409eff;
+            border-radius: 4px;
+            transition: background 0.2s;
 
             &:hover {
               background: #ecf5ff;
-              transform: translateY(-2px);
-              box-shadow: 0 4px 12px rgba(64, 158, 255, 0.2);
             }
 
             span {
@@ -558,17 +525,17 @@
 
     .resource-content {
       .resource-card {
-        border-radius: 12px;
+        border-radius: 4px;
         border: none;
-        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 
         .cluster-info-bar {
           display: flex;
           align-items: center;
-          padding: 16px 20px;
-          background: linear-gradient(90deg, #f0f9ff 0%, #f5f7fa 100%);
-          border-radius: 8px;
-          margin-bottom: 20px;
+          padding: 14px 16px;
+          background: #f5f7fa;
+          border-radius: 4px;
+          margin-bottom: 16px;
 
           .info-item {
             display: flex;
@@ -609,7 +576,7 @@
 
             .el-tabs__active-bar {
               height: 3px;
-              background: linear-gradient(90deg, #409eff, #667eea);
+              background: #409eff;
             }
 
             .el-tabs__item {

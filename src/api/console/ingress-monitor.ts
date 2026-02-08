@@ -322,6 +322,121 @@ export interface HostRanking {
   topByLatency: HostRankingItem[]
 }
 
+// ==================== Host 级别监控 ====================
+
+/** Host 状态码分布 */
+export interface HostStatusCodeDistribution {
+  status2xx: Record<string, number>
+  status3xx: Record<string, number>
+  status4xx: Record<string, number>
+  status5xx: Record<string, number>
+}
+
+/** Host 顶级错误 */
+export interface HostTopError {
+  statusCode: string
+  count: number
+  percent: number
+}
+
+/** Host 错误率统计 */
+export interface HostErrorRateStats {
+  totalErrorRate: number
+  error4xxRate: number
+  error5xxRate: number
+  topErrors: HostTopError[]
+}
+
+/** Host 延迟统计 */
+export interface HostLatencyStats {
+  p50: number
+  p95: number
+  p99: number
+  avg: number
+  max: number
+}
+
+/** Host 指标快照 */
+export interface HostMetricSnapshot {
+  timestamp: number
+  requestsPerSecond: number
+  ingressBytesPerSec: number
+  egressBytesPerSec: number
+  activeConnections: number
+}
+
+/** Host 指标汇总 */
+export interface HostMetricsSummary {
+  totalRequests: number
+  totalIngressBytes: number
+  totalEgressBytes: number
+  avgRequestsPerSec: number
+  maxRequestsPerSec: number
+  avgRequestSize: number
+  avgResponseSize: number
+}
+
+/** Host 指标数据点 */
+export interface HostMetricDataPoint {
+  timestamp: number
+  requestsPerSecond: number
+  ingressBytesPerSec: number
+  egressBytesPerSec: number
+  error4xxRate: number
+  error5xxRate: number
+  p95Latency: number
+}
+
+/** Host 路径指标 */
+export interface HostPathMetrics {
+  path: string
+  requestsPerSecond: number
+  errorRate: number
+  p95Latency: number
+}
+
+/** Host 级别监控详情 */
+export interface HostMetrics {
+  host: string
+  start: number
+  end: number
+  current: HostMetricSnapshot
+  statusCodes: HostStatusCodeDistribution
+  errorRate: HostErrorRateStats
+  latency: HostLatencyStats
+  summary: HostMetricsSummary
+  trend: HostMetricDataPoint[]
+  byPath: HostPathMetrics[]
+}
+
+/** 获取单个 Host 级别监控参数 */
+export interface GetHostMetricsParams {
+  clusterUuid: string
+  host: string
+  start?: string
+  end?: string
+  step?: string
+}
+
+/** 获取单个 Host 级别监控响应 */
+export interface GetHostMetricsResponse {
+  data: HostMetrics
+}
+
+/** 获取多个 Host 级别监控参数 */
+export interface GetMultiHostMetricsParams {
+  clusterUuid: string
+  hosts: string[]
+  start?: string
+  end?: string
+  step?: string
+}
+
+/** 获取多个 Host 级别监控响应 */
+export interface GetMultiHostMetricsResponse {
+  data: HostMetrics[]
+}
+
 // ==================== Ingress 综合指标 ====================
 
 /** Ingress 综合指标 */
@@ -662,6 +777,26 @@ export async function listIngressMetricsApi(params: ListIngressMetricsParams) {
   return request.get<ListIngressMetricsResponse>({
     url: `${INGRESS_MONITOR_BASE_PATH}/list`,
     params
+  })
+}
+
+/**
+ * 获取单个 Host 级别监控详情
+ */
+export async function getHostMetricsApi(params: GetHostMetricsParams) {
+  return request.get<GetHostMetricsResponse>({
+    url: `${INGRESS_MONITOR_BASE_PATH}/host-metrics`,
+    params
+  })
+}
+
+/**
+ * 批量获取 Host 级别监控详情
+ */
+export async function getMultiHostMetricsApi(data: GetMultiHostMetricsParams) {
+  return request.post<GetMultiHostMetricsResponse>({
+    url: `${INGRESS_MONITOR_BASE_PATH}/host-metrics/batch`,
+    data
   })
 }
 

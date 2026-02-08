@@ -414,8 +414,6 @@ export async function searchProjectApi(params: SearchProjectRequest) {
   })
 }
 
-
-
 // ============= 项目管理员相关接口 =============
 
 /**
@@ -510,10 +508,6 @@ export async function searchProjectClusterApi(params: SearchProjectClusterReques
   })
 }
 
-
-
-
-
 // ============= 项目工作空间相关接口 =============
 
 /**
@@ -579,8 +573,6 @@ export async function searchProjectWorkspaceApi(params: SearchProjectWorkspaceRe
     params
   })
 }
-
-
 
 // ========== 工具函数 ==========
 
@@ -692,7 +684,10 @@ export function isValidNamespace(namespace: string): boolean {
  * @param available 可用的资源量（可以是字符串或数字）
  * @returns 是否有足够资源
  */
-export function hasEnoughResources(requested: string | number, available: string | number): boolean {
+export function hasEnoughResources(
+  requested: string | number,
+  available: string | number
+): boolean {
   const req = typeof requested === 'string' ? parseFloat(requested) : requested
   const avail = typeof available === 'string' ? parseFloat(available) : available
   return req <= avail

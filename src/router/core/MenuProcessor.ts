@@ -17,18 +17,21 @@ import { RoutesAlias } from '../routesAlias'
 export class MenuProcessor {
   /**
    * 获取菜单数据
+   * @param platformId 平台 ID（后端模式必填）
    */
-  async getMenuList(): Promise<AppRouteRecord[]> {
+  async getMenuList(platformId?: number): Promise<AppRouteRecord[]> {
     const { isFrontendMode } = useAppMode()
 
     let menuList: AppRouteRecord[]
     if (isFrontendMode.value) {
       menuList = await this.processFrontendMenu()
     } else {
-      menuList = await this.processBackendMenu()
+      if (!platformId) {
+        throw new Error('后端模式下必须提供 platformId')
+      }
+      menuList = await this.processBackendMenu(platformId)
     }
 
-    // 🔥 直接规范化路径，不再验证（自动修正）
     return this.normalizeMenuPaths(menuList)
   }
 
@@ -51,9 +54,10 @@ export class MenuProcessor {
 
   /**
    * 处理后端控制模式的菜单
+   * @param platformId 平台 ID
    */
-  private async processBackendMenu(): Promise<AppRouteRecord[]> {
-    const list = await fetchGetMenuList()
+  private async processBackendMenu(platformId: number): Promise<AppRouteRecord[]> {
+    const list = await fetchGetMenuList(platformId)
     return this.filterEmptyMenus(list)
   }
 
@@ -179,7 +183,6 @@ export class MenuProcessor {
       return path
     }
 
-    // 🔥 一级菜单处理
     if (level === 1) {
       // 一级菜单必须以 / 开头
       if (!path.startsWith('/')) {
@@ -189,7 +192,6 @@ export class MenuProcessor {
       return path
     }
 
-    // 🔥 子菜单处理（level > 1）
     // 如果子菜单以 / 开头，说明后端配置错误，需要去掉 /
     if (path.startsWith('/')) {
       const correctedPath = path.slice(1) // 去掉开头的 /

@@ -11,6 +11,7 @@ import NProgress from 'nprogress'
 import { useSettingStore } from '@/store/modules/setting'
 import { useUserStore } from '@/store/modules/user'
 import { useMenuStore } from '@/store/modules/menu'
+import { usePlatformStore } from '@/store/modules/platform'
 import { setWorktab } from '@/utils/navigation'
 import { setPageTitle } from '@/utils/router'
 import { RoutesAlias } from '../routesAlias'
@@ -22,6 +23,7 @@ import { getUserInfoApi } from '@/api/portal/user'
 import { ApiStatus } from '@/utils/http/status'
 import { isHttpError } from '@/utils/http/error'
 import { RouteRegistry, MenuProcessor, IframeRouteManager, RoutePermissionValidator } from '../core'
+import { ElMessage } from 'element-plus'
 
 // 错误页面白名单（避免无限重定向）
 const ERROR_PAGES = ['/404', '/403', '/500', '/auth/login']
@@ -211,24 +213,55 @@ async function handleDynamicRoutes(
     // 1. 获取用户信息（如果失败会抛出错误）
     await fetchUserInfo()
 
-    // 2. 获取菜单数据
-    const menuList = await menuProcessor.getMenuList()
+    // 2. 获取用户可用平台列表
+    const platformStore = usePlatformStore()
+    await platformStore.fetchUserPlatforms()
 
-    // 3. 验证菜单数据
-    if (!menuProcessor.validateMenuList(menuList)) {
-      console.warn('[RouteGuard] ⚠️  菜单列表为空')
-      routeRegistry?.markAsRegistered()
+    // 3. 选择默认平台
+    const platformId = platformStore.selectDefaultPlatform()
+
+    // 4. 验证是否有可用平台
+    if (!platformId) {
+      console.error('[RouteGuard] ❌ 没有可用的平台')
       closeLoading()
 
-      const { homePath } = useCommon()
+      ElMessage.error('没有可用平台，请联系管理员')
+
+      // 退出登录
+      const userStore = useUserStore()
+      await userStore.logOut()
+
       next({
-        path: homePath.value || '/',
+        name: 'Login',
         replace: true
       })
       return
     }
 
-    // 4. 注册动态路由
+    console.log('[RouteGuard] ✅ 选择平台 ID:', platformId)
+
+    // 5. 获取菜单数据
+    const menuList = await menuProcessor.getMenuList(platformId)
+
+    // 6. 验证菜单数据
+    if (!menuProcessor.validateMenuList(menuList)) {
+      console.error('[RouteGuard] ❌ 菜单列表为空')
+      closeLoading()
+
+      ElMessage.error('没有可用菜单，请联系管理员')
+
+      // 退出登录
+      const userStore = useUserStore()
+      await userStore.logOut()
+
+      next({
+        name: 'Login',
+        replace: true
+      })
+      return
+    }
+
+    // 7. 注册动态路由
     try {
       routeRegistry?.register(menuList)
     } catch (registerError) {
@@ -237,26 +270,26 @@ async function handleDynamicRoutes(
       console.warn('[RouteGuard] ⚠️  部分路由注册失败，程序将继续运行')
     }
 
-    // 5. 保存菜单数据到 store
+    // 8. 保存菜单数据到 store
     const menuStore = useMenuStore()
     menuStore.setMenuList(menuList)
     menuStore.addRemoveRouteFns(routeRegistry?.getRemoveRouteFns() || [])
 
-    // 6. 保存 iframe 路由
+    // 9. 保存 iframe 路由
     try {
       IframeRouteManager.getInstance().save()
     } catch (iframeError) {
       console.error('[RouteGuard] ⚠️  保存 iframe 路由失败:', iframeError)
     }
 
-    // 7. 验证工作标签页
+    // 10. 验证工作标签页
     try {
       useWorktabStore().validateWorktabs(router)
     } catch (worktabError) {
       console.error('[RouteGuard] ⚠️  验证工作标签页失败:', worktabError)
     }
 
-    // 8. 验证目标路径权限
+    // 11. 验证目标路径权限
     const { homePath } = useCommon()
     const { path: validatedPath, hasPermission } = RoutePermissionValidator.validatePath(
       to.path,
@@ -266,7 +299,7 @@ async function handleDynamicRoutes(
 
     closeLoading()
 
-    // 9. 重新导航到目标路由
+    // 12. 重新导航到目标路由
     if (!hasPermission) {
       if (to.path !== '/' && to.path !== '') {
         console.warn(`[RouteGuard] 🚫 用户无权限访问路径: ${to.path}`)

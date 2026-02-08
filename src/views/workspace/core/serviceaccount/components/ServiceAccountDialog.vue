@@ -55,10 +55,7 @@
               show-word-limit
             >
               <template #suffix>
-                <ElTooltip
-                  content="小写字母、数字、连字符，以字母或数字开头结尾"
-                  placement="top"
-                >
+                <ElTooltip content="小写字母、数字、连字符，以字母或数字开头结尾" placement="top">
                   <HelpCircle :size="13" class="help-icon" />
                 </ElTooltip>
               </template>
@@ -83,29 +80,67 @@
             </ElTooltip>
           </div>
 
-          <div v-if="formData.secrets.length > 0" class="secrets-list">
-            <div v-for="(secret, index) in formData.secrets" :key="index" class="secret-item">
-              <div class="secret-content">
-                <Key :size="14" class="secret-icon" />
-                <ElInput
-                  v-model="formData.secrets[index]"
-                  placeholder="输入 Secret 名称"
-                  style="flex: 1"
-                />
-              </div>
-              <ElButton
-                type="danger"
-                :icon="Trash2"
-                circle
-                size="small"
-                @click="removeSecret(index)"
-              />
-            </div>
+          <div class="mode-selector">
+            <ElRadioGroup v-model="secretsMode" size="small">
+              <ElRadioButton value="manual">手动输入</ElRadioButton>
+              <ElRadioButton value="select">选择已有</ElRadioButton>
+            </ElRadioGroup>
           </div>
 
-          <ElButton type="primary" :icon="Plus" plain @click="addSecret">
-            添加 Secret
-          </ElButton>
+          <!-- 手动输入模式 -->
+          <template v-if="secretsMode === 'manual'">
+            <div v-if="formData.secrets.length > 0" class="secrets-list">
+              <div v-for="(secret, index) in formData.secrets" :key="index" class="secret-item">
+                <div class="secret-content">
+                  <Key :size="14" class="secret-icon" />
+                  <ElInput
+                    v-model="formData.secrets[index]"
+                    placeholder="输入 Secret 名称"
+                    style="flex: 1"
+                  />
+                </div>
+                <ElButton
+                  type="danger"
+                  :icon="Trash2"
+                  circle
+                  size="small"
+                  @click="removeSecret(index)"
+                />
+              </div>
+            </div>
+            <ElButton type="primary" :icon="Plus" plain @click="addSecret"> 添加 Secret </ElButton>
+          </template>
+
+          <!-- 选择已有模式 -->
+          <template v-else>
+            <ElSelect
+              v-model="formData.secrets"
+              multiple
+              filterable
+              placeholder="选择 Secrets"
+              :loading="secretsLoading"
+              style="width: 100%"
+              collapse-tags
+              collapse-tags-tooltip
+              :max-collapse-tags="3"
+            >
+              <ElOption
+                v-for="secret in availableSecrets"
+                :key="secret"
+                :label="secret"
+                :value="secret"
+              >
+                <div style="display: flex; align-items: center; gap: 8px">
+                  <Key :size="14" style="color: #67c23a" />
+                  <span>{{ secret }}</span>
+                </div>
+              </ElOption>
+            </ElSelect>
+            <div v-if="availableSecrets.length === 0 && !secretsLoading" class="empty-tip">
+              <Info :size="12" />
+              <span>当前命名空间下没有可用的 Secret</span>
+            </div>
+          </template>
         </div>
 
         <!-- Image Pull Secrets -->
@@ -125,33 +160,73 @@
             </ElTooltip>
           </div>
 
-          <div v-if="formData.imagePullSecrets.length > 0" class="secrets-list">
-            <div
-              v-for="(secret, index) in formData.imagePullSecrets"
-              :key="index"
-              class="secret-item image-pull"
-            >
-              <div class="secret-content">
-                <ImageIcon :size="14" class="secret-icon" />
-                <ElInput
-                  v-model="formData.imagePullSecrets[index]"
-                  placeholder="输入 Image Pull Secret 名称"
-                  style="flex: 1"
-                />
-              </div>
-              <ElButton
-                type="danger"
-                :icon="Trash2"
-                circle
-                size="small"
-                @click="removeImagePullSecret(index)"
-              />
-            </div>
+          <div class="mode-selector">
+            <ElRadioGroup v-model="imagePullSecretsMode" size="small">
+              <ElRadioButton value="manual">手动输入</ElRadioButton>
+              <ElRadioButton value="select">选择已有</ElRadioButton>
+            </ElRadioGroup>
           </div>
 
-          <ElButton type="primary" :icon="Plus" plain @click="addImagePullSecret">
-            添加 Image Pull Secret
-          </ElButton>
+          <!-- 手动输入模式 -->
+          <template v-if="imagePullSecretsMode === 'manual'">
+            <div v-if="formData.imagePullSecrets.length > 0" class="secrets-list">
+              <div
+                v-for="(secret, index) in formData.imagePullSecrets"
+                :key="index"
+                class="secret-item image-pull"
+              >
+                <div class="secret-content">
+                  <ImageIcon :size="14" class="secret-icon" />
+                  <ElInput
+                    v-model="formData.imagePullSecrets[index]"
+                    placeholder="输入 Image Pull Secret 名称"
+                    style="flex: 1"
+                  />
+                </div>
+                <ElButton
+                  type="danger"
+                  :icon="Trash2"
+                  circle
+                  size="small"
+                  @click="removeImagePullSecret(index)"
+                />
+              </div>
+            </div>
+            <ElButton type="primary" :icon="Plus" plain @click="addImagePullSecret">
+              添加 Image Pull Secret
+            </ElButton>
+          </template>
+
+          <!-- 选择已有模式 -->
+          <template v-else>
+            <ElSelect
+              v-model="formData.imagePullSecrets"
+              multiple
+              filterable
+              placeholder="选择 Image Pull Secrets"
+              :loading="secretsLoading"
+              style="width: 100%"
+              collapse-tags
+              collapse-tags-tooltip
+              :max-collapse-tags="3"
+            >
+              <ElOption
+                v-for="secret in availableSecrets"
+                :key="secret"
+                :label="secret"
+                :value="secret"
+              >
+                <div style="display: flex; align-items: center; gap: 8px">
+                  <ImageIcon :size="14" style="color: #f56c6c" />
+                  <span>{{ secret }}</span>
+                </div>
+              </ElOption>
+            </ElSelect>
+            <div v-if="availableSecrets.length === 0 && !secretsLoading" class="empty-tip">
+              <Info :size="12" />
+              <span>当前命名空间下没有可用的 Secret</span>
+            </div>
+          </template>
         </div>
 
         <!-- Token 挂载 -->
@@ -183,68 +258,82 @@
           </div>
         </div>
 
-        <!-- 标签 -->
-        <div class="form-section">
-          <div class="section-header">
-            <div class="header-left">
-              <Tag :size="16" />
-              <span>标签 (Labels)</span>
-              <span class="optional-mark">可选</span>
+        <!-- 标签和注解（可选） -->
+        <ElCollapse v-model="activeCollapse" class="metadata-collapse">
+          <ElCollapseItem name="metadata">
+            <template #title>
+              <div class="collapse-title">
+                <Tag :size="16" />
+                <span>标签和注解</span>
+                <span class="optional-mark">可选</span>
+              </div>
+            </template>
+
+            <!-- 标签 -->
+            <div class="metadata-section">
+              <div class="metadata-header">
+                <span class="metadata-label">标签 (Labels)</span>
+                <ElButton type="primary" :icon="Plus" size="small" text @click="addLabel">
+                  添加
+                </ElButton>
+              </div>
+              <div v-if="formData.labels.length > 0" class="metadata-list">
+                <div v-for="(item, index) in formData.labels" :key="index" class="metadata-row">
+                  <ElInput
+                    v-model="item.key"
+                    placeholder="键"
+                    style="width: 200px"
+                    maxlength="63"
+                  />
+                  <span class="separator">=</span>
+                  <ElInput v-model="item.value" placeholder="值" style="flex: 1" maxlength="63" />
+                  <ElButton
+                    type="danger"
+                    :icon="Trash2"
+                    circle
+                    size="small"
+                    @click="removeLabel(index)"
+                  />
+                </div>
+              </div>
+              <ElEmpty v-else description="暂无标签" :image-size="40" />
             </div>
-          </div>
 
-          <div v-if="formData.labels.length > 0" class="labels-list">
-            <div v-for="(item, index) in formData.labels" :key="index" class="label-row">
-              <ElInput v-model="item.key" placeholder="键" style="width: 200px" maxlength="63" />
-              <span class="separator">=</span>
-              <ElInput v-model="item.value" placeholder="值" style="flex: 1" maxlength="63" />
-              <ElButton
-                type="danger"
-                :icon="Trash2"
-                circle
-                size="small"
-                @click="removeLabel(index)"
-              />
+            <!-- 注解 -->
+            <div class="metadata-section">
+              <div class="metadata-header">
+                <span class="metadata-label">注解 (Annotations)</span>
+                <ElButton type="primary" :icon="Plus" size="small" text @click="addAnnotation">
+                  添加
+                </ElButton>
+              </div>
+              <div v-if="formData.annotations.length > 0" class="metadata-list">
+                <div
+                  v-for="(item, index) in formData.annotations"
+                  :key="index"
+                  class="metadata-row"
+                >
+                  <ElInput
+                    v-model="item.key"
+                    placeholder="键"
+                    style="width: 200px"
+                    maxlength="253"
+                  />
+                  <span class="separator">=</span>
+                  <ElInput v-model="item.value" placeholder="值" style="flex: 1" />
+                  <ElButton
+                    type="danger"
+                    :icon="Trash2"
+                    circle
+                    size="small"
+                    @click="removeAnnotation(index)"
+                  />
+                </div>
+              </div>
+              <ElEmpty v-else description="暂无注解" :image-size="40" />
             </div>
-          </div>
-
-          <ElButton type="primary" :icon="Plus" plain @click="addLabel"> 添加标签 </ElButton>
-        </div>
-
-        <!-- 注解 -->
-        <div class="form-section">
-          <div class="section-header">
-            <div class="header-left">
-              <FileText :size="16" />
-              <span>注解 (Annotations)</span>
-              <span class="optional-mark">可选</span>
-            </div>
-          </div>
-
-          <div v-if="formData.annotations.length > 0" class="annotations-list">
-            <div v-for="(item, index) in formData.annotations" :key="index" class="annotation-row">
-              <ElInput
-                v-model="item.key"
-                placeholder="键"
-                style="width: 240px"
-                maxlength="253"
-              />
-              <span class="separator">=</span>
-              <ElInput v-model="item.value" placeholder="值" style="flex: 1" />
-              <ElButton
-                type="danger"
-                :icon="Trash2"
-                circle
-                size="small"
-                @click="removeAnnotation(index)"
-              />
-            </div>
-          </div>
-
-          <ElButton type="primary" :icon="Plus" plain @click="addAnnotation">
-            添加注解
-          </ElButton>
-        </div>
+          </ElCollapseItem>
+        </ElCollapse>
       </ElForm>
     </div>
 
@@ -264,7 +353,7 @@
 </template>
 
 <script setup lang="ts">
-  import { ref, watch, nextTick, computed } from 'vue'
+  import { ref, watch, nextTick } from 'vue'
   import { ElMessage } from 'element-plus'
   import yaml from 'js-yaml'
   import {
@@ -278,16 +367,19 @@
     Code,
     Plus,
     Trash2,
-    HelpCircle
+    HelpCircle,
+    Info
   } from 'lucide-vue-next'
   import {
     createServiceAccountApi,
     updateServiceAccountApi,
     getServiceAccountYamlApi,
+    getNamespaceSecretMapApi,
     type ServiceAccountListItem,
     type ProjectWorkspace
   } from '@/api/workload/core'
   import ArtYamlEditor from '@/components/yaml-editor-pro/index.vue'
+  import { createDns1123LabelRules } from '../../utils/k8s-validator'
 
   interface Props {
     visible: boolean
@@ -312,6 +404,13 @@
   const submitting = ref(false)
   const dataLoading = ref(false)
   const yamlContent = ref('')
+  const activeCollapse = ref<string[]>(['metadata'])
+
+  // Secrets 相关状态
+  const secretsMode = ref<'manual' | 'select'>('manual')
+  const imagePullSecretsMode = ref<'manual' | 'select'>('manual')
+  const secretsLoading = ref(false)
+  const availableSecrets = ref<string[]>([])
 
   const formData = ref({
     name: '',
@@ -323,19 +422,33 @@
   })
 
   const formRules = {
-    name: [
-      { required: true, message: '请输入 ServiceAccount 名称', trigger: 'blur' },
-      {
-        pattern: /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/,
-        message: '名称格式不正确',
-        trigger: 'blur'
-      }
-    ]
+    name: createDns1123LabelRules(true, 'ServiceAccount 名称')
   }
 
   const handleClose = (val: boolean) => {
     if (!val) {
       emit('close')
+    }
+  }
+
+  // 加载可用的 Secrets 列表
+  const loadAvailableSecrets = async () => {
+    if (!props.workspace?.clusterUuid || !props.workspace?.namespace) {
+      return
+    }
+
+    secretsLoading.value = true
+    try {
+      const secrets = await getNamespaceSecretMapApi(
+        props.workspace.clusterUuid,
+        props.workspace.namespace
+      )
+      availableSecrets.value = secrets || []
+    } catch (error) {
+      console.error('加载 Secrets 列表失败:', error)
+      availableSecrets.value = []
+    } finally {
+      secretsLoading.value = false
     }
   }
 
@@ -494,6 +607,9 @@
     () => props.visible,
     async (val) => {
       if (val) {
+        // 加载可用的 Secrets 列表
+        await loadAvailableSecrets()
+
         if (props.dialogType === 'edit' && props.saData && props.workspace) {
           await loadServiceAccountYAML()
         } else if (props.dialogType === 'add') {
@@ -505,15 +621,31 @@
     { immediate: true }
   )
 
+  // 监听 Secrets 模式切换
+  watch(secretsMode, (newMode) => {
+    if (newMode === 'select' && availableSecrets.value.length === 0) {
+      loadAvailableSecrets()
+    }
+  })
+
+  // 监听 Image Pull Secrets 模式切换
+  watch(imagePullSecretsMode, (newMode) => {
+    if (newMode === 'select' && availableSecrets.value.length === 0) {
+      loadAvailableSecrets()
+    }
+  })
+
   // 监听编辑模式切换
   watch(editMode, (newMode, oldMode) => {
+    if (dataLoading.value) return
+
     if (newMode === 'yaml' && oldMode === 'form') {
       formToYaml()
     } else if (newMode === 'form' && oldMode === 'yaml') {
       try {
         yamlToForm(yamlContent.value)
         ElMessage.success('已切换到表单模式')
-      } catch (error) {
+      } catch {
         ElMessage.error('YAML 格式错误，无法切换到表单模式')
         nextTick(() => {
           editMode.value = 'yaml'
@@ -546,7 +678,7 @@
     if (editMode.value === 'form') {
       try {
         await formRef.value?.validate()
-      } catch (error) {
+      } catch {
         return
       }
 
@@ -574,8 +706,6 @@
 
       emit('success')
       emit('close')
-    } catch (error: any) {
-      console.error('提交失败:', error)
     } finally {
       submitting.value = false
     }
@@ -597,19 +727,22 @@
     }
     yamlContent.value = ''
     editMode.value = 'form'
+    secretsMode.value = 'manual'
+    imagePullSecretsMode.value = 'manual'
+    availableSecrets.value = []
   }
 </script>
 
 <style lang="scss" scoped>
   .mode-switch {
-    margin-bottom: 14px;
+    margin-bottom: 16px;
     display: flex;
     justify-content: flex-end;
 
     .radio-content {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
       font-size: 12px;
     }
   }
@@ -617,10 +750,10 @@
   .form-content {
     max-height: 65vh;
     overflow-y: auto;
-    padding-right: 6px;
+    padding-right: 8px;
 
     &::-webkit-scrollbar {
-      width: 5px;
+      width: 6px;
     }
 
     &::-webkit-scrollbar-thumb {
@@ -630,33 +763,26 @@
   }
 
   .form-section {
-    margin-bottom: 20px;
-    padding: 18px;
-    background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
-    border-radius: 10px;
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    background: #fafafa;
+    border-radius: 4px;
     border: 1px solid #e4e7ed;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-    transition: all 0.3s ease;
-
-    &:hover {
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-      border-color: #d0d3d9;
-    }
 
     .section-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 16px;
-      padding-bottom: 12px;
-      border-bottom: 2px solid #e4e7ed;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #e4e7ed;
 
       .header-left {
         display: flex;
         align-items: center;
         gap: 8px;
         font-size: 14px;
-        font-weight: 600;
+        font-weight: 500;
         color: #303133;
 
         svg {
@@ -670,8 +796,8 @@
         font-weight: 400;
         color: #909399;
         background: #f4f4f5;
-        padding: 2px 8px;
-        border-radius: 10px;
+        padding: 2px 6px;
+        border-radius: 2px;
       }
     }
   }
@@ -686,28 +812,148 @@
     }
   }
 
-  .secrets-list,
-  .labels-list,
-  .annotations-list {
+  .secrets-list {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
     margin-bottom: 12px;
+  }
+
+  // 标签和注解折叠面板样式
+  .metadata-collapse {
+    border: none;
+    background: transparent;
+
+    :deep(.el-collapse-item) {
+      background: #fff;
+      border: 1px solid #dcdfe6;
+      border-radius: 4px;
+      overflow: hidden;
+
+      &.is-active {
+        border-color: #409eff;
+      }
+    }
+
+    :deep(.el-collapse-item__header) {
+      height: 48px;
+      line-height: 48px;
+      background: #f5f7fa;
+      border-bottom: 1px solid #e4e7ed;
+      padding: 0 16px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #303133;
+      transition: all 0.3s;
+
+      &:hover {
+        background: #ecf5ff;
+      }
+
+      .el-collapse-item__arrow {
+        margin-right: 8px;
+        color: #909399;
+        transition: transform 0.3s;
+      }
+
+      &.is-active {
+        .el-collapse-item__arrow {
+          transform: rotate(90deg);
+          color: #409eff;
+        }
+      }
+    }
+
+    :deep(.el-collapse-item__wrap) {
+      background: #fff;
+      border-bottom: none;
+    }
+
+    :deep(.el-collapse-item__content) {
+      padding: 16px 20px;
+    }
+
+    .collapse-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+
+      svg {
+        color: #409eff;
+      }
+
+      .optional-mark {
+        margin-left: 4px;
+        font-size: 11px;
+        font-weight: 400;
+        color: #909399;
+        background: #f4f4f5;
+        padding: 2px 6px;
+        border-radius: 2px;
+      }
+    }
+  }
+
+  .metadata-section {
+    margin-bottom: 16px;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+
+    .metadata-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+
+      .metadata-label {
+        font-size: 13px;
+        font-weight: 500;
+        color: #606266;
+      }
+    }
+
+    .metadata-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .metadata-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: #fafafa;
+      border-radius: 4px;
+      border: 1px solid #e4e7ed;
+      transition: border-color 0.2s;
+
+      &:hover {
+        border-color: #409eff;
+      }
+
+      .separator {
+        color: #909399;
+        font-weight: 500;
+        flex-shrink: 0;
+      }
+    }
   }
 
   .secret-item {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 12px;
+    gap: 8px;
+    padding: 8px 12px;
     background: white;
-    border-radius: 8px;
-    border: 1px solid #e4e7ed;
-    transition: all 0.2s;
+    border-radius: 4px;
+    border: 1px solid #dcdfe6;
+    transition: border-color 0.2s;
 
     &:hover {
-      border-color: #c0c4cc;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+      border-color: #409eff;
     }
 
     &.image-pull {
@@ -736,10 +982,10 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 14px;
+      padding: 12px;
       background: white;
-      border-radius: 8px;
-      border: 1px solid #e4e7ed;
+      border-radius: 4px;
+      border: 1px solid #dcdfe6;
 
       .config-label {
         display: flex;
@@ -756,32 +1002,30 @@
   .annotation-row {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 12px;
+    gap: 8px;
+    padding: 8px 12px;
     background: white;
-    border-radius: 8px;
-    border: 1px solid #e4e7ed;
-    transition: all 0.2s;
+    border-radius: 4px;
+    border: 1px solid #dcdfe6;
+    transition: border-color 0.2s;
 
     &:hover {
-      border-color: #c0c4cc;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+      border-color: #409eff;
     }
 
     .separator {
-      color: #6c757d;
-      font-weight: 600;
-      font-size: 13px;
+      color: #909399;
+      font-weight: 500;
       flex-shrink: 0;
     }
   }
 
   .yaml-content {
-    min-height: 550px;
+    min-height: 500px;
   }
 
   :deep(.el-form-item) {
-    margin-bottom: 18px;
+    margin-bottom: 16px;
   }
 
   :deep(.el-form-item__label) {
@@ -790,11 +1034,25 @@
     color: #303133;
   }
 
-  :deep(.el-input__inner) {
-    font-size: 13px;
+  .mode-selector {
+    margin-bottom: 12px;
   }
 
-  :deep(.el-switch) {
-    --el-switch-on-color: #67c23a;
+  .empty-tip {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 8px;
+    padding: 8px 12px;
+    background: #f0f9ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 4px;
+    font-size: 12px;
+    color: #1e40af;
+
+    svg {
+      flex-shrink: 0;
+      color: #3b82f6;
+    }
   }
 </style>

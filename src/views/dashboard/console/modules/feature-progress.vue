@@ -24,7 +24,9 @@
             <div class="module-info">
               <div
                 class="module-icon"
-                :style="{ background: `linear-gradient(135deg, ${module.color}20, ${module.color}10)` }"
+                :style="{
+                  background: `linear-gradient(135deg, ${module.color}20, ${module.color}10)`
+                }"
               >
                 <ArtSvgIcon :icon="module.icon" :style="{ color: module.color }" />
               </div>
@@ -573,10 +575,10 @@
                   width: 100%;
                   height: 100%;
                   background: linear-gradient(
-                      90deg,
-                      transparent,
-                      rgba(255, 255, 255, 0.3),
-                      transparent
+                    90deg,
+                    transparent,
+                    rgba(255, 255, 255, 0.3),
+                    transparent
                   );
                   animation: shine 2s infinite;
                 }

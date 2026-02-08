@@ -165,7 +165,7 @@
     VideoPlay,
     Plus,
     Monitor,
-    Position,
+    Position
   } from '@element-plus/icons-vue'
   import type { ProjectWorkspace, Project } from '@/api'
   import { formatResourceDisplay } from '@/utils/resource'

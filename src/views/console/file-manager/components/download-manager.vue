@@ -356,7 +356,6 @@
         await mergeChunks(item)
       }
     } catch (error: any) {
-      console.error('分块下载失败:', error)
       updateDownloadItem(item.id, {
         status: 'failed',
         error: error.message || '下载失败'

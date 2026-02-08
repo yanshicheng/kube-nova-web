@@ -369,8 +369,7 @@
         name: row.name
       })
       yamlDialogVisible.value = true
-    } catch (error: any) {
-    }
+    } catch (error: any) {}
   }
 
   const viewDescribe = async (row: ClusterRoleListItem) => {
@@ -381,8 +380,7 @@
         name: row.name
       })
       describeDialogVisible.value = true
-    } catch (error: any) {
-    }
+    } catch (error: any) {}
   }
 
   const viewUsage = async (row: ClusterRoleListItem) => {
@@ -392,8 +390,7 @@
         name: row.name
       })
       usageDialogVisible.value = true
-    } catch (error: any) {
-    }
+    } catch (error: any) {}
   }
 
   const viewPermissions = async (row: ClusterRoleListItem) => {
@@ -403,8 +400,7 @@
         name: row.name
       })
       permissionDialogVisible.value = true
-    } catch (error: any) {
-    }
+    } catch (error: any) {}
   }
 
   const handleDelete = async (row: ClusterRoleListItem) => {

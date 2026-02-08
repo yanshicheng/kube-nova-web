@@ -309,9 +309,7 @@
       ElMessage.success('删除成功')
       handleSearch()
     } catch (error) {
-      if (error !== 'cancel') {
-        console.error('删除失败', error)
-      }
+      // 用户取消操作
     }
   }
 
@@ -380,7 +378,6 @@
       })
     } catch (error) {
       loadingMsg.close()
-      console.error('连接测试失败', error)
     }
   }
 

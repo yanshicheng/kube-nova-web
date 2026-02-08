@@ -20,9 +20,6 @@
               :disabled="isMemberExists(user.username)"
             >
               <div class="user-option">
-                <ElAvatar :size="24">
-                  <User :size="14" />
-                </ElAvatar>
                 <span class="user-name">{{ user.username }}</span>
                 <span class="user-email">{{ user.email }}</span>
               </div>
@@ -34,27 +31,24 @@
           <ElSelect v-model="addForm.roleId" placeholder="请选择角色" style="width: 100%">
             <ElOption :value="1" label="项目管理员">
               <div class="role-option">
-                <ShieldCheck :size="16" class="role-icon admin" />
                 <div class="role-info">
-                  <span class="role-name">项目管理员</span>
+                  <span class="role-name">项目管理员 - </span>
                   <span class="role-desc">项目的所有权限</span>
                 </div>
               </div>
             </ElOption>
             <ElOption :value="2" label="开发者">
               <div class="role-option">
-                <Code :size="16" class="role-icon developer" />
                 <div class="role-info">
-                  <span class="role-name">开发者</span>
+                  <span class="role-name">开发者 - </span>
                   <span class="role-desc">可以管理制品和扫描</span>
                 </div>
               </div>
             </ElOption>
             <ElOption :value="3" label="访客">
               <div class="role-option">
-                <Eye :size="16" class="role-icon guest" />
                 <div class="role-info">
-                  <span class="role-name">访客</span>
+                  <span class="role-name">访客 - </span>
                   <span class="role-desc">只能拉取镜像</span>
                 </div>
               </div>

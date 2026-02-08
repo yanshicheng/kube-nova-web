@@ -109,7 +109,8 @@
   defineOptions({ name: 'StorageClassTab' })
 
   // 使用表格配置
-  const { loading, showSearchBar, deleteLoadingMap, createTableColumns } = useStorageClassTableConfig()
+  const { loading, showSearchBar, deleteLoadingMap, createTableColumns } =
+    useStorageClassTableConfig()
 
   // 状态
   const allData = ref<StorageClassListItem[]>([])
@@ -154,8 +155,8 @@
 
   // 供应商筛选选项（从数据中提取）
   const provisionerFilterOptions = computed(() => {
-    const provisioners = [...new Set(allData.value.map(item => item.provisioner))]
-    return provisioners.map(p => ({ label: p, value: p }))
+    const provisioners = [...new Set(allData.value.map((item) => item.provisioner))]
+    return provisioners.map((p) => ({ label: p, value: p }))
   })
 
   // 分页配置（前端分页）
@@ -172,12 +173,12 @@
     // 名称搜索
     if (searchForm.value.search) {
       const keyword = searchForm.value.search.toLowerCase()
-      result = result.filter(item => item.name.toLowerCase().includes(keyword))
+      result = result.filter((item) => item.name.toLowerCase().includes(keyword))
     }
 
     // 供应商筛选
     if (searchForm.value.provisioner) {
-      result = result.filter(item => item.provisioner === searchForm.value.provisioner)
+      result = result.filter((item) => item.provisioner === searchForm.value.provisioner)
     }
 
     return result
@@ -194,15 +195,11 @@
   // 处理设置默认
   const handleSetDefault = async (row: StorageClassListItem) => {
     try {
-      await ElMessageBox.confirm(
-        `确定要将 "${row.name}" 设为默认 StorageClass 吗？`,
-        '设为默认',
-        {
-          confirmButtonText: '确定',
-          cancelButtonText: '取消',
-          type: 'warning'
-        }
-      )
+      await ElMessageBox.confirm(`确定要将 "${row.name}" 设为默认 StorageClass 吗？`, '设为默认', {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      })
 
       await setDefaultStorageClassApi({
         clusterUuid: props.clusterUuid,
@@ -221,15 +218,11 @@
   // 处理取消默认
   const handleUnsetDefault = async (row: StorageClassListItem) => {
     try {
-      await ElMessageBox.confirm(
-        `确定要取消 "${row.name}" 的默认状态吗？`,
-        '取消默认',
-        {
-          confirmButtonText: '确定',
-          cancelButtonText: '取消',
-          type: 'warning'
-        }
-      )
+      await ElMessageBox.confirm(`确定要取消 "${row.name}" 的默认状态吗？`, '取消默认', {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      })
 
       await unsetDefaultStorageClassApi({
         clusterUuid: props.clusterUuid,
@@ -471,25 +464,9 @@
         }
       }
 
-      :deep(.provisioner-cell) {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-
-        .provisioner-icon {
-          width: 20px;
-          height: 20px;
-          border-radius: 4px;
-        }
-
-        .provisioner-text {
-          font-family: 'SF Mono', Monaco, Consolas, monospace;
-          font-size: 12px;
-          background: linear-gradient(135deg, #f5f7fa 0%, #e4e7ed 100%);
-          padding: 4px 8px;
-          border-radius: 4px;
-          color: #606266;
-        }
+      :deep(.provisioner-text) {
+        font-size: 13px;
+        color: #606266;
       }
     }
   }

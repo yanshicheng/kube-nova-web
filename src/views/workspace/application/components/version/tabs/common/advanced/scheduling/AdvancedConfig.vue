@@ -26,9 +26,7 @@
             <Database :size="14" />
           </template>
         </ElInput>
-        <div class="field-tip">
-          指定使用的调度器。默认: default-scheduler
-        </div>
+        <div class="field-tip"> 指定使用的调度器。默认: default-scheduler </div>
       </div>
 
       <!-- 优先级配置 -->
@@ -66,9 +64,7 @@
             controls-position="right"
             style="width: 100%"
           />
-          <div class="field-tip">
-            直接设置优先级数值 (0-1000000000)。数值越大优先级越高
-          </div>
+          <div class="field-tip"> 直接设置优先级数值 (0-1000000000)。数值越大优先级越高 </div>
         </div>
       </div>
 
@@ -88,9 +84,7 @@
             <Box :size="14" />
           </template>
         </ElInput>
-        <div class="field-tip">
-          指定 Pod 使用的容器运行时。如: kata-containers、gvisor 等
-        </div>
+        <div class="field-tip"> 指定 Pod 使用的容器运行时。如: kata-containers、gvisor 等 </div>
       </div>
 
       <!-- 常用调度器 -->
@@ -117,109 +111,100 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import {
-  Settings,
-  Server,
-  Star,
-  Cpu,
-  Database,
-  Award,
-  Box,
-  Lightbulb
-} from 'lucide-vue-next'
+  import { ref } from 'vue'
+  import { Settings, Server, Star, Cpu, Database, Award, Box, Lightbulb } from 'lucide-vue-next'
 
-interface Props {
-  editing: boolean
-}
+  interface Props {
+    editing: boolean
+  }
 
-const props = defineProps<Props>()
+  const props = defineProps<Props>()
 
-const schedulerNameValue = defineModel<string>('schedulerName', { default: '' })
-const priorityClassValue = defineModel<string>('priorityClass', { default: '' })
-const priorityValue = defineModel<number>('priority', { default: 0 })
-const runtimeClassValue = defineModel<string>('runtimeClass', { default: '' })
+  const schedulerNameValue = defineModel<string>('schedulerName', { default: '' })
+  const priorityClassValue = defineModel<string>('priorityClass', { default: '' })
+  const priorityValue = defineModel<number>('priority', { default: 0 })
+  const runtimeClassValue = defineModel<string>('runtimeClass', { default: '' })
 
-const commonSchedulers = ['default-scheduler', 'volcano', 'kube-batch']
+  const commonSchedulers = ['default-scheduler', 'volcano', 'kube-batch']
 </script>
 
 <style lang="scss" scoped>
-.advanced-config {
-  padding: 20px; // 🔥 添加内边距
+  .advanced-config {
+    padding: 20px;
 
-  .section-header {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 20px;
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 20px;
 
-    h4 {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 600;
-      color: #303133;
-    }
-  }
-
-  :deep(.el-alert) {
-    margin-bottom: 24px;
-  }
-
-  .config-form {
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-
-    .form-section {
-      .section-title {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-bottom: 12px;
-        font-size: 14px;
+      h4 {
+        margin: 0;
+        font-size: 16px;
         font-weight: 600;
-        color: #606266;
+        color: #303133;
       }
+    }
 
-      .field-group {
-        margin-bottom: 16px;
+    :deep(.el-alert) {
+      margin-bottom: 24px;
+    }
 
-        &:last-child {
-          margin-bottom: 0;
-        }
+    .config-form {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
 
-        label {
-          display: block;
-          margin-bottom: 8px;
-          font-size: 13px;
-          font-weight: 500;
+      .form-section {
+        .section-title {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          margin-bottom: 12px;
+          font-size: 14px;
+          font-weight: 600;
           color: #606266;
         }
-      }
 
-      .field-tip {
-        margin-top: 6px;
-        font-size: 12px;
-        color: #909399;
-        line-height: 1.5;
-      }
+        .field-group {
+          margin-bottom: 16px;
 
-      .quick-options {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
+          &:last-child {
+            margin-bottom: 0;
+          }
 
-        .scheduler-tag {
-          cursor: pointer;
-          transition: all 0.2s;
+          label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            color: #606266;
+          }
+        }
 
-          &:hover {
-            transform: translateY(-1px);
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        .field-tip {
+          margin-top: 6px;
+          font-size: 12px;
+          color: #909399;
+          line-height: 1.5;
+        }
+
+        .quick-options {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+
+          .scheduler-tag {
+            cursor: pointer;
+            transition: all 0.2s;
+
+            &:hover {
+              transform: translateY(-1px);
+              box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            }
           }
         }
       }
     }
   }
-}
 </style>

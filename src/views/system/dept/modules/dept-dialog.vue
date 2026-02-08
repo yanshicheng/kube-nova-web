@@ -344,13 +344,7 @@
       emit('success')
       visible.value = false
     } catch (error: any) {
-      if (error === 'cancel') {
-        // 用户取消了确认
-        return
-      } else if (error === false) {
-        // 表单验证失败
-      } else {
-      }
+      // 用户取消确认或表单验证失败
     } finally {
       loading.value = false // 结束loading
     }

@@ -179,10 +179,13 @@ function keyValuePairsToRecord(pairs: KeyValuePair[]): Record<string, string> | 
   const filtered = pairs.filter((p) => p.key.trim() !== '')
   if (filtered.length === 0) return undefined
 
-  return filtered.reduce((acc, { key, value }) => {
-    acc[key.trim()] = value
-    return acc
-  }, {} as Record<string, string>)
+  return filtered.reduce(
+    (acc, { key, value }) => {
+      acc[key.trim()] = value
+      return acc
+    },
+    {} as Record<string, string>
+  )
 }
 
 /**
@@ -191,16 +194,17 @@ function keyValuePairsToRecord(pairs: KeyValuePair[]): Record<string, string> | 
 function parseCapacity(capacity?: string): { value: number; unit: 'Gi' | 'Mi' | 'Ti' } {
   if (!capacity) return { value: 1, unit: 'Gi' }
 
-  const match = capacity.match(/^(\d+(?:\.\d+)?)(Gi|Mi|Ti|G|M|T)$/i)
+  const match = capacity.match(/^(\d+(?:\.\d+)?)(Gi|Mi|Ti|G|M|T|GI|MI|TI)$/i)
   if (!match) return { value: 1, unit: 'Gi' }
 
-  let value = parseFloat(match[1])
-  let unit = match[2].toUpperCase()
+  const value = parseFloat(match[1])
+  let unit = match[2]
 
-  // 标准化单位
-  if (unit === 'G') unit = 'GI'
-  if (unit === 'M') unit = 'MI'
-  if (unit === 'T') unit = 'TI'
+  // 标准化单位为 Kubernetes 标准格式（首字母大写，i 小写）
+  const unitUpper = unit.toUpperCase()
+  if (unitUpper === 'G' || unitUpper === 'GI') unit = 'Gi'
+  else if (unitUpper === 'M' || unitUpper === 'MI') unit = 'Mi'
+  else if (unitUpper === 'T' || unitUpper === 'TI') unit = 'Ti'
 
   return { value: Math.round(value), unit: unit as 'Gi' | 'Mi' | 'Ti' }
 }
@@ -317,7 +321,8 @@ export function pvFormToYaml(form: PVFormData, isEdit = false): string {
 
   // 使用默认值，确保总能生成有效的 YAML
   const name = form.name && form.name.trim() !== '' ? form.name.trim() : 'pv-name'
-  const capacity = form.capacity > 0 ? form.capacity : 1
+  // 确保容量是正整数
+  const capacity = Math.max(1, Math.floor(Number(form.capacity) || 1))
   const accessModes = form.accessModes.length > 0 ? form.accessModes : ['ReadWriteOnce']
 
   // 构建 PV 对象
@@ -331,7 +336,7 @@ export function pvFormToYaml(form: PVFormData, isEdit = false): string {
     },
     spec: {
       capacity: {
-        storage: `${capacity}${form.capacityUnit}`
+        storage: `${capacity}${form.capacityUnit || 'Gi'}`
       },
       accessModes,
       persistentVolumeReclaimPolicy: form.reclaimPolicy,
@@ -444,7 +449,11 @@ function validateSourceConfig(form: PVFormData): void {
 /**
  * 配置存储源（确保互斥）
  */
-function configureVolumeSource(spec: V1PersistentVolumeSpec, form: PVFormData, validate: boolean = true): void {
+function configureVolumeSource(
+  spec: V1PersistentVolumeSpec,
+  form: PVFormData,
+  validate: boolean = true
+): void {
   // 清空所有存储源
   delete spec.nfs
   delete spec.hostPath

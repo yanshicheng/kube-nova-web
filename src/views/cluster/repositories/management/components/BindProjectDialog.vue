@@ -41,7 +41,6 @@
               :disabled="isProjectBound(project.id)"
             >
               <div class="project-option">
-                <FolderGit2 :size="16" />
                 <span class="project-name">{{ project.name }}</span>
                 <span class="project-uuid">({{ project.uuid }})</span>
                 <ElTag v-if="isProjectBound(project.id)" type="info" size="small">已绑定</ElTag>
@@ -254,14 +253,13 @@
         registryProjectName: props.registryProject.name
       })
 
-      // ✅ 处理新的返回结构：BindProjectIds[]
       const bindData = response?.data || []
 
       // 转换为前端需要的格式
       bindings.value = bindData.map((item) => ({
-        id: item.id, // ✅ 真实的绑定记录ID
+        id: item.id,
         registryId: registryId.value,
-        appProjectId: item.projectId, // ✅ 业务项目ID
+        appProjectId: item.projectId,
         registryProjectName: props.registryProject!.name,
         registryProjectId: props.registryProject!.projectId?.toString() || '',
         createdAt: 0,
@@ -389,7 +387,6 @@
         }
       )
 
-      // ✅ 直接使用绑定记录ID删除（现在有真实的ID了）
       await unbindRegistryProjectApi(binding.id)
 
       ElMessage.success('解绑成功')

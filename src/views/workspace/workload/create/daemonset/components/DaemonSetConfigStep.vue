@@ -23,7 +23,8 @@
               <li>网络插件（如 Calico、Flannel）</li>
             </ul>
             <p style="margin: 8px 0">
-              <strong>特点：</strong>当新节点加入集群时，会自动为其添加 Pod；节点移除时，Pod 也会被回收。
+              <strong>特点：</strong>当新节点加入集群时，会自动为其添加 Pod；节点移除时，Pod
+              也会被回收。
             </p>
           </div>
         </ElAlert>
@@ -175,163 +176,163 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted } from 'vue'
-import { RefreshCw, Info, Settings } from 'lucide-vue-next'
-import { useDaemonSetStore } from '@/store/workload/daemonset'
+  import { ref, watch, onMounted } from 'vue'
+  import { RefreshCw, Info, Settings } from 'lucide-vue-next'
+  import { useDaemonSetStore } from '@/store/workload/daemonset'
 
-// Props
-interface Props {
-  mode?: string
-}
+  // Props
+  interface Props {
+    mode?: string
+  }
 
-defineProps<Props>()
+  defineProps<Props>()
 
-// Emits
-const emit = defineEmits<{
-  validate: [result: { valid: boolean; errors: string[]; warnings?: string[] }]
-}>()
+  // Emits
+  const emit = defineEmits<{
+    validate: [result: { valid: boolean; errors: string[]; warnings?: string[] }]
+  }>()
 
-// Store
-const daemonSetStore = useDaemonSetStore()
+  // Store
+  const daemonSetStore = useDaemonSetStore()
 
-// 本地状态
-const localUpdateStrategy = ref({ ...daemonSetStore.updateStrategy })
+  // 本地状态
+  const localUpdateStrategy = ref({ ...daemonSetStore.updateStrategy })
 
-// 最大不可用配置
-const maxUnavailableType = ref<'number' | 'percentage'>('number')
-const maxUnavailableNumber = ref(1)
-const maxUnavailablePercentage = ref(10)
+  // 最大不可用配置
+  const maxUnavailableType = ref<'number' | 'percentage'>('number')
+  const maxUnavailableNumber = ref(1)
+  const maxUnavailablePercentage = ref(10)
 
-// 初始化更新策略配置
-function initUpdateStrategyConfig() {
-  if (localUpdateStrategy.value.rollingUpdate) {
-    const maxUnavailable = localUpdateStrategy.value.rollingUpdate.maxUnavailable
-    if (maxUnavailable !== undefined) {
-      if (typeof maxUnavailable === 'string' && maxUnavailable.endsWith('%')) {
-        maxUnavailableType.value = 'percentage'
-        maxUnavailablePercentage.value = parseInt(maxUnavailable)
-      } else {
-        maxUnavailableType.value = 'number'
-        maxUnavailableNumber.value =
-          typeof maxUnavailable === 'number' ? maxUnavailable : parseInt(maxUnavailable as string)
+  // 初始化更新策略配置
+  function initUpdateStrategyConfig() {
+    if (localUpdateStrategy.value.rollingUpdate) {
+      const maxUnavailable = localUpdateStrategy.value.rollingUpdate.maxUnavailable
+      if (maxUnavailable !== undefined) {
+        if (typeof maxUnavailable === 'string' && maxUnavailable.endsWith('%')) {
+          maxUnavailableType.value = 'percentage'
+          maxUnavailablePercentage.value = parseInt(maxUnavailable)
+        } else {
+          maxUnavailableType.value = 'number'
+          maxUnavailableNumber.value =
+            typeof maxUnavailable === 'number' ? maxUnavailable : parseInt(maxUnavailable as string)
+        }
       }
     }
   }
-}
 
-// 处理更新策略类型变化
-function handleUpdateStrategyTypeChange(value: string) {
-  if (value === 'RollingUpdate') {
-    localUpdateStrategy.value.rollingUpdate = {
-      maxUnavailable: 1
+  // 处理更新策略类型变化
+  function handleUpdateStrategyTypeChange(value: string) {
+    if (value === 'RollingUpdate') {
+      localUpdateStrategy.value.rollingUpdate = {
+        maxUnavailable: 1
+      }
+      initUpdateStrategyConfig()
+    } else {
+      delete localUpdateStrategy.value.rollingUpdate
     }
-    initUpdateStrategyConfig()
-  } else {
-    delete localUpdateStrategy.value.rollingUpdate
-  }
-  daemonSetStore.setUpdateStrategy(localUpdateStrategy.value)
-  emitValidation()
-}
-
-// 更新最大不可用数
-function updateMaxUnavailable() {
-  if (!localUpdateStrategy.value.rollingUpdate) return
-
-  if (maxUnavailableType.value === 'percentage') {
-    localUpdateStrategy.value.rollingUpdate.maxUnavailable = `${maxUnavailablePercentage.value}%`
-  } else {
-    localUpdateStrategy.value.rollingUpdate.maxUnavailable = maxUnavailableNumber.value
+    daemonSetStore.setUpdateStrategy(localUpdateStrategy.value)
+    emitValidation()
   }
 
-  daemonSetStore.setUpdateStrategy(localUpdateStrategy.value)
-  emitValidation()
-}
+  // 更新最大不可用数
+  function updateMaxUnavailable() {
+    if (!localUpdateStrategy.value.rollingUpdate) return
 
-// 发送验证结果
-function emitValidation() {
-  const validation = daemonSetStore.validate()
-  emit('validate', validation)
-}
+    if (maxUnavailableType.value === 'percentage') {
+      localUpdateStrategy.value.rollingUpdate.maxUnavailable = `${maxUnavailablePercentage.value}%`
+    } else {
+      localUpdateStrategy.value.rollingUpdate.maxUnavailable = maxUnavailableNumber.value
+    }
 
-// 验证
-function validate() {
-  const validation = daemonSetStore.validate()
-  emitValidation()
-  return validation.valid
-}
+    daemonSetStore.setUpdateStrategy(localUpdateStrategy.value)
+    emitValidation()
+  }
 
-// 监听 store 变化
-watch(
-  () => daemonSetStore.updateStrategy,
-  (newVal) => {
-    localUpdateStrategy.value = { ...newVal }
+  // 发送验证结果
+  function emitValidation() {
+    const validation = daemonSetStore.validate()
+    emit('validate', validation)
+  }
+
+  // 验证
+  function validate() {
+    const validation = daemonSetStore.validate()
+    emitValidation()
+    return validation.valid
+  }
+
+  // 监听 store 变化
+  watch(
+    () => daemonSetStore.updateStrategy,
+    (newVal) => {
+      localUpdateStrategy.value = { ...newVal }
+      initUpdateStrategyConfig()
+    },
+    { deep: true }
+  )
+
+  // 初始化
+  onMounted(() => {
     initUpdateStrategyConfig()
-  },
-  { deep: true }
-)
+    emitValidation()
+  })
 
-// 初始化
-onMounted(() => {
-  initUpdateStrategyConfig()
-  emitValidation()
-})
-
-// 导出
-defineExpose({
-  validate
-})
+  // 导出
+  defineExpose({
+    validate
+  })
 </script>
 
 <style lang="scss" scoped>
-.daemonset-config-step {
-  padding: 24px;
-  background: #fff;
-  border-radius: 8px;
+  .daemonset-config-step {
+    padding: 24px;
+    background: #fff;
+    border-radius: 8px;
 
-  .config-card {
-    margin-bottom: 16px;
+    .config-card {
+      margin-bottom: 16px;
 
-    &:last-child {
-      margin-bottom: 0;
+      &:last-child {
+        margin-bottom: 0;
+      }
+
+      .card-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+      }
     }
 
-    .card-header {
+    .strategy-config {
       display: flex;
       align-items: center;
-      gap: 8px;
-      font-weight: 600;
     }
-  }
 
-  .strategy-config {
-    display: flex;
-    align-items: center;
-  }
+    .option-with-hint {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
 
-  .option-with-hint {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+      .option-hint {
+        font-size: 12px;
+        color: #9ca3af;
+      }
+    }
 
-    .option-hint {
-      font-size: 12px;
+    .info-icon {
       color: #9ca3af;
+      cursor: help;
+
+      &.inline-icon {
+        margin-left: 8px;
+      }
+    }
+
+    .field-hint {
+      font-size: 12px;
+      color: #909399;
+      margin-top: 4px;
     }
   }
-
-  .info-icon {
-    color: #9ca3af;
-    cursor: help;
-
-    &.inline-icon {
-      margin-left: 8px;
-    }
-  }
-
-  .field-hint {
-    font-size: 12px;
-    color: #909399;
-    margin-top: 4px;
-  }
-}
 </style>

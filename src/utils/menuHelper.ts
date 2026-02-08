@@ -40,9 +40,7 @@ export interface MenuFormData {
  * 转换菜单表单数据为 API 请求格式
  * 将布尔值转换为数字（0/1），将数组转换为字符串
  */
-export function convertMenuFormToApi(
-  formData: MenuFormData
-): MenuAddRequest | MenuUpdateRequest {
+export function convertMenuFormToApi(formData: MenuFormData): MenuAddRequest | MenuUpdateRequest {
   const apiData: any = {
     ...formData,
     // 布尔值转换为数字

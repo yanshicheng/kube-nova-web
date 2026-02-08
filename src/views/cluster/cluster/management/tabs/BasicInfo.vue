@@ -225,7 +225,6 @@
       ElMessage.success('更新成功')
       isEditing.value = false
       emit('refresh')
-    } catch (error: any) {
     } finally {
       saveLoading.value = false
     }

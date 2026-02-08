@@ -215,9 +215,7 @@
    * 表单项配置
    */
   const formItems = computed<FormItem[]>(() => {
-    const baseItems: FormItem[] = [
-      { label: '菜单类型', key: 'menuType', span: 24 }
-    ]
+    const baseItems: FormItem[] = [{ label: '菜单类型', key: 'menuType', span: 24 }]
 
     // Switch 组件的 span
     const switchSpan = width.value < 640 ? 12 : 6
@@ -351,10 +349,7 @@
           props: { placeholder: '如：New、Hot', clearable: true }
         },
         {
-          label: createLabelTooltip(
-            '激活路径',
-            '用于详情页等隐藏菜单，指定高亮显示的父级菜单路径'
-          ),
+          label: createLabelTooltip('激活路径', '用于详情页等隐藏菜单，指定高亮显示的父级菜单路径'),
           key: 'activePath',
           type: 'input',
           props: { placeholder: '如：/system/user', clearable: true }

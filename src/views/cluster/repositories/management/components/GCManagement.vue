@@ -432,8 +432,7 @@
     try {
       await navigator.clipboard.writeText(gcLog.value)
       ElMessage.success('日志已复制到剪贴板')
-    } catch (error) {
-    }
+    } catch (error) {}
   }
 
   const getStatusType = (status: string) => {

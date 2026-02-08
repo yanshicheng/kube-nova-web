@@ -138,9 +138,7 @@
       ElMessage.success('删除成功')
       await refreshData()
     } catch (error: any) {
-      if (error !== 'cancel') {
-        console.error('删除失败:', error)
-      }
+      // 用户取消操作
     } finally {
       deleteLoadingMap.value[row.id] = false
     }
@@ -171,9 +169,7 @@
       selectedIds.value = []
       await refreshData()
     } catch (error: any) {
-      if (error !== 'cancel') {
-        console.error('批量删除失败:', error)
-      }
+      // 用户取消操作
     } finally {
       loading.value = false
     }
@@ -203,9 +199,6 @@
       const response = await searchAlertInstanceApi(params)
       data.value = response.items || []
       pagination.value.total = response.total || 0
-    } catch (error) {
-      console.error('获取告警实例列表失败:', error)
-      ElMessage.error('获取告警实例列表失败')
     } finally {
       loading.value = false
     }

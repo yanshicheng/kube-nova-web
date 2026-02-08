@@ -203,7 +203,6 @@
       const res = await searchBillingPriceConfigApi({})
       priceConfigList.value = res.data || []
     } catch (error) {
-      console.error('加载价格配置失败:', error)
       priceConfigList.value = []
     } finally {
       priceConfigLoading.value = false
@@ -234,9 +233,6 @@
       }
     } catch (error: any) {
       // 如果是404，说明没有绑定，这是正常情况
-      if (error?.response?.status !== 404) {
-        console.error('加载绑定配置失败:', error)
-      }
       bindingData.value = null
     } finally {
       loading.value = false
@@ -295,7 +291,6 @@
       emit('success')
       handleClose()
     } catch (error) {
-      console.error('保存失败:', error)
     } finally {
       submitLoading.value = false
     }

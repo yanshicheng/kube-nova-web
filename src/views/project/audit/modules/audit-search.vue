@@ -130,7 +130,6 @@
         projectClusterId: item.id
       }))
     } catch (error) {
-      console.error('加载集群列表失败:', error)
       clusterOptions.value = []
     } finally {
       clusterLoading.value = false
@@ -151,7 +150,6 @@
         }))
       ]
     } catch (error) {
-      console.error('加载工作空间列表失败:', error)
       workspaceOptions.value = [
         { label: '所有工作空间', value: -1 },
         { label: '项目级别操作', value: 0 }
@@ -346,9 +344,7 @@
       })
 
       emit('search', params)
-    } catch (error) {
-      // 验证失败
-    }
+    } catch (error) {}
   }
 
   // 初始化

@@ -1,15 +1,32 @@
 <template>
   <div class="scheduling-management">
     <!-- 顶部操作栏 -->
-    <div class="top-bar">
-      <ElButton v-if="!editing" type="primary" @click="startEdit">
-        <Edit :size="16" />
-        编辑配置
-      </ElButton>
-      <template v-else>
-        <ElButton type="primary" :loading="saving" @click="handleSave">保存配置</ElButton>
-        <ElButton @click="handleCancel">取消</ElButton>
-      </template>
+    <div class="toolbar">
+      <div class="toolbar-actions">
+        <template v-if="!editing">
+          <ElButton type="primary" size="small" @click="startEdit">
+            <Edit :size="14" />
+            编辑
+          </ElButton>
+        </template>
+        <template v-else>
+          <ElButton type="primary" size="small" :loading="saving" @click="handleSave">
+            <Save :size="14" />
+            保存
+          </ElButton>
+          <ElButton size="small" @click="handleCancel">取消</ElButton>
+        </template>
+        <!-- 刷新按钮 -->
+        <ElButton
+          size="small"
+          :loading="loading"
+          :disabled="editing"
+          @click="handleRefresh"
+          title="刷新数据"
+        >
+          <RefreshCw :size="14" />
+        </ElButton>
+      </div>
     </div>
 
     <!-- 加载状态 -->
@@ -17,31 +34,36 @@
 
     <!-- 主内容区 -->
     <div v-else class="content-wrapper">
-      <!-- 使用 Radio 切换分类 -->
-      <div class="category-selector">
-        <ElRadioGroup
-          v-model="activeCategory"
-          class="category-radio-group"
-          @change="handleCategoryChange"
-        >
-          <ElRadioButton
+      <!-- 标签导航栏 -->
+      <div class="tab-nav-wrapper">
+        <div class="tab-nav">
+          <div
             v-for="cat in categories"
             :key="cat.key"
-            :value="cat.key"
-            class="category-radio-btn"
+            class="tab-item"
+            :class="{
+              active: activeCategory === cat.key,
+              'has-config': getCategoryBadge(cat.key) > 0
+            }"
+            @click="activeCategory = cat.key"
           >
-            <div class="radio-content">
-              <component :is="cat.icon" :size="16" />
-              <span>{{ cat.label }}</span>
-              <ElBadge
-                v-if="getCategoryBadge(cat.key) > 0"
-                :value="getCategoryBadge(cat.key)"
-                :max="99"
-              />
-            </div>
-          </ElRadioButton>
-        </ElRadioGroup>
+            <component :is="cat.icon" :size="14" />
+            <span>{{ cat.label }}</span>
+            <span v-if="getCategoryBadge(cat.key) > 0" class="config-dot"></span>
+          </div>
+        </div>
       </div>
+
+      <!-- 编辑状态提示 -->
+      <ElAlert
+        v-if="editing && hasUnsavedChanges()"
+        type="warning"
+        :closable="false"
+        show-icon
+        class="unsaved-tip"
+      >
+        <template #title> 您有未保存的修改，请在完成所有配置后点击「保存」按钮统一提交 </template>
+      </ElAlert>
 
       <!-- 内容区域 -->
       <div class="config-content">
@@ -62,7 +84,12 @@
 
         <!-- 容忍配置 -->
         <div v-show="activeCategory === 'toleration'" class="config-section">
-          <TolerationConfig :editing="editing" v-model:tolerations="tolerations" />
+          <TolerationConfig
+            :editing="editing"
+            :version="version"
+            :cluster="cluster"
+            v-model:tolerations="tolerations"
+          />
         </div>
 
         <!-- 服务亲和性 -->
@@ -74,16 +101,6 @@
             :workspace="workspace"
             v-model:pod-affinity="podAffinity"
             v-model:pod-anti-affinity="podAntiAffinity"
-          />
-        </div>
-
-        <!-- 服务内亲和性 -->
-        <div v-show="activeCategory === 'self-affinity'" class="config-section">
-          <SelfAffinityConfig
-            :editing="editing"
-            :version="version"
-            v-model:self-affinity="selfAffinity"
-            v-model:self-anti-affinity="selfAntiAffinity"
           />
         </div>
 
@@ -111,9 +128,9 @@
 </template>
 
 <script setup lang="ts">
-  import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
+  import { ref, watch, onMounted, markRaw } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
-  import { Server, Shield, Users, Layers, Settings, Edit, Globe } from 'lucide-vue-next'
+  import { Server, Shield, Users, Layers, Settings, Edit, RefreshCw, Save } from 'lucide-vue-next'
   import {
     getSchedulingConfigApi,
     updateSchedulingConfigApi,
@@ -127,7 +144,6 @@
   import HostSchedulingConfig from './scheduling/HostSchedulingConfig.vue'
   import TolerationConfig from './scheduling/TolerationConfig.vue'
   import ServiceAffinityConfig from './scheduling/ServiceAffinityConfig.vue'
-  import SelfAffinityConfig from './scheduling/SelfAffinityConfig.vue'
   import TopologySpreadConfig from './scheduling/TopologySpreadConfig.vue'
   import AdvancedConfig from './scheduling/AdvancedConfig.vue'
 
@@ -141,50 +157,91 @@
   const props = defineProps<Props>()
   const emit = defineEmits<{ success: [] }>()
 
+  // ==================== 状态变量 ====================
   const loading = ref(false)
   const saving = ref(false)
   const editing = ref(false)
   const activeCategory = ref('host')
-  const pendingCategory = ref('')
 
+  // 分类配置
   const categories = [
-    { key: 'host', label: '主机调度', icon: Server },
-    { key: 'toleration', label: '容忍配置', icon: Shield },
-    { key: 'service-affinity', label: '服务亲和性', icon: Users },
-    { key: 'self-affinity', label: '服务内亲和性', icon: Globe },
-    { key: 'topology', label: '拓扑分布', icon: Layers },
-    { key: 'advanced', label: '高级配置', icon: Settings }
+    { key: 'host', label: '主机调度', icon: markRaw(Server) },
+    { key: 'toleration', label: '容忍配置', icon: markRaw(Shield) },
+    { key: 'service-affinity', label: 'Pod 亲和性', icon: markRaw(Users) },
+    { key: 'topology', label: '拓扑分布', icon: markRaw(Layers) },
+    { key: 'advanced', label: '高级配置', icon: markRaw(Settings) }
   ]
 
-  // 主机调度配置
+  // ==================== 主机调度配置 ====================
   const hostSchedulingMode = ref<'auto' | 'nodeName' | 'nodeSelector' | 'nodeAffinity'>('auto')
   const nodeName = ref('')
   const nodeSelector = ref<Record<string, string>>({})
   const nodeAffinityRequired = ref<any[]>([])
   const nodeAffinityPreferred = ref<any[]>([])
 
-  // 容忍配置
+  // ==================== 容忍配置 ====================
   const tolerations = ref<any[]>([])
 
-  // 服务亲和性配置
+  // ==================== 服务亲和性配置 ====================
   const podAffinity = ref<any[]>([])
   const podAntiAffinity = ref<any[]>([])
 
-  // 服务内亲和性配置
-  const selfAffinity = ref<any[]>([])
-  const selfAntiAffinity = ref<any[]>([])
-
-  // 拓扑分布配置
+  // ==================== 拓扑分布配置 ====================
   const topologySpreadConstraints = ref<any[]>([])
 
-  // 高级配置
+  // ==================== 高级配置 ====================
   const schedulerName = ref('')
   const priorityClassName = ref('')
   const priority = ref(0)
   const runtimeClassName = ref('')
 
+  // ==================== 原始配置（用于对比是否有修改） ====================
   const originalConfig = ref<SchedulingConfig | null>(null)
 
+  // ==================== 工具方法 ====================
+
+  /**
+   * 清空主机调度相关的配置数据
+   * 根据当前选择的模式，清空其他模式的配置
+   */
+  const clearHostSchedulingDataByMode = (currentMode: string) => {
+    switch (currentMode) {
+      case 'auto':
+        nodeName.value = ''
+        nodeSelector.value = {}
+        nodeAffinityRequired.value = []
+        nodeAffinityPreferred.value = []
+        break
+      case 'nodeName':
+        nodeSelector.value = {}
+        nodeAffinityRequired.value = []
+        nodeAffinityPreferred.value = []
+        break
+      case 'nodeSelector':
+        nodeName.value = ''
+        nodeAffinityRequired.value = []
+        nodeAffinityPreferred.value = []
+        break
+      case 'nodeAffinity':
+        nodeName.value = ''
+        nodeSelector.value = {}
+        break
+    }
+  }
+
+  /**
+   * 监听主机调度模式变化
+   * 当用户在编辑状态下切换模式时，自动清空其他模式的配置数据
+   */
+  watch(hostSchedulingMode, (newMode, oldMode) => {
+    if (editing.value && newMode !== oldMode) {
+      clearHostSchedulingDataByMode(newMode)
+    }
+  })
+
+  /**
+   * 获取分类的徽章数量
+   */
   const getCategoryBadge = (key: string): number => {
     switch (key) {
       case 'host':
@@ -203,83 +260,60 @@
         return tolerations.value.length
       case 'service-affinity':
         return podAffinity.value.length + podAntiAffinity.value.length
-      case 'self-affinity':
-        return selfAffinity.value.length + selfAntiAffinity.value.length
       case 'topology':
         return topologySpreadConstraints.value.length
-      case 'advanced':
+      case 'advanced': {
         let count = 0
         if (schedulerName.value) count++
         if (priorityClassName.value) count++
         if (priority.value > 0) count++
         if (runtimeClassName.value) count++
         return count
+      }
       default:
         return 0
     }
   }
 
-  // 检查是否有未保存的修改
-  const hasUnsavedChanges = (): boolean => {
-    if (!editing.value || !originalConfig.value) return false
-
-    const current = JSON.stringify({
+  /**
+   * 获取当前配置的快照（用于对比）
+   */
+  const getCurrentConfigSnapshot = () => {
+    return {
       hostSchedulingMode: hostSchedulingMode.value,
       nodeName: nodeName.value,
-      nodeSelector: nodeSelector.value,
-      nodeAffinityRequired: nodeAffinityRequired.value,
-      nodeAffinityPreferred: nodeAffinityPreferred.value,
-      tolerations: tolerations.value,
-      podAffinity: podAffinity.value,
-      podAntiAffinity: podAntiAffinity.value,
-      selfAffinity: selfAffinity.value,
-      selfAntiAffinity: selfAntiAffinity.value,
-      topologySpreadConstraints: topologySpreadConstraints.value,
+      nodeSelector: JSON.parse(JSON.stringify(nodeSelector.value)),
+      nodeAffinityRequired: JSON.parse(JSON.stringify(nodeAffinityRequired.value)),
+      nodeAffinityPreferred: JSON.parse(JSON.stringify(nodeAffinityPreferred.value)),
+      tolerations: JSON.parse(JSON.stringify(tolerations.value)),
+      podAffinity: JSON.parse(JSON.stringify(podAffinity.value)),
+      podAntiAffinity: JSON.parse(JSON.stringify(podAntiAffinity.value)),
+      topologySpreadConstraints: JSON.parse(JSON.stringify(topologySpreadConstraints.value)),
       schedulerName: schedulerName.value,
       priorityClassName: priorityClassName.value,
       priority: priority.value,
       runtimeClassName: runtimeClassName.value
-    })
+    }
+  }
 
+  /**
+   * 检查是否有未保存的修改
+   */
+  const hasUnsavedChanges = (): boolean => {
+    if (!editing.value || !originalConfig.value) return false
+
+    const current = JSON.stringify(getCurrentConfigSnapshot())
     const original = JSON.stringify(originalConfig.value)
 
     return current !== original
   }
 
-  // 处理分类切换
-  const handleCategoryChange = async (newCategory: string) => {
-    if (hasUnsavedChanges()) {
-      try {
-        await ElMessageBox.confirm(
-          '当前有未保存的修改，切换分类将丢失这些修改。是否继续？',
-          '提示',
-          {
-            confirmButtonText: '继续切换',
-            cancelButtonText: '取消',
-            type: 'warning'
-          }
-        )
-        // 用户确认切换，恢复原始数据
-        if (originalConfig.value) {
-          await loadConfig()
-        }
-      } catch {
-        // 用户取消，恢复到之前的分类
-        activeCategory.value = pendingCategory.value
-        return
-      }
-    }
-    pendingCategory.value = newCategory
-  }
-
-  // 监听分类变化，保存当前分类
-  watch(activeCategory, (newVal) => {
-    if (newVal && !hasUnsavedChanges()) {
-      pendingCategory.value = newVal
-    }
-  })
+  // ==================== 数据加载 ====================
 
   const loadConfig = async () => {
+    // 🔧 修复：防止重复加载
+    if (loading.value) return
+
     loading.value = true
     try {
       const response = await getSchedulingConfigApi(props.version.id)
@@ -288,14 +322,26 @@
       if (response.nodeName) {
         hostSchedulingMode.value = 'nodeName'
         nodeName.value = response.nodeName
+        nodeSelector.value = {}
+        nodeAffinityRequired.value = []
+        nodeAffinityPreferred.value = []
       } else if (response.nodeSelector && Object.keys(response.nodeSelector).length > 0) {
         hostSchedulingMode.value = 'nodeSelector'
         nodeSelector.value = response.nodeSelector
+        nodeName.value = ''
+        nodeAffinityRequired.value = []
+        nodeAffinityPreferred.value = []
       } else if (response.affinity?.nodeAffinity) {
         hostSchedulingMode.value = 'nodeAffinity'
         parseNodeAffinity(response.affinity.nodeAffinity)
+        nodeName.value = ''
+        nodeSelector.value = {}
       } else {
         hostSchedulingMode.value = 'auto'
+        nodeName.value = ''
+        nodeSelector.value = {}
+        nodeAffinityRequired.value = []
+        nodeAffinityPreferred.value = []
       }
 
       // 解析容忍配置
@@ -308,6 +354,8 @@
       }))
 
       // 解析Pod亲和性
+      podAffinity.value = []
+      podAntiAffinity.value = []
       if (response.affinity?.podAffinity) {
         parsePodAffinity(response.affinity.podAffinity, 'affinity')
       }
@@ -324,33 +372,20 @@
       priority.value = response.priority || 0
       runtimeClassName.value = response.runtimeClassName || ''
 
-      // 保存原始配置用于对比
-      originalConfig.value = {
-        hostSchedulingMode: hostSchedulingMode.value,
-        nodeName: nodeName.value,
-        nodeSelector: JSON.parse(JSON.stringify(nodeSelector.value)),
-        nodeAffinityRequired: JSON.parse(JSON.stringify(nodeAffinityRequired.value)),
-        nodeAffinityPreferred: JSON.parse(JSON.stringify(nodeAffinityPreferred.value)),
-        tolerations: JSON.parse(JSON.stringify(tolerations.value)),
-        podAffinity: JSON.parse(JSON.stringify(podAffinity.value)),
-        podAntiAffinity: JSON.parse(JSON.stringify(podAntiAffinity.value)),
-        selfAffinity: JSON.parse(JSON.stringify(selfAffinity.value)),
-        selfAntiAffinity: JSON.parse(JSON.stringify(selfAntiAffinity.value)),
-        topologySpreadConstraints: JSON.parse(JSON.stringify(topologySpreadConstraints.value)),
-        schedulerName: schedulerName.value,
-        priorityClassName: priorityClassName.value,
-        priority: priority.value,
-        runtimeClassName: runtimeClassName.value
-      } as any
-
+      // 保存原始配置用于对比（必须在所有数据加载完成后）
+      originalConfig.value = getCurrentConfigSnapshot() as any
     } catch (error) {
       console.error('[调度管理] 加载失败:', error)
+      ElMessage.error('加载调度配置失败')
     } finally {
       loading.value = false
     }
   }
 
   const parseNodeAffinity = (nodeAffinity: any) => {
+    nodeAffinityRequired.value = []
+    nodeAffinityPreferred.value = []
+
     if (nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution) {
       const required = nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution
       if (required.nodeSelectorTerms) {
@@ -382,19 +417,35 @@
     const preferred = affinity.preferredDuringSchedulingIgnoredDuringExecution || []
 
     const rules = [
-      ...required.map((term: any) => ({
-        type: 'required',
-        labelSelector: term.labelSelector?.matchLabels || {},
-        topologyKey: term.topologyKey || 'kubernetes.io/hostname',
-        namespaces: term.namespaces || []
-      })),
-      ...preferred.map((item: any) => ({
-        type: 'preferred',
-        weight: item.weight || 50,
-        labelSelector: item.podAffinityTerm?.labelSelector?.matchLabels || {},
-        topologyKey: item.podAffinityTerm?.topologyKey || 'kubernetes.io/hostname',
-        namespaces: item.podAffinityTerm?.namespaces || []
-      }))
+      ...required.map((term: any) => {
+        const labelSelector = term.labelSelector || {}
+        return {
+          type: 'required',
+          configMode: 'manual', // 从后端加载的数据默认为手动模式
+          applicationId: null,
+          versionId: null,
+          labelSelector: labelSelector.matchLabels || {},
+          matchExpressions: labelSelector.matchExpressions || [],
+          topologyKey: term.topologyKey || 'kubernetes.io/hostname',
+          namespaces: term.namespaces || []
+        }
+      }),
+      ...preferred.map((item: any) => {
+        const podAffinityTerm = item.podAffinityTerm || {}
+        const labelSelector = podAffinityTerm.labelSelector || {}
+
+        return {
+          type: 'preferred',
+          weight: item.weight || 50,
+          configMode: 'manual', // 从后端加载的数据默认为手动模式
+          applicationId: null,
+          versionId: null,
+          labelSelector: labelSelector.matchLabels || {},
+          matchExpressions: labelSelector.matchExpressions || [],
+          topologyKey: podAffinityTerm.topologyKey || 'kubernetes.io/hostname',
+          namespaces: podAffinityTerm.namespaces || []
+        }
+      })
     ]
 
     if (type === 'affinity') {
@@ -404,9 +455,46 @@
     }
   }
 
+  // ==================== 刷新操作 ====================
+
+  /** 🔧 新增：手动刷新 */
+  const handleRefresh = async () => {
+    await loadConfig()
+    ElMessage.success('刷新成功')
+  }
+
+  // ==================== 编辑操作 ====================
+
   const startEdit = () => {
+    // 进入编辑模式前，保存当前配置作为原始配置
+    originalConfig.value = getCurrentConfigSnapshot() as any
     editing.value = true
   }
+
+  /**
+   * 取消编辑
+   * 如果有未保存的修改，弹出确认框
+   */
+  const handleCancel = async () => {
+    if (hasUnsavedChanges()) {
+      try {
+        await ElMessageBox.confirm('当前有未保存的修改，确定要取消吗？所有修改将丢失。', '提示', {
+          confirmButtonText: '确定取消',
+          cancelButtonText: '继续编辑',
+          type: 'warning'
+        })
+      } catch {
+        // 用户选择继续编辑
+        return
+      }
+    }
+
+    editing.value = false
+    // 重新加载数据，恢复到原始状态
+    await loadConfig()
+  }
+
+  // ==================== 保存操作 ====================
 
   const handleSave = async () => {
     try {
@@ -418,27 +506,48 @@
 
       saving.value = true
 
-      const data: UpdateSchedulingConfigRequest = {}
-
-      // 主机调度配置
-      if (hostSchedulingMode.value === 'nodeName') {
-        if (!nodeName.value) {
-          saving.value = false
-          return
-        }
-        data.nodeName = nodeName.value
-      } else if (hostSchedulingMode.value === 'nodeSelector') {
-        if (Object.keys(nodeSelector.value).length === 0) {
-          saving.value = false
-          return
-        }
-        data.nodeSelector = nodeSelector.value
-      } else if (hostSchedulingMode.value === 'nodeAffinity') {
-        data.affinity = data.affinity || {}
-        data.affinity.nodeAffinity = buildNodeAffinity()
+      // 构建请求数据
+      const data: UpdateSchedulingConfigRequest = {
+        nodeName: '',
+        nodeSelector: {},
+        affinity: {}
       }
 
-      // 容忍配置
+      // ========== 主机调度配置 ==========
+      switch (hostSchedulingMode.value) {
+        case 'auto':
+          // 自动调度：不设置任何主机调度配置
+          break
+
+        case 'nodeName':
+          if (!nodeName.value) {
+            ElMessage.warning('请输入节点名称')
+            saving.value = false
+            return
+          }
+          data.nodeName = nodeName.value
+          break
+
+        case 'nodeSelector':
+          if (Object.keys(nodeSelector.value).length === 0) {
+            ElMessage.warning('请添加至少一个节点标签')
+            saving.value = false
+            return
+          }
+          data.nodeSelector = nodeSelector.value
+          break
+
+        case 'nodeAffinity':
+          if (nodeAffinityRequired.value.length === 0 && nodeAffinityPreferred.value.length === 0) {
+            ElMessage.warning('请添加至少一条节点亲和性规则')
+            saving.value = false
+            return
+          }
+          data.affinity!.nodeAffinity = buildNodeAffinity()
+          break
+      }
+
+      // ========== 容忍配置 ==========
       if (tolerations.value.length > 0) {
         data.tolerations = tolerations.value.map((t) => ({
           key: t.key,
@@ -447,109 +556,93 @@
           effect: t.effect,
           ...(t.tolerationSeconds ? { tolerationSeconds: t.tolerationSeconds } : {})
         }))
+      } else {
+        data.tolerations = []
       }
 
-      // Pod亲和性配置
-      if (podAffinity.value.length > 0 || podAntiAffinity.value.length > 0) {
-        data.affinity = data.affinity || {}
-        if (podAffinity.value.length > 0) {
-          data.affinity.podAffinity = buildPodAffinity(podAffinity.value)
-        }
-        if (podAntiAffinity.value.length > 0) {
-          data.affinity.podAntiAffinity = buildPodAffinity(podAntiAffinity.value)
-        }
+      // ========== Pod亲和性配置 ==========
+      if (podAffinity.value.length > 0) {
+        data.affinity!.podAffinity = buildPodAffinity(podAffinity.value)
+      }
+      if (podAntiAffinity.value.length > 0) {
+        data.affinity!.podAntiAffinity = buildPodAffinity(podAntiAffinity.value)
       }
 
-      // 服务内亲和性
-      if (selfAffinity.value.length > 0 || selfAntiAffinity.value.length > 0) {
-        data.affinity = data.affinity || {}
-
-        if (selfAffinity.value.length > 0) {
-          const selfAffinityData = buildSelfAffinity(selfAffinity.value)
-          if (data.affinity.podAffinity) {
-            data.affinity.podAffinity.requiredDuringSchedulingIgnoredDuringExecution = [
-              ...(data.affinity.podAffinity.requiredDuringSchedulingIgnoredDuringExecution || []),
-              ...(selfAffinityData.requiredDuringSchedulingIgnoredDuringExecution || [])
-            ]
-            data.affinity.podAffinity.preferredDuringSchedulingIgnoredDuringExecution = [
-              ...(data.affinity.podAffinity.preferredDuringSchedulingIgnoredDuringExecution || []),
-              ...(selfAffinityData.preferredDuringSchedulingIgnoredDuringExecution || [])
-            ]
-          } else {
-            data.affinity.podAffinity = selfAffinityData
-          }
-        }
-
-        if (selfAntiAffinity.value.length > 0) {
-          const selfAntiAffinityData = buildSelfAffinity(selfAntiAffinity.value)
-          if (data.affinity.podAntiAffinity) {
-            data.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution = [
-              ...(data.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution ||
-                []),
-              ...(selfAntiAffinityData.requiredDuringSchedulingIgnoredDuringExecution || [])
-            ]
-            data.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution = [
-              ...(data.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution ||
-                []),
-              ...(selfAntiAffinityData.preferredDuringSchedulingIgnoredDuringExecution || [])
-            ]
-          } else {
-            data.affinity.podAntiAffinity = selfAntiAffinityData
-          }
-        }
+      // 如果 affinity 对象为空，保留空对象让后端清空
+      if (
+        data.affinity &&
+        !data.affinity.nodeAffinity &&
+        !data.affinity.podAffinity &&
+        !data.affinity.podAntiAffinity
+      ) {
+        data.affinity = {}
       }
 
-      // 拓扑分布配置
+      // ========== 拓扑分布配置 ==========
       if (topologySpreadConstraints.value.length > 0) {
         data.topologySpreadConstraints = topologySpreadConstraints.value
+      } else {
+        data.topologySpreadConstraints = []
       }
 
-      // 高级配置
-      if (schedulerName.value) data.schedulerName = schedulerName.value
-      if (priorityClassName.value) data.priorityClassName = priorityClassName.value
-      if (priority.value > 0) data.priority = priority.value
-      if (runtimeClassName.value) data.runtimeClassName = runtimeClassName.value
+      // ========== 高级配置 ==========
+      data.schedulerName = schedulerName.value || ''
+      data.priorityClassName = priorityClassName.value || ''
+      data.priority = priority.value || 0
+      data.runtimeClassName = runtimeClassName.value || ''
 
+      // 提交到服务器
       await updateSchedulingConfigApi(props.version.id, data)
 
       ElMessage.success('调度配置保存成功')
       editing.value = false
+
+      // 重新加载配置，更新原始配置
       await loadConfig()
       emit('success')
     } catch (error: any) {
       if (error !== 'cancel') {
         console.error('[调度管理] 保存失败:', error)
+        ElMessage.error('保存失败：' + (error.message || '未知错误'))
       }
     } finally {
       saving.value = false
     }
   }
 
+  // ==================== 构建数据方法 ====================
+
   const buildNodeAffinity = () => {
     const nodeAffinity: any = {}
 
     if (nodeAffinityRequired.value.length > 0) {
-      nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution = {
-        nodeSelectorTerms: nodeAffinityRequired.value
-          .filter((r) => r.key)
-          .map((rule) => ({
+      const validRules = nodeAffinityRequired.value.filter((r) => r.key)
+      if (validRules.length > 0) {
+        nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution = {
+          nodeSelectorTerms: validRules.map((rule) => ({
             matchExpressions: [
               {
                 key: rule.key,
                 operator: rule.operator,
                 ...(['In', 'NotIn'].includes(rule.operator) && rule.values
-                  ? { values: rule.values.split(',').map((v: string) => v.trim()) }
+                  ? {
+                      values: rule.values
+                        .split(',')
+                        .map((v: string) => v.trim())
+                        .filter(Boolean)
+                    }
                   : {})
               }
             ]
           }))
+        }
       }
     }
 
     if (nodeAffinityPreferred.value.length > 0) {
-      nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution = nodeAffinityPreferred.value
-        .filter((r) => r.key)
-        .map((rule) => ({
+      const validRules = nodeAffinityPreferred.value.filter((r) => r.key)
+      if (validRules.length > 0) {
+        nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution = validRules.map((rule) => ({
           weight: rule.weight || 50,
           preference: {
             matchExpressions: [
@@ -557,12 +650,18 @@
                 key: rule.key,
                 operator: rule.operator,
                 ...(['In', 'NotIn'].includes(rule.operator) && rule.values
-                  ? { values: rule.values.split(',').map((v: string) => v.trim()) }
+                  ? {
+                      values: rule.values
+                        .split(',')
+                        .map((v: string) => v.trim())
+                        .filter(Boolean)
+                    }
                   : {})
               }
             ]
           }
         }))
+      }
     }
 
     return nodeAffinity
@@ -600,16 +699,7 @@
     return result
   }
 
-  const buildSelfAffinity = (rules: any[]) => {
-    return buildPodAffinity(rules)
-  }
-
-  const handleCancel = () => {
-    editing.value = false
-    if (originalConfig.value) {
-      loadConfig()
-    }
-  }
+  // ==================== 生命周期 ====================
 
   watch(
     () => props.refreshTrigger,
@@ -623,9 +713,9 @@
 
   onMounted(() => {
     loadConfig()
-    pendingCategory.value = activeCategory.value
   })
-  // 暴露给父组件的方法和属性
+
+  // ==================== 暴露给父组件 ====================
   defineExpose({
     editing,
     hasUnsavedChanges
@@ -637,16 +727,27 @@
     height: 100%;
     display: flex;
     flex-direction: column;
+    background: #fff;
 
-    .top-bar {
+    .toolbar {
       display: flex;
-      justify-content: flex-end;
       align-items: center;
-      gap: 8px;
-      padding: 16px 20px;
-      background: white;
-      border-bottom: 1px solid var(--el-border-color);
+      justify-content: flex-end;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--el-border-color-lighter);
       flex-shrink: 0;
+      background: #fff;
+
+      .toolbar-actions {
+        display: flex;
+        gap: 8px;
+
+        :deep(.el-button) {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+        }
+      }
     }
 
     .loading-wrapper {
@@ -654,64 +755,76 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      min-height: 200px;
     }
 
     .content-wrapper {
       flex: 1;
       overflow-y: auto;
-      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      background: #fff;
 
-      .category-selector {
-        margin-bottom: 20px;
+      .tab-nav-wrapper {
+        padding: 16px 20px 0;
+        background: #fff;
+        flex-shrink: 0;
+      }
 
-        .category-radio-group {
-          width: 100%;
-          display: flex;
-          flex-wrap: wrap;
-          gap: 8px;
+      .tab-nav {
+        display: flex;
+        gap: 4px;
+        overflow-x: auto;
+        padding-bottom: 0;
+        border-bottom: 1px solid #e4e7ed;
 
-          :deep(.el-radio-button) {
-            flex: 1;
-            min-width: 150px;
+        &::-webkit-scrollbar {
+          height: 0;
+        }
 
-            .el-radio-button__inner {
-              width: 100%;
-              padding: 12px 16px;
-              border-radius: 8px;
-              border: 2px solid #e4e7ed;
+        .tab-item {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 10px 20px;
+          font-size: 13px;
+          color: #606266;
+          cursor: pointer;
+          transition: all 0.2s;
+          white-space: nowrap;
+          position: relative;
+          border-bottom: 2px solid transparent;
+          margin-bottom: -1px;
 
-              &:hover {
-                border-color: #409eff;
-                color: #409eff;
-              }
-            }
-
-            &.is-active .el-radio-button__inner {
-              background: #409eff;
-              border-color: #409eff;
-              color: white;
-              font-weight: 600;
-            }
+          &:hover {
+            color: #409eff;
           }
 
-          .radio-content {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
+          &.active {
+            color: #409eff;
+            font-weight: 500;
+            border-bottom-color: #409eff;
+          }
 
-            :deep(.el-badge) {
-              margin-left: 4px;
-
-              .el-badge__content {
-                background-color: #f56c6c;
-              }
-            }
+          &.has-config .config-dot {
+            width: 6px;
+            height: 6px;
+            background: #67c23a;
+            border-radius: 50%;
+            margin-left: 2px;
           }
         }
       }
 
+      .unsaved-tip {
+        margin: 16px 20px 0;
+      }
+
       .config-content {
+        flex: 1;
+        overflow-y: auto;
+        background: #fff;
+
         .config-section {
           min-height: 200px;
         }

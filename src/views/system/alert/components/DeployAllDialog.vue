@@ -248,8 +248,6 @@
       }
 
       clusterPagination.total = res.total
-    } catch (error) {
-      console.error('加载集群列表失败:', error)
     } finally {
       clusterLoading.value = false
     }
@@ -282,8 +280,6 @@
       namespaceLoading.value = true
       const res = await getClusterNamespaceListApi(clusterUuid)
       namespaceList.value = res || []
-    } catch (error) {
-      console.error('加载命名空间列表失败:', error)
     } finally {
       namespaceLoading.value = false
     }
@@ -351,8 +347,6 @@
         emit('success')
         visible.value = false
       }, 2000)
-    } catch (error: any) {
-
     } finally {
       loading.value = false
     }

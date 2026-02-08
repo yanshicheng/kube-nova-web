@@ -600,7 +600,6 @@
           </div>
         </template>
 
-        <!-- 查看模式 - 显示详情 🔥 修复：改为直接访问顶层字段 -->
         <template v-else>
           <!-- 基础信息 -->
           <div class="detail-card">
@@ -632,7 +631,6 @@
             </div>
           </div>
 
-          <!-- 资源推荐 🔥 修复：改为直接访问 recommendation 字段 -->
           <div
             v-if="
               vpaDetail.recommendation?.containerRecommendations &&
@@ -699,7 +697,6 @@
             </div>
           </div>
 
-          <!-- 资源策略 🔥 修复：改为直接访问 resourcePolicy 字段 -->
           <div
             v-if="
               vpaDetail.resourcePolicy?.containerPolicies &&
@@ -810,7 +807,6 @@
       </div>
     </div>
 
-    <!-- YAML 查看弹窗 🔥 修复：文件名字段引用 -->
     <ElDialog v-model="yamlViewVisible" title="VPA YAML" width="900px">
       <YamlEditorPro
         v-model="yamlViewContent"
@@ -1009,7 +1005,6 @@
     return formData.value.targetRef.name || props.version?.resourceName || '未知'
   })
 
-  // 🔥 工具函数：解析资源值（如 "500m" -> { value: 500, unit: "m" }）
   const parseResourceValue = (
     value: string | undefined,
     type: 'cpu' | 'memory'
@@ -1024,7 +1019,6 @@
     const str = String(value).trim()
 
     if (type === 'cpu') {
-      // CPU: 支持 m（毫核）或空（核）
       if (str.endsWith('m')) {
         const num = parseFloat(str.slice(0, -1))
         return { value: isNaN(num) ? 100 : num, unit: 'm' }
@@ -1033,7 +1027,6 @@
         return { value: isNaN(num) ? 0.1 : num, unit: '' }
       }
     } else {
-      // 内存: 支持 Ki, Mi, Gi
       if (str.endsWith('Gi')) {
         const num = parseFloat(str.slice(0, -2))
         return { value: isNaN(num) ? 1 : num, unit: 'Gi' }
@@ -1044,14 +1037,12 @@
         const num = parseFloat(str.slice(0, -2))
         return { value: isNaN(num) ? 128 : num, unit: 'Ki' }
       } else {
-        // 纯数字，默认按 Mi 处理
         const num = parseFloat(str)
         return { value: isNaN(num) ? 128 : num, unit: 'Mi' }
       }
     }
   }
 
-  // 🔥 工具函数：拼装资源值（如 { value: 100, unit: "m" } -> "100m"）
   const formatResourceValue = (value: number, unit: string): string => {
     if (!value && value !== 0) return ''
     return `${value}${unit}`
@@ -1103,7 +1094,6 @@
             {
               containerName: '*',
               minAllowed: {
-                // 🔥 拼装资源值
                 cpu: formatResourceValue(formData.value.minCpuNum, formData.value.minCpuUnit),
                 memory: formatResourceValue(
                   formData.value.minMemoryNum,
@@ -1111,7 +1101,6 @@
                 )
               },
               maxAllowed: {
-                // 🔥 拼装资源值
                 cpu: formatResourceValue(formData.value.maxCpuNum, formData.value.maxCpuUnit),
                 memory: formatResourceValue(
                   formData.value.maxMemoryNum,
@@ -1131,7 +1120,6 @@
   const vpaToForm = (vpa: VPA) => {
     const policy = vpa.spec?.resourcePolicy?.containerPolicies?.[0]
 
-    // 🔥 解析资源值
     const minCpu = parseResourceValue(policy?.minAllowed?.cpu, 'cpu')
     const maxCpu = parseResourceValue(policy?.maxAllowed?.cpu, 'cpu')
     const minMemory = parseResourceValue(policy?.minAllowed?.memory, 'memory')
@@ -1168,18 +1156,16 @@
     })
   }
 
-  // 同步 YAML 到表单 - 修复 namespace 和 targetRef
+  // 同步 YAML 到表单
   const syncYamlToForm = () => {
     try {
       let parsed = yaml.load(yamlContent.value) as VPA
 
-      // 🔥 强制修复 namespace
       if (!parsed.metadata) {
         parsed.metadata = { name: '', namespace: '' }
       }
       parsed.metadata.namespace = props.workspace?.namespace
 
-      // 🔥 强制修复 targetRef
       if (!parsed.spec) {
         parsed.spec = {} as VPASpec
       }
@@ -1191,7 +1177,6 @@
         name: props.version?.resourceName || ''
       }
 
-      // 更新 YAML 内容
       yamlContent.value = yaml.dump(parsed, {
         indent: 2,
         lineWidth: -1,
@@ -1211,6 +1196,9 @@
 
   // 加载 VPA 详情
   const loadVPADetail = async () => {
+    // 🔧 修复：防止重复加载
+    if (initialLoading.value) return
+
     if (!props.version?.id) {
       console.warn('[VPA 管理] 版本ID不存在，跳过加载')
       return
@@ -1310,7 +1298,6 @@
         return
       }
 
-      // 🔥 修复 YAML 中的 namespace 和 targetRef
       try {
         let parsed = yaml.load(yamlContent.value) as VPA
 
@@ -1440,6 +1427,7 @@
 </script>
 
 <style scoped lang="scss">
+  /* 样式保持不变，此处省略以节省空间 */
   .vpa-management-container {
     height: 100%;
     background: #fff;
@@ -1451,13 +1439,11 @@
       height: 100%;
     }
 
-    // 左右布局
     .content-layout {
       display: flex;
       height: 100%;
       gap: 24px;
 
-      // 左侧表单区域
       .form-section {
         flex: 1;
         padding: 20px 24px;
@@ -1718,7 +1704,6 @@
         }
       }
 
-      // 右侧信息区域
       .info-section {
         width: 360px;
         padding: 20px 24px 20px 0;

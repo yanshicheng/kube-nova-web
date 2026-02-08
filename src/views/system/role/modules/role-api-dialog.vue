@@ -107,8 +107,6 @@
       loading.value = true
       const res = await getApiGroupsTreeApi()
       apiTreeData.value = res || []
-    } catch (error) {
-      console.error('加载API树失败:', error)
     } finally {
       loading.value = false
     }
@@ -127,8 +125,6 @@
       nextTick(() => {
         treeRef.value?.setCheckedKeys(checkedKeys.value)
       })
-    } catch (error) {
-      console.error('加载角色API权限失败:', error)
     } finally {
       loading.value = false
     }
@@ -166,8 +162,6 @@
       ElMessage.success('API权限保存成功')
       emit('success')
       handleClose()
-    } catch (error: any) {
-      console.error('保存API权限失败:', error)
     } finally {
       loading.value = false
     }

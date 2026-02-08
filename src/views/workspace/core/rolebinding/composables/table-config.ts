@@ -4,6 +4,7 @@ import { Link } from 'lucide-vue-next'
 import ArtButtonMore from '@/components/core/forms/art-button-more/index.vue'
 import { ButtonMoreItem } from '@/components/core/forms/art-button-more/index.vue'
 import type { RoleBindingListItem } from '@/api/workload/core'
+import { formatK8sAge } from '../../utils/format'
 
 export function useRoleBindingTableConfig() {
   const loading = ref(true)
@@ -67,34 +68,35 @@ export function useRoleBindingTableConfig() {
 
           const isClusterRole = kind === 'ClusterRole'
 
-          return h(
-            'div',
-            { style: 'display: flex; align-items: center; gap: 8px;' },
-            [
-              h(
-                ElTag,
-                {
-                  type: isClusterRole ? 'warning' : 'success',
-                  size: 'small'
-                },
-                () => kind
-              ),
-              h(
-                'span',
-                {
-                  style: 'font-weight: 500; font-family: "Consolas", "Monaco", monospace;'
-                },
-                name
-              )
-            ]
-          )
+          return h('div', { style: 'display: flex; align-items: center; gap: 8px;' }, [
+            h(
+              ElTag,
+              {
+                type: isClusterRole ? 'warning' : 'success',
+                size: 'small'
+              },
+              () => kind
+            ),
+            h(
+              'span',
+              {
+                style: 'font-weight: 500; font-family: "Consolas", "Monaco", monospace;'
+              },
+              name
+            )
+          ])
         }
       },
       {
         prop: 'age',
-        label: '创建时间',
-        minWidth: 150,
-        visible: true
+        label: '运行时长',
+        width: 140,
+        align: 'center' as const,
+        visible: true,
+        formatter: (row: Record<string, any>) => {
+          const bindingRow = row as RoleBindingListItem
+          return formatK8sAge(bindingRow.age)
+        }
       },
       {
         prop: 'operation',

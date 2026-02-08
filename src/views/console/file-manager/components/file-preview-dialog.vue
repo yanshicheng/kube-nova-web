@@ -175,7 +175,6 @@
         previewType.value = 'unsupported'
       }
     } catch (err: any) {
-      console.error('预览失败:', err)
       error.value = err.message || '加载预览失败'
     } finally {
       loading.value = false

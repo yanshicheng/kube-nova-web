@@ -102,7 +102,6 @@
   }
 
   const props = defineProps<Props>()
-  const emit = defineEmits(['loaded'])
 
   const { loading, showSearchBar, deleteLoadingMap, downloadLoadingMap, createTableColumns } =
     usePVCTableConfig()
@@ -129,6 +128,11 @@
   const dialogType = ref<'add' | 'edit'>('add')
   const currentPVC = ref<PVCListItem | undefined>(undefined)
   const currentPVCName = ref('')
+
+  // 用于跟踪是否已完成初始加载，避免重复请求
+  const hasInitialLoaded = ref(false)
+  // 记录上一次的 refreshTrigger 值，用于判断是否是真正的刷新
+  const lastRefreshTrigger = ref(props.refreshTrigger || 0)
 
   const displayData = computed(() => {
     if (useServerPagination.value) {
@@ -221,19 +225,33 @@
     handleDelete
   })
 
+  /**
+   * 监听 refreshTrigger 变化
+   * 只有当 trigger 值真正变化（增加）时才触发刷新，避免与 onMounted 重复
+   */
   watch(
     () => props.refreshTrigger,
-    () => {
-      if (props.workspace) {
-        loadData()
+    (newTrigger) => {
+      // 只有当值真正增加，且已完成初始加载时才触发刷新
+      if (
+        newTrigger !== undefined &&
+        newTrigger > lastRefreshTrigger.value &&
+        hasInitialLoaded.value
+      ) {
+        lastRefreshTrigger.value = newTrigger
+        if (props.workspace) {
+          loadData()
+        }
       }
     }
   )
 
+  // 监听工作空间变化，重置状态并重新加载
   watch(
     () => props.workspace,
-    (newWorkspace) => {
-      if (newWorkspace) {
+    (newWorkspace, oldWorkspace) => {
+      if (newWorkspace && newWorkspace.id !== oldWorkspace?.id) {
+        hasInitialLoaded.value = false
         resetSearchParams()
       }
     }
@@ -276,8 +294,6 @@
       if (!useServerPagination.value) {
         pagination.value.total = items.length
       }
-
-      emit('loaded')
     } catch (error: any) {
       console.error('加载PVC列表失败:', error)
       allData.value = []
@@ -334,9 +350,17 @@
     loadData()
   }
 
+  /**
+   * 组件挂载时加载数据
+   * 这是首次加载的唯一入口，避免与 watch(refreshTrigger) 重复
+   */
   onMounted(() => {
     if (props.workspace) {
-      loadData()
+      // 记录当前的 trigger 值，后续 watch 只响应比这个值大的变化
+      lastRefreshTrigger.value = props.refreshTrigger || 0
+      loadData().then(() => {
+        hasInitialLoaded.value = true
+      })
     }
   })
 </script>

@@ -21,6 +21,9 @@ export interface UserSysUser {
   updatedBy: string // 记录更新人
   createdAt: number // 创建时间
   updatedAt: number // 更新时间
+  dingtalkId?: string // 钉钉用户ID
+  wechatId?: string // 微信用户ID
+  feishuId?: string // 飞书用户ID
 }
 
 /** 用户详情信息 */
@@ -40,6 +43,9 @@ export interface UserSysUserInfo {
   updatedAt: number // 更新时间
   deptNames: string // 部门完整信息 / 分割
   roleNames: string // 角色列表names
+  dingtalkId?: string // 钉钉用户ID
+  wechatId?: string // 微信用户ID
+  feishuId?: string // 飞书用户ID
 }
 
 /** 添加用户请求 */
@@ -50,6 +56,9 @@ export interface UserAddRequest {
   phone: string // 手机号
   workNumber: string // 工号
   deptId?: number // 部门ID
+  dingtalkId?: string // 钉钉用户ID
+  wechatId?: string // 微信用户ID
+  feishuId?: string // 飞书用户ID
 }
 
 /** 更新用户请求（管理员更新） */
@@ -62,6 +71,9 @@ export interface UserUpdateRequest {
   deptId: number // 部门ID
   status?: number // 状态
   isNeedResetPwd?: number // 是否需要重置密码
+  dingtalkId?: string // 钉钉用户ID
+  wechatId?: string // 微信用户ID
+  feishuId?: string // 飞书用户ID
 }
 
 /** 更新个人信息请求 */
@@ -85,6 +97,9 @@ export interface UserSearchRequest {
   createBy?: string
   updateBy?: string
   loginIp?: string
+  dingtalkId?: string // 钉钉用户ID
+  wechatId?: string // 微信用户ID
+  feishuId?: string // 飞书用户ID
 }
 
 /** 搜索用户响应 */
@@ -302,6 +317,3 @@ export async function resetUserPasswordApi(id: number) {
     data: {}
   })
 }
-
-
-

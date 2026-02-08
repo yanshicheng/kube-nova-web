@@ -41,11 +41,10 @@ import skillIcons from '@iconify-json/skill-icons/icons.json'
 // ==================== 扩展图标库（可选）====================
 
 // Material Design Icons - 超全面的图标库
-import mdiIcons from '@iconify-json/mdi/icons.json'
+// import mdiIcons from '@iconify-json/mdi/icons.json'
 
-// Carbon - IBM 设计系统图标
+// // Carbon - IBM 设计系统图标
 import carbonIcons from '@iconify-json/carbon/icons.json'
-
 
 // ==================== 注册基础图标集 ====================
 
@@ -75,7 +74,7 @@ addCollection(skillIcons)
 // ==================== 注册扩展图标集 ====================
 
 // 注册 Material Design Icons 图标集（超全面）
-addCollection(mdiIcons)
+// addCollection(mdiIcons)
 
 // 注册 Carbon 图标集（IBM 设计）
 addCollection(carbonIcons)

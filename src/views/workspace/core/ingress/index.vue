@@ -62,11 +62,20 @@
       :workspace="workspace"
       @close="detailVisible = false"
     />
+
+    <!-- Host 监控对话框 -->
+    <HostMetricsMonitor
+      :visible="monitorVisible"
+      :cluster-uuid="workspace?.clusterUuid || ''"
+      :host="currentHost"
+      @close="handleCloseMonitor"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
   import { ref, computed, watch, onMounted } from 'vue'
+  import { useRouter } from 'vue-router'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import {
     getIngressListApi,
@@ -78,6 +87,7 @@
   import IngressSearch from './components/IngressSearch.vue'
   import IngressDialog from './components/IngressDialog.vue'
   import IngressDetailDialog from './components/IngressDetailDialog.vue'
+  import HostMetricsMonitor from './components/HostMetricsMonitor.vue'
   import { useIngressTableConfig } from './composables/table-config'
 
   defineOptions({ name: 'IngressManagement' })
@@ -88,7 +98,8 @@
   }
 
   const props = defineProps<Props>()
-  const emit = defineEmits(['loaded'])
+
+  const router = useRouter()
 
   const { loading, showSearchBar, deleteLoadingMap, downloadLoadingMap, createTableColumns } =
     useIngressTableConfig()
@@ -111,11 +122,18 @@
 
   const dialogVisible = ref(false)
   const detailVisible = ref(false)
+  const monitorVisible = ref(false)
   const dialogType = ref<'add' | 'edit'>('add')
   const currentIngress = ref<IngressListItem | undefined>(undefined)
   const currentIngressName = ref('')
+  const currentHost = ref('')
 
   const workloadId = computed(() => props.workspace?.id || 0)
+
+  // 用于跟踪是否已完成初始加载，避免重复请求
+  const hasInitialLoaded = ref(false)
+  // 记录上一次的 refreshTrigger 值，用于判断是否是真正的刷新
+  const lastRefreshTrigger = ref(props.refreshTrigger || 0)
 
   const displayData = computed(() => {
     if (useServerPagination.value) {
@@ -126,6 +144,31 @@
       return allData.value.slice(start, end)
     }
   })
+
+  const handleMonitor = (row: IngressListItem) => {
+    if (!props.workspace) {
+      ElMessage.warning('工作空间信息缺失')
+      return
+    }
+
+    // 如果有 hosts，使用第一个 host；否则使用 ingressName
+    const host = row.hosts && row.hosts.length > 0 ? row.hosts[0] : row.name
+    // 打开 Host 监控弹窗
+    currentHost.value = host
+    monitorVisible.value = true
+
+    // 添加调试日志
+    console.log('打开监控弹窗', {
+      host,
+      clusterUuid: props.workspace?.clusterUuid,
+      monitorVisible: monitorVisible.value
+    })
+  }
+
+  const handleCloseMonitor = () => {
+    monitorVisible.value = false
+    console.log('关闭监控弹窗')
+  }
 
   const handleView = (row: IngressListItem) => {
     currentIngressName.value = row.name
@@ -194,25 +237,40 @@
   }
 
   const { columns } = createTableColumns({
+    handleMonitor,
     handleView,
     handleEdit,
     handleDownloadYaml,
     handleDelete
   })
 
+  /**
+   * 监听 refreshTrigger 变化
+   * 只有当 trigger 值真正变化（增加）时才触发刷新，避免与 onMounted 重复
+   */
   watch(
     () => props.refreshTrigger,
-    () => {
-      if (props.workspace) {
-        loadData()
+    (newTrigger) => {
+      // 只有当值真正增加，且已完成初始加载时才触发刷新
+      if (
+        newTrigger !== undefined &&
+        newTrigger > lastRefreshTrigger.value &&
+        hasInitialLoaded.value
+      ) {
+        lastRefreshTrigger.value = newTrigger
+        if (props.workspace) {
+          loadData()
+        }
       }
     }
   )
 
+  // 监听工作空间变化，重置状态并重新加载
   watch(
     () => props.workspace,
-    (newWorkspace) => {
-      if (newWorkspace) {
+    (newWorkspace, oldWorkspace) => {
+      if (newWorkspace && newWorkspace.id !== oldWorkspace?.id) {
+        hasInitialLoaded.value = false
         resetSearchParams()
       }
     }
@@ -254,8 +312,6 @@
       if (!useServerPagination.value) {
         pagination.value.total = items.length
       }
-
-      emit('loaded')
     } catch (error: any) {
       console.error('加载Ingress列表失败:', error)
       allData.value = []
@@ -312,9 +368,17 @@
     loadData()
   }
 
+  /**
+   * 组件挂载时加载数据
+   * 这是首次加载的唯一入口，避免与 watch(refreshTrigger) 重复
+   */
   onMounted(() => {
     if (props.workspace) {
-      loadData()
+      // 记录当前的 trigger 值，后续 watch 只响应比这个值大的变化
+      lastRefreshTrigger.value = props.refreshTrigger || 0
+      loadData().then(() => {
+        hasInitialLoaded.value = true
+      })
     }
   })
 </script>

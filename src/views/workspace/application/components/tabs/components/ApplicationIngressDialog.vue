@@ -1317,6 +1317,7 @@
   const submitting = ref(false)
   const dataLoading = ref(false)
   const yamlContent = ref('')
+  const originalYamlObj = ref<any>(null)
   const activeAnnotationTab = ref<string>('basic')
 
   // 加载状态
@@ -1539,7 +1540,6 @@
     }
   }
 
-  // 🔥 核心修改：加载应用级别的 Service 列表
   const loadServices = async () => {
     if (!props.workspace || !props.application || serviceLoading.value) return
 
@@ -1558,7 +1558,6 @@
     }
   }
 
-  // 🔥 格式化 Service 显示标签（显示版本信息）
   const formatServiceLabel = (svc: ApplicationServiceListResponse): string => {
     if (svc.version && svc.version > 0) {
       return `${svc.name} (${svc.versionName})`
@@ -1594,7 +1593,6 @@
     }
   }
 
-  // 🔥 处理端口加载（解析应用级 Service 的 ports 字符串）
   const handlePortVisibleChange = async (
     visible: boolean,
     ruleIndex: number,
@@ -1668,7 +1666,6 @@
     }
   }
 
-  // 🔥 解析 ports 字符串，格式: "80:30080/TCP,443:30443/TCP"
   const parsePorts = (portsStr: string): ServicePort[] => {
     if (!portsStr || portsStr === '-') return []
 
@@ -2044,23 +2041,29 @@
   }
 
   const formToYaml = () => {
-    const ingressObj: any = {
-      apiVersion: 'networking.k8s.io/v1',
-      kind: 'Ingress',
-      metadata: {
-        name: formData.value.name || 'ingress-name',
-        namespace: props.workspace?.namespace || 'default'
-      },
-      spec: {
-        ingressClassName: formData.value.ingressClassName || 'nginx'
-      }
-    }
+    const ingressObj: any = originalYamlObj.value
+      ? JSON.parse(JSON.stringify(originalYamlObj.value))
+      : {
+          apiVersion: 'networking.k8s.io/v1',
+          kind: 'Ingress'
+        }
+
+    if (!ingressObj.metadata) ingressObj.metadata = {}
+    if (!ingressObj.spec) ingressObj.spec = {}
+
+    ingressObj.metadata.name = formData.value.name || 'ingress-name'
+    ingressObj.metadata.namespace = props.workspace?.namespace || 'default'
+    ingressObj.spec.ingressClassName = formData.value.ingressClassName || 'nginx'
 
     const labelsObj = arrayToObject(formData.value.labels)
-    if (Object.keys(labelsObj).length > 0) ingressObj.metadata.labels = labelsObj
+    if (Object.keys(labelsObj).length > 0) {
+      ingressObj.metadata.labels = { ...(ingressObj.metadata.labels || {}), ...labelsObj }
+    }
 
     const annos = buildAnnotations()
-    if (Object.keys(annos).length > 0) ingressObj.metadata.annotations = annos
+    if (Object.keys(annos).length > 0) {
+      ingressObj.metadata.annotations = { ...(ingressObj.metadata.annotations || {}), ...annos }
+    }
 
     if (formData.value.rules.length > 0) {
       ingressObj.spec.rules = formData.value.rules
@@ -2195,6 +2198,7 @@
   const yamlToForm = (yamlStr: string) => {
     try {
       const obj = yaml.load(yamlStr) as any
+      originalYamlObj.value = JSON.parse(JSON.stringify(obj))
 
       formData.value.name = obj.metadata?.name || ''
       formData.value.ingressClassName = obj.spec?.ingressClassName || 'nginx'
@@ -2451,6 +2455,7 @@
     defaultBackendPorts.value = []
 
     yamlContent.value = ''
+    originalYamlObj.value = null
     editMode.value = 'form'
     activeAnnotationTab.value = 'basic'
   }

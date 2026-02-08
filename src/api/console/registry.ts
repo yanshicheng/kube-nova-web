@@ -621,6 +621,328 @@ export interface SetUserAdminRequest {
   sysadminFlag: boolean
 }
 
+// ==================== 垃圾回收管理 ====================
+
+/** GC 历史记录 */
+export interface GCHistory {
+  id: number
+  jobName: string
+  jobKind: string
+  jobStatus: string // Pending, Running, Success, Error
+  creationTime: number
+  updateTime: number
+  deleteUntagged: boolean
+  jobParameters?: Record<string, string>
+}
+
+/** GC 调度配置 */
+export interface GCSchedule {
+  schedule: string // cron 表达式
+  parameters: Record<string, string>
+}
+
+/** 查询 GC 历史参数 */
+export interface ListGCHistoryParams {
+  registryUuid: string
+  page?: number
+  pageSize?: number
+}
+
+/** 查询 GC 历史响应 */
+export interface ListGCHistoryResponse {
+  items: GCHistory[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+/** 获取 GC 详情响应 */
+export interface GetGCResponse {
+  data: GCHistory
+}
+
+/** 获取 GC 日志响应 */
+export interface GetGCLogResponse {
+  log: string
+}
+
+/** 获取 GC 调度配置响应 */
+export interface GetGCScheduleResponse {
+  data: GCSchedule
+}
+
+/** 更新 GC 调度配置请求 */
+export interface UpdateGCScheduleRequest {
+  registryUuid: string
+  schedule: string // cron 表达式
+  deleteUntagged: boolean
+}
+
+/** 触发 GC 请求 */
+export interface TriggerGCRequest {
+  registryUuid: string
+  deleteUntagged: boolean
+  workers?: number
+}
+
+/** 触发 GC 响应 */
+export interface TriggerGCResponse {
+  jobId: number
+  message: string
+}
+
+// ==================== 保留策略管理 ====================
+
+/** 保留规则 */
+export interface RetentionRule {
+  id?: number
+  priority: number
+  disabled: boolean
+  action: string
+  template: string
+  params: Record<string, string>
+  tagSelectors: string
+  scopeSelectors: string
+}
+
+/** 保留策略 */
+export interface RetentionPolicy {
+  id: number
+  algorithm: string
+  rules: RetentionRule[]
+  trigger: string
+  scope: string
+  createTime: number
+  updateTime: number
+}
+
+/** 保留策略执行记录 */
+export interface RetentionExecution {
+  id: number
+  policyId: number
+  status: string
+  trigger: string
+  startTime: number
+  endTime: number
+  dryRun: number
+}
+
+/** 获取保留策略参数 */
+export interface GetRetentionPolicyParams {
+  registryUuid: string
+  projectName: string
+}
+
+/**
+ * 【修复】获取保留策略响应
+ * 添加 exists 字段明确标识策略是否存在
+ */
+export interface GetRetentionPolicyResponse {
+  exists: boolean // 【新增】明确标识策略是否存在
+  data: RetentionPolicy | null // 【修改】策略数据，不存在时为 null
+}
+
+/** 创建保留策略请求 */
+export interface CreateRetentionPolicyRequest {
+  registryUuid: string
+  projectName: string
+  algorithm: string
+  rules: RetentionRule[]
+  schedule?: string
+}
+
+/** 创建保留策略响应 */
+export interface CreateRetentionPolicyResponse {
+  id: number
+  message: string
+}
+
+/**
+ * 【修复】更新保留策略请求
+ * policyId 改为可选，添加 projectName 字段
+ */
+export interface UpdateRetentionPolicyRequest {
+  registryUuid: string
+  projectName: string // 【新增】用于创建新策略
+  policyId?: number // 【修改】改为可选，为 0 或不传时创建新策略
+  algorithm: string
+  rules: RetentionRule[]
+  schedule?: string
+}
+
+/**
+ * 【修复】更新保留策略响应
+ * 添加 id 字段
+ */
+export interface UpdateRetentionPolicyResponse {
+  id: number // 【新增】返回策略 ID（新建或更新后的）
+  message: string
+}
+
+/** 执行保留策略请求 */
+export interface ExecuteRetentionPolicyRequest {
+  registryUuid: string
+  policyId: number
+  dryRun: boolean
+}
+
+/** 执行保留策略响应 */
+export interface ExecuteRetentionPolicyResponse {
+  executionId: number
+  message: string
+}
+
+/** 查询保留策略执行历史参数 */
+export interface ListRetentionExecutionsParams {
+  registryUuid: string
+  policyId: number
+  page?: number
+  pageSize?: number
+}
+
+/** 查询保留策略执行历史响应 */
+export interface ListRetentionExecutionsResponse {
+  items: RetentionExecution[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+// ==================== 复制策略管理 ====================
+
+/** 复制过滤器 */
+export interface ReplicationFilter {
+  type: string
+  value: string
+  decoration?: string
+}
+
+/** 复制触发器 */
+export interface ReplicationTrigger {
+  type: string
+  triggerSettings?: Record<string, string>
+}
+
+/** 复制策略 */
+export interface ReplicationPolicy {
+  id: number
+  name: string
+  description?: string
+  srcRegistry: number
+  destRegistry: number
+  destNamespace?: string
+  filters?: ReplicationFilter[]
+  trigger: ReplicationTrigger
+  deletion: boolean
+  override: boolean
+  enabled: boolean
+  creationTime: number
+  updateTime: number
+}
+
+/** 复制执行记录 */
+export interface ReplicationExecution {
+  id: number
+  policyId: number
+  status: string
+  trigger: string
+  startTime: number
+  endTime: number
+  succeed: number
+  failed: number
+  inProgress: number
+  stopped: number
+}
+
+/** 查询复制策略参数 */
+export interface ListReplicationPoliciesParams {
+  registryUuid: string
+  name?: string
+  page?: number
+  pageSize?: number
+}
+
+/** 查询复制策略响应 */
+export interface ListReplicationPoliciesResponse {
+  items: ReplicationPolicy[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+/** 获取复制策略响应 */
+export interface GetReplicationPolicyResponse {
+  data: ReplicationPolicy
+}
+
+/** 创建复制策略请求 */
+export interface CreateReplicationPolicyRequest {
+  registryUuid: string
+  name: string
+  description?: string
+  srcRegistry: number
+  destRegistry: number
+  destNamespace?: string
+  filters?: ReplicationFilter[]
+  trigger: ReplicationTrigger
+  deletion: boolean
+  override: boolean
+  enabled: boolean
+}
+
+/** 创建复制策略响应 */
+export interface CreateReplicationPolicyResponse {
+  id: number
+  message: string
+}
+
+/** 更新复制策略请求 */
+export interface UpdateReplicationPolicyRequest {
+  registryUuid: string
+  name: string
+  description?: string
+  srcRegistry: number
+  destRegistry: number
+  destNamespace?: string
+  filters?: ReplicationFilter[]
+  trigger: ReplicationTrigger
+  deletion: boolean
+  override: boolean
+  enabled: boolean
+}
+
+/** 执行复制策略请求 */
+export interface ExecuteReplicationPolicyRequest {
+  registryUuid: string
+  policyId: number
+}
+
+/** 执行复制策略响应 */
+export interface ExecuteReplicationPolicyResponse {
+  executionId: number
+  message: string
+}
+
+/** 查询复制执行历史参数 */
+export interface ListReplicationExecutionsParams {
+  registryUuid: string
+  policyId: number
+  page?: number
+  pageSize?: number
+}
+
+/** 查询复制执行历史响应 */
+export interface ListReplicationExecutionsResponse {
+  items: ReplicationExecution[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
 // ========== API 接口 ==========
 
 // ==================== 镜像仓库管理（管理员操作）====================
@@ -1257,352 +1579,6 @@ export async function registrySetUserAdminApi(userId: number, data: SetUserAdmin
   })
 }
 
-// ========== 枚举定义 ==========
-
-/**
- * 仓库类型枚举
- */
-export enum RegistryType {
-  HARBOR = 'harbor',
-  DOCKER_REGISTRY = 'docker-registry',
-  NEXUS = 'nexus'
-}
-
-/**
- * 环境类型枚举
- */
-export enum EnvironmentType {
-  DEV = 'dev',
-  TEST = 'test',
-  STAGING = 'staging',
-  PROD = 'prod'
-}
-
-/**
- * 仓库状态枚举
- */
-export enum RegistryStatus {
-  DISABLED = 0,
-  ENABLED = 1
-}
-
-/**
- * 存储单位枚举
- */
-export enum StorageUnit {
-  B = 'B',
-  KB = 'KB',
-  MB = 'MB',
-  GB = 'GB',
-  TB = 'TB'
-}
-
-
-// ==================== 垃圾回收管理 ====================
-
-/** GC 历史记录 */
-export interface GCHistory {
-  id: number
-  jobName: string
-  jobKind: string
-  jobStatus: string // Pending, Running, Success, Error
-  creationTime: number
-  updateTime: number
-  deleteUntagged: boolean
-  jobParameters?: Record<string, string>
-}
-
-/** GC 调度配置 */
-export interface GCSchedule {
-  schedule: string // cron 表达式
-  parameters: Record<string, string>
-}
-
-/** 查询 GC 历史参数 */
-export interface ListGCHistoryParams {
-  registryUuid: string
-  page?: number
-  pageSize?: number
-}
-
-/** 查询 GC 历史响应 */
-export interface ListGCHistoryResponse {
-  items: GCHistory[]
-  total: number
-  page: number
-  pageSize: number
-  totalPages: number
-}
-
-/** 获取 GC 详情响应 */
-export interface GetGCResponse {
-  data: GCHistory
-}
-
-/** 获取 GC 日志响应 */
-export interface GetGCLogResponse {
-  log: string
-}
-
-/** 获取 GC 调度配置响应 */
-export interface GetGCScheduleResponse {
-  data: GCSchedule
-}
-
-/** 更新 GC 调度配置请求 */
-export interface UpdateGCScheduleRequest {
-  registryUuid: string
-  schedule: string // cron 表达式
-  deleteUntagged: boolean
-}
-
-/** 触发 GC 请求 */
-export interface TriggerGCRequest {
-  registryUuid: string
-  deleteUntagged: boolean
-  workers?: number
-}
-
-/** 触发 GC 响应 */
-export interface TriggerGCResponse {
-  jobId: number
-  message: string
-}
-
-// ==================== 保留策略管理 ====================
-
-/** 保留规则 */
-export interface RetentionRule {
-  id?: number
-  priority: number
-  disabled: boolean
-  action: string
-  template: string
-  params: Record<string, string>
-  tagSelectors: string
-  scopeSelectors: string
-}
-
-/** 保留策略 */
-export interface RetentionPolicy {
-  id: number
-  algorithm: string
-  rules: RetentionRule[]
-  trigger: string
-  scope: string
-  createTime: number
-  updateTime: number
-}
-
-/** 保留策略执行记录 */
-export interface RetentionExecution {
-  id: number
-  policyId: number
-  status: string
-  trigger: string
-  startTime: number
-  endTime: number
-  dryRun: number
-}
-
-/** 获取保留策略参数 */
-export interface GetRetentionPolicyParams {
-  registryUuid: string
-  projectName: string
-}
-
-/** 获取保留策略响应 */
-export interface GetRetentionPolicyResponse {
-  data: RetentionPolicy
-}
-
-/** 创建保留策略请求 */
-export interface CreateRetentionPolicyRequest {
-  registryUuid: string
-  projectName: string
-  algorithm: string
-  rules: RetentionRule[]
-  schedule?: string
-}
-
-/** 创建保留策略响应 */
-export interface CreateRetentionPolicyResponse {
-  id: number
-  message: string
-}
-
-/** 更新保留策略请求 */
-export interface UpdateRetentionPolicyRequest {
-  registryUuid: string
-  policyId: number
-  algorithm: string
-  rules: RetentionRule[]
-  schedule?: string
-}
-
-/** 执行保留策略请求 */
-export interface ExecuteRetentionPolicyRequest {
-  registryUuid: string
-  policyId: number
-  dryRun: boolean
-}
-
-/** 执行保留策略响应 */
-export interface ExecuteRetentionPolicyResponse {
-  executionId: number
-  message: string
-}
-
-/** 查询保留策略执行历史参数 */
-export interface ListRetentionExecutionsParams {
-  registryUuid: string
-  policyId: number
-  page?: number
-  pageSize?: number
-}
-
-/** 查询保留策略执行历史响应 */
-export interface ListRetentionExecutionsResponse {
-  items: RetentionExecution[]
-  total: number
-  page: number
-  pageSize: number
-  totalPages: number
-}
-
-// ==================== 复制策略管理 ====================
-
-/** 复制过滤器 */
-export interface ReplicationFilter {
-  type: string
-  value: string
-  decoration?: string
-}
-
-/** 复制触发器 */
-export interface ReplicationTrigger {
-  type: string
-  triggerSettings?: Record<string, string>
-}
-
-/** 复制策略 */
-export interface ReplicationPolicy {
-  id: number
-  name: string
-  description?: string
-  srcRegistry: number
-  destRegistry: number
-  destNamespace?: string
-  filters?: ReplicationFilter[]
-  trigger: ReplicationTrigger
-  deletion: boolean
-  override: boolean
-  enabled: boolean
-  creationTime: number
-  updateTime: number
-}
-
-/** 复制执行记录 */
-export interface ReplicationExecution {
-  id: number
-  policyId: number
-  status: string
-  trigger: string
-  startTime: number
-  endTime: number
-  succeed: number
-  failed: number
-  inProgress: number
-  stopped: number
-}
-
-/** 查询复制策略参数 */
-export interface ListReplicationPoliciesParams {
-  registryUuid: string
-  name?: string
-  page?: number
-  pageSize?: number
-}
-
-/** 查询复制策略响应 */
-export interface ListReplicationPoliciesResponse {
-  items: ReplicationPolicy[]
-  total: number
-  page: number
-  pageSize: number
-  totalPages: number
-}
-
-/** 获取复制策略响应 */
-export interface GetReplicationPolicyResponse {
-  data: ReplicationPolicy
-}
-
-/** 创建复制策略请求 */
-export interface CreateReplicationPolicyRequest {
-  registryUuid: string
-  name: string
-  description?: string
-  srcRegistry: number
-  destRegistry: number
-  destNamespace?: string
-  filters?: ReplicationFilter[]
-  trigger: ReplicationTrigger
-  deletion: boolean
-  override: boolean
-  enabled: boolean
-}
-
-/** 创建复制策略响应 */
-export interface CreateReplicationPolicyResponse {
-  id: number
-  message: string
-}
-
-/** 更新复制策略请求 */
-export interface UpdateReplicationPolicyRequest {
-  registryUuid: string
-  name: string
-  description?: string
-  srcRegistry: number
-  destRegistry: number
-  destNamespace?: string
-  filters?: ReplicationFilter[]
-  trigger: ReplicationTrigger
-  deletion: boolean
-  override: boolean
-  enabled: boolean
-}
-
-/** 执行复制策略请求 */
-export interface ExecuteReplicationPolicyRequest {
-  registryUuid: string
-  policyId: number
-}
-
-/** 执行复制策略响应 */
-export interface ExecuteReplicationPolicyResponse {
-  executionId: number
-  message: string
-}
-
-/** 查询复制执行历史参数 */
-export interface ListReplicationExecutionsParams {
-  registryUuid: string
-  policyId: number
-  page?: number
-  pageSize?: number
-}
-
-/** 查询复制执行历史响应 */
-export interface ListReplicationExecutionsResponse {
-  items: ReplicationExecution[]
-  total: number
-  page: number
-  pageSize: number
-  totalPages: number
-}
-
 // ==================== 垃圾回收 API ====================
 
 /**
@@ -1684,7 +1660,7 @@ export async function triggerGCApi(data: TriggerGCRequest) {
 /**
  * 获取项目保留策略
  * @param params 查询参数
- * @returns 保留策略
+ * @returns 保留策略（包含 exists 字段）
  */
 export async function getRetentionPolicyApi(params: GetRetentionPolicyParams) {
   return request.get<GetRetentionPolicyResponse>({
@@ -1699,19 +1675,20 @@ export async function getRetentionPolicyApi(params: GetRetentionPolicyParams) {
  * @returns 操作结果
  */
 export async function createRetentionPolicyApi(data: CreateRetentionPolicyRequest) {
-  return request.post<string>({
+  return request.post<CreateRetentionPolicyResponse>({
     url: `${REGISTRY_BASE_PATH}/retention/policy`,
     data
   })
 }
 
 /**
- * 更新保留策略
+ * 更新保留策略（支持创建或更新）
+ * 当 policyId 为 0 或不传时，会创建新策略
  * @param data 更新请求
  * @returns 操作结果
  */
 export async function updateRetentionPolicyApi(data: UpdateRetentionPolicyRequest) {
-  return request.put<string>({
+  return request.put<UpdateRetentionPolicyResponse>({
     url: `${REGISTRY_BASE_PATH}/retention/policy`,
     data
   })
@@ -1719,11 +1696,16 @@ export async function updateRetentionPolicyApi(data: UpdateRetentionPolicyReques
 
 /**
  * 执行保留策略
+ * 【重要】调用前必须检查 policyId > 0，否则会返回错误
  * @param data 执行请求
  * @returns 操作结果
  */
 export async function executeRetentionPolicyApi(data: ExecuteRetentionPolicyRequest) {
-  return request.post<string>({
+  // 【前端防护】执行前校验 policyId
+  if (!data.policyId || data.policyId <= 0) {
+    return Promise.reject(new Error('策略ID无效，请先配置保留策略'))
+  }
+  return request.post<ExecuteRetentionPolicyResponse>({
     url: `${REGISTRY_BASE_PATH}/retention/policy/execute`,
     data
   })
@@ -1731,10 +1713,15 @@ export async function executeRetentionPolicyApi(data: ExecuteRetentionPolicyRequ
 
 /**
  * 列出保留策略执行历史
+ * 【重要】调用前必须检查 policyId > 0，否则会返回错误
  * @param params 查询参数
  * @returns 执行历史列表
  */
 export async function listRetentionExecutionsApi(params: ListRetentionExecutionsParams) {
+  // 【前端防护】查询前校验 policyId
+  if (!params.policyId || params.policyId <= 0) {
+    return Promise.reject(new Error('策略ID无效，请先配置保留策略'))
+  }
   return request.get<ListRetentionExecutionsResponse>({
     url: `${REGISTRY_BASE_PATH}/retention/executions`,
     params
@@ -1774,7 +1761,7 @@ export async function getReplicationPolicyApi(policyId: number, registryUuid: st
  * @returns 操作结果
  */
 export async function createReplicationPolicyApi(data: CreateReplicationPolicyRequest) {
-  return request.post<string>({
+  return request.post<CreateReplicationPolicyResponse>({
     url: `${REGISTRY_BASE_PATH}/replication/policies`,
     data
   })
@@ -1786,7 +1773,10 @@ export async function createReplicationPolicyApi(data: CreateReplicationPolicyRe
  * @param data 更新请求
  * @returns 操作结果
  */
-export async function updateReplicationPolicyApi(policyId: number, data: UpdateReplicationPolicyRequest) {
+export async function updateReplicationPolicyApi(
+  policyId: number,
+  data: UpdateReplicationPolicyRequest
+) {
   return request.put<string>({
     url: `${REGISTRY_BASE_PATH}/replication/policies/${policyId}`,
     data
@@ -1812,7 +1802,7 @@ export async function deleteReplicationPolicyApi(policyId: number, registryUuid:
  * @returns 操作结果
  */
 export async function executeReplicationPolicyApi(data: ExecuteReplicationPolicyRequest) {
-  return request.post<string>({
+  return request.post<ExecuteReplicationPolicyResponse>({
     url: `${REGISTRY_BASE_PATH}/replication/policies/execute`,
     data
   })
@@ -1828,4 +1818,74 @@ export async function listReplicationExecutionsApi(params: ListReplicationExecut
     url: `${REGISTRY_BASE_PATH}/replication/executions`,
     params
   })
+}
+
+// ========== 枚举定义 ==========
+
+/**
+ * 仓库类型枚举
+ */
+export enum RegistryType {
+  HARBOR = 'harbor',
+  DOCKER_REGISTRY = 'docker-registry',
+  NEXUS = 'nexus'
+}
+
+/**
+ * 环境类型枚举
+ */
+export enum EnvironmentType {
+  DEV = 'dev',
+  TEST = 'test',
+  STAGING = 'staging',
+  PROD = 'prod'
+}
+
+/**
+ * 仓库状态枚举
+ */
+export enum RegistryStatus {
+  DISABLED = 0,
+  ENABLED = 1
+}
+
+/**
+ * 存储单位枚举
+ */
+export enum StorageUnit {
+  B = 'B',
+  KB = 'KB',
+  MB = 'MB',
+  GB = 'GB',
+  TB = 'TB'
+}
+
+// ==================== 工具函数 ====================
+
+/**
+ * 检查保留策略是否真正存在
+ * @param response API 响应
+ * @returns 策略是否存在
+ */
+export function isRetentionPolicyExists(
+  response: GetRetentionPolicyResponse | null | undefined
+): boolean {
+  if (!response) return false
+  // 检查 exists 字段
+  if ('exists' in response && response.exists === false) return false
+  // 检查 data 和 id
+  if (!response.data || !response.data.id || response.data.id <= 0) return false
+  return true
+}
+
+/**
+ * 获取策略 ID（安全获取）
+ * @param response API 响应
+ * @returns 策略 ID，不存在时返回 0
+ */
+export function getRetentionPolicyId(
+  response: GetRetentionPolicyResponse | null | undefined
+): number {
+  if (!isRetentionPolicyExists(response)) return 0
+  return response!.data!.id
 }

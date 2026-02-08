@@ -181,7 +181,6 @@
     }
   )
 
-
   defineExpose({
     refresh: () => loadApplications(true)
   })

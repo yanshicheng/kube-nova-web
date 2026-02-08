@@ -94,7 +94,12 @@ export function useMessages() {
       pagination.total = response.total || 0
 
       // 首次加载且有数据时，自动选择第一条（仅当没有当前选中消息时）
-      if (!skipAutoSelect && pagination.page === 1 && messages.value.length > 0 && !currentMessage.value) {
+      if (
+        !skipAutoSelect &&
+        pagination.page === 1 &&
+        messages.value.length > 0 &&
+        !currentMessage.value
+      ) {
         await selectMessage(messages.value[0].id)
       }
     } catch (error) {
@@ -236,7 +241,6 @@ export function useMessages() {
       }
 
       await loadUnreadCount()
-
     } catch (error) {
       console.error('[useMessages] 从路由选择消息失败:', error)
     }

@@ -1,5 +1,5 @@
 <template>
-  <div class="ingress-management-tab">
+  <div class="ingress-management-modern">
     <!-- 表格头部 -->
     <ArtTableHeader
       v-model:columns="columns"
@@ -7,7 +7,7 @@
       :showZebra="true"
       :showBorder="true"
       :showHeaderBackground="true"
-      :fullClass="'ingress-management-tab'"
+      :fullClass="'ingress-management-modern'"
       :layout="'refresh,size,fullscreen,columns,settings'"
       @refresh="handleRefresh"
     >
@@ -21,7 +21,6 @@
     <!-- 数据表格 -->
     <ArtTable :loading="loading" :data="ingresses" :columns="columns" />
 
-    <!-- 🔥 使用应用级别的对话框组件 -->
     <ApplicationIngressDialog
       v-if="dialogVisible"
       :visible="dialogVisible"
@@ -321,7 +320,11 @@
 
   const { columns } = createTableColumns()
 
+  // 🔧 修复：添加防重复加载检查
   const loadIngresses = async () => {
+    // 防止重复加载
+    if (loading.value) return
+
     if (!props.workspace || !props.application) {
       ingresses.value = []
       return
@@ -364,10 +367,12 @@
     loadIngresses()
   }
 
+  // 🔧 修复：watch 添加条件判断，避免初始化时触发
   watch(
     () => props.refreshTrigger,
-    (newVal) => {
-      if (newVal > 0) {
+    (newVal, oldVal) => {
+      // 只有当 refreshTrigger 真正变化且大于 0 时才加载
+      if (newVal > 0 && newVal !== oldVal) {
         loadIngresses()
       }
     }
@@ -379,12 +384,11 @@
 </script>
 
 <style lang="scss" scoped>
-  .ingress-management-tab {
-    // 🔥 添加顶部和底部padding，让页面有留白，保持与用户管理页面一致
+  .ingress-management-modern {
     padding-top: 10px;
     padding-bottom: 15px;
     margin: 2px;
-    // 表格单元格
+
     .name-cell {
       display: flex;
       align-items: center;
@@ -445,6 +449,7 @@
       color: #909399;
       flex-shrink: 0;
     }
+
     :deep(.el-table__empty-block) {
       min-height: 400px;
       display: flex;

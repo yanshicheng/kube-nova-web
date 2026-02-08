@@ -136,7 +136,7 @@
           delete submitData.uuid
         }
         // 设置 isSystem
-        submitData.isSystem =  0
+        submitData.isSystem = 0
         emit('submit', submitData)
       }
     })

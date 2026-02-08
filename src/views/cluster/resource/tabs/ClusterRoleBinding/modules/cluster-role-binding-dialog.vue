@@ -73,7 +73,7 @@
         v-model="formData"
         :disabled="loading"
         :is-edit="dialogType === 'edit'"
-        :cluster-uuid="clusterUuid"
+        :cluster-uuid="props.clusterUuid"
       />
     </div>
 
@@ -155,6 +155,9 @@
   const convertError = ref('')
   const isInitializing = ref(false)
 
+  // 编辑模式下暂存原始 YAML（用于 merge 策略）
+  const rawSourceYaml = ref('')
+
   const formRef = ref()
 
   const visible = computed({
@@ -230,12 +233,13 @@
   const loadExistingYaml = async () => {
     try {
       loading.value = true
-
       const yaml = await getClusterRoleBindingYamlApi({
         clusterUuid: props.clusterUuid,
         name: props.resourceName!
       })
 
+      // 暂存原始 YAML（用于 merge 策略）
+      rawSourceYaml.value = yaml
       yamlContent.value = yaml
       formData.value = clusterRoleBindingYamlToForm(yaml)
     } catch (error: any) {
@@ -315,14 +319,10 @@
 </script>
 
 <style lang="scss" scoped>
+  @use '@/views/cluster/resource/styles/resource-form.scss' as *;
+
   .dialog-toolbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 16px;
-    padding: 12px;
-    background: #f5f7fa;
-    border-radius: 8px;
+    @include dialog-toolbar;
 
     :deep(.el-radio-group) {
       .el-radio-button__inner {
@@ -334,74 +334,18 @@
   }
 
   .help-popover {
-    h4 {
-      margin: 0 0 12px;
-      font-size: 15px;
-      font-weight: 600;
-      color: #303133;
-    }
-
-    .help-content {
-      font-size: 13px;
-      line-height: 1.6;
-      color: #606266;
-
-      p {
-        margin: 0 0 8px;
-
-        strong {
-          color: #409eff;
-          font-weight: 600;
-        }
-      }
-
-      ul {
-        margin: 4px 0 12px;
-        padding-left: 20px;
-
-        li {
-          margin-bottom: 4px;
-
-          strong {
-            color: #409eff;
-          }
-
-          code {
-            background: #f5f7fa;
-            padding: 2px 6px;
-            border-radius: 3px;
-            color: #e6a23c;
-            font-family: 'Courier New', monospace;
-            font-size: 12px;
-          }
-        }
-      }
-    }
+    @include help-popover;
   }
 
   .form-container {
-    max-height: 60vh;
-    overflow-y: auto;
-    padding-right: 8px;
-
-    &::-webkit-scrollbar {
-      width: 6px;
-    }
-
-    &::-webkit-scrollbar-thumb {
-      background: #dcdfe6;
-      border-radius: 3px;
-    }
+    @include form-container;
   }
 
   .yaml-container {
-    border-radius: 8px;
-    overflow: hidden;
+    @include yaml-container;
   }
 
   .dialog-footer {
-    display: flex;
-    gap: 12px;
-    justify-content: flex-end;
+    @include dialog-footer;
   }
 </style>

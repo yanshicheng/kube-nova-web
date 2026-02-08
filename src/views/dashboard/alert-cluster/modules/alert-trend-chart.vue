@@ -170,9 +170,7 @@
       })
       chartData.value = res.dataPoints || []
       updateChart()
-    } catch (error) {
-      console.error('加载趋势数据失败:', error)
-    }
+    } catch (error) {}
   }
 
   // 刷新
@@ -181,8 +179,15 @@
   // 窗口大小变化
   const handleResize = () => chartInstance?.resize()
 
-  watch(() => props.filter, () => loadData(), { deep: true })
-  watch(() => props.days, () => loadData())
+  watch(
+    () => props.filter,
+    () => loadData(),
+    { deep: true }
+  )
+  watch(
+    () => props.days,
+    () => loadData()
+  )
 
   onMounted(() => {
     initChart()

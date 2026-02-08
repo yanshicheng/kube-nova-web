@@ -204,12 +204,8 @@
       // 重置loading状态
       loading.value = false
     } catch (error: any) {
-      if (error === 'cancel') {
-        // 用户取消了确认
-        return
-      }
-      console.error('提交失败:', error)
-      loading.value = false // 失败时也要重置loading
+      // 用户取消确认
+      loading.value = false
     }
   }
 </script>

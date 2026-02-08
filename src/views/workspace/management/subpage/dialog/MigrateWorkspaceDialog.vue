@@ -155,8 +155,6 @@
       loadingProjects.value = true
       const response = await getProjectsByUserApi({})
       availableProjects.value = response || []
-    } catch (error) {
-      console.error('加载项目列表失败:', error)
     } finally {
       loadingProjects.value = false
     }
@@ -168,7 +166,6 @@
       const response = await searchProjectClusterApi({ projectId })
       targetProjectCluster.value = response && response.length > 0 ? response[0] : null
     } catch (error) {
-      console.error('检查目标项目集群失败:', error)
       targetProjectCluster.value = null
     }
   }
@@ -228,7 +225,6 @@
 
       ElMessage.success('工作空间迁移成功')
 
-      // 🔥 修复：先重置 submitting 状态，再关闭对话框
       submitting.value = false
 
       // 触发成功事件
@@ -238,9 +234,8 @@
       visible.value = false
     } catch (error: any) {
       if (error !== 'cancel') {
-        console.error('迁移失败:', error)
+        submitting.value = false
       }
-      submitting.value = false
     }
   }
 

@@ -421,7 +421,7 @@
     parseCpu,
     parseMemory,
     getMemoryInBytes, // 新增
-    getCpuInCore    // 新增
+    getCpuInCore // 新增
   } from '@/utils/resource'
 
   interface Props {

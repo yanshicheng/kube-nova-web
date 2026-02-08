@@ -13,6 +13,7 @@
             v-model="selectedClusterId"
             placeholder="选择集群"
             clearable
+            filterable
             size="default"
             :disabled="!selectedProject"
             :loading="loadingClusters"
@@ -29,9 +30,6 @@
             >
               <div class="cluster-option">
                 <span class="option-name">{{ cluster.clusterName }}</span>
-                <span class="option-meta">
-                  CPU {{ cluster.cpuCapacity }}核 · 内存 {{ cluster.memCapacity }}GB
-                </span>
               </div>
             </ElOption>
           </ElSelect>
@@ -147,14 +145,8 @@
 <script setup lang="ts">
   import { ref, computed, watch, onMounted, onActivated } from 'vue'
   import { useRouter } from 'vue-router'
-  import { ElMessage, ElMessageBox } from 'element-plus'
-  import {
-    Server,
-    RefreshCw,
-    Plus,
-    Grid,
-    List
-  } from 'lucide-vue-next'
+  import { ElMessage, ElMessageBox, ElLoading } from 'element-plus'
+  import { Server, RefreshCw, Plus, Grid, List } from 'lucide-vue-next'
   import { useProjectStore } from '@/store/modules/project'
   import {
     searchProjectClusterApi,
@@ -208,7 +200,6 @@
   const loading = ref(false)
   const loadingClusters = ref(false)
 
-  // 🔥 初始化标志
   const isInitializing = ref(false)
   const hasCompletedInitialLoad = ref(false)
 
@@ -289,7 +280,6 @@
     }
   })
 
-  // 🔥 修复：加载集群列表
   const loadClusters = async () => {
     if (!selectedProject.value) {
       clusters.value = []
@@ -444,9 +434,20 @@
         }
       )
 
-      await deleteProjectWorkspaceApi(workspace.id)
-      ElMessage.success('删除成功')
-      await loadWorkspaces()
+      // 显示全屏 loading
+      const loadingInstance = ElLoading.service({
+        lock: true,
+        text: '正在删除工作空间，请稍候...',
+        background: 'rgba(0, 0, 0, 0.7)'
+      })
+
+      try {
+        await deleteProjectWorkspaceApi(workspace.id)
+        ElMessage.success('删除成功')
+        await loadWorkspaces()
+      } finally {
+        loadingInstance.close()
+      }
     } catch (error) {
       if (error !== 'cancel') {
         console.error('删除工作空间失败:', error)
@@ -467,7 +468,6 @@
     await loadWorkspaces()
   }
 
-  // 🔥 修复：完全重写初始化逻辑
   const initPage = async () => {
     if (isInitializing.value) {
       return
@@ -501,7 +501,6 @@
     } catch (error) {
       console.error('❌ 页面初始化失败:', error)
     } finally {
-      // 🔥 关键：确保在所有异步操作完成后才解除初始化标志
       setTimeout(() => {
         isInitializing.value = false
         hasCompletedInitialLoad.value = true

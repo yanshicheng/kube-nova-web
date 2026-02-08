@@ -298,7 +298,7 @@
     margin-bottom: 24px;
     padding: 20px;
     background: #fafbfc;
-    border-radius: 8px;
+    border-radius: 4px;
     border: 1px solid #e4e7ed;
 
     &:last-child {
@@ -361,7 +361,7 @@
     .lb-item {
       padding: 12px;
       background: white;
-      border-radius: 6px;
+      border-radius: 4px;
       border: 1px solid #e4e7ed;
 
       .lb-info {
@@ -391,7 +391,7 @@
 
     .rule-item {
       background: white;
-      border-radius: 8px;
+      border-radius: 4px;
       border: 1px solid #e4e7ed;
       overflow: hidden;
 
@@ -484,7 +484,7 @@
     .tls-item {
       padding: 14px;
       background: white;
-      border-radius: 6px;
+      border-radius: 4px;
       border: 1px solid #e4e7ed;
       border-left: 3px solid #e6a23c;
 
@@ -517,7 +517,7 @@
   .default-backend {
     padding: 14px;
     background: white;
-    border-radius: 6px;
+    border-radius: 4px;
     border: 1px solid #e4e7ed;
 
     .backend-info {
@@ -555,13 +555,12 @@
       gap: 8px;
       padding: 10px 14px;
       background: white;
-      border-radius: 6px;
+      border-radius: 4px;
       border: 1px solid #e4e7ed;
-      transition: all 0.3s;
+      transition: all 0.2s;
 
       &:hover {
         border-color: #409eff;
-        box-shadow: 0 2px 8px rgba(64, 158, 255, 0.1);
       }
 
       &.label {
@@ -598,15 +597,14 @@
 
     .annotation-item {
       background: white;
-      border-radius: 6px;
+      border-radius: 4px;
       border: 1px solid #e4e7ed;
       border-left: 3px solid #e6a23c;
       overflow: hidden;
-      transition: all 0.3s;
+      transition: all 0.2s;
 
       &:hover {
         border-color: #e6a23c;
-        box-shadow: 0 2px 8px rgba(230, 162, 60, 0.1);
       }
 
       .annotation-key {

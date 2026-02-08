@@ -599,7 +599,6 @@
       ElMessage.success('同步成功')
       getResourceList()
     } catch (error: any) {
-      console.error('同步失败:', error)
     } finally {
       setTimeout(() => {
         delete syncLoadingMap.value[resource.id]
@@ -639,7 +638,6 @@
       ElMessage.success('账单生成成功')
     } catch (error) {
       if (error !== 'cancel') {
-        console.error('生成账单失败:', error)
       }
     } finally {
       loading.value = false
@@ -665,7 +663,6 @@
       getResourceList()
     } catch (error) {
       if (error !== 'cancel') {
-        console.error('删除失败:', error)
       }
     } finally {
       loading.value = false
@@ -711,7 +708,6 @@
         }
       }
     } catch (error) {
-      console.error('获取项目列表失败:', error)
       projectList.value = []
     } finally {
       projectLoading.value = false
@@ -733,7 +729,6 @@
       resourceList.value = response || []
       pagination.value.total = resourceList.value.length
     } catch (error) {
-      console.error('获取资源池列表失败:', error)
       resourceList.value = []
       pagination.value.total = 0
     } finally {
@@ -800,7 +795,6 @@
       resourceDialogVisible.value = false
       getResourceList()
     } catch (error: any) {
-      console.error('提交失败:', error)
     } finally {
       submitLoading.value = false
     }

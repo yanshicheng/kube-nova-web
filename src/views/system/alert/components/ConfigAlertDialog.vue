@@ -111,9 +111,7 @@
           >
             加载当前配置
           </ElButton>
-          <ElButton plain size="small" @click="handleLoadExample">
-            加载示例配置
-          </ElButton>
+          <ElButton plain size="small" @click="handleLoadExample"> 加载示例配置 </ElButton>
         </div>
 
         <div class="editor-wrapper">

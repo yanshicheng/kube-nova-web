@@ -73,12 +73,12 @@
               </ElButton>
             </div>
             <div v-else class="image-empty-display">
-              <span class="empty-text">未选择镜像</span>
+              <span class="empty-text">未选择镜像（留空将使用后端默认值）</span>
             </div>
           </div>
-          <div v-if="!formData.image" class="form-tip tip-warning">
+          <div v-if="!formData.image" class="form-tip">
             <Info :size="12" />
-            <span>请选择镜像：可点击下方"常用镜像"快速选择，或使用"镜像搜索"自定义</span>
+            <span>可选：点击下方"常用镜像"快速选择，或使用"镜像搜索"自定义，留空使用默认镜像</span>
           </div>
           <div v-else class="form-tip tip-success">
             <Check :size="12" />
@@ -366,12 +366,7 @@
     <template #footer>
       <div class="dialog-footer">
         <ElButton @click="visible = false" :disabled="submitting">取消</ElButton>
-        <ElButton
-          type="primary"
-          @click="handleSubmit"
-          :loading="submitting"
-          :disabled="!formData.image || !formData.image.trim()"
-        >
+        <ElButton type="primary" @click="handleSubmit" :loading="submitting">
           <Syringe :size="14" v-if="!submitting" />
           {{ submitting ? '注入中...' : '开始注入' }}
         </ElButton>
@@ -627,21 +622,16 @@
     return url
   })
 
-  // ==================== API 调用 ====================
-
   async function fetchRegistries(page: number = 1, append: boolean = false) {
     if (!clusterUuid.value) return
-
     loadingRegistries.value = true
     try {
       const res = await listClusterRegistriesApi({ clusterUuid: clusterUuid.value })
-
       if (!res?.data) {
         registries.value = []
         registryPagination.value = { page: 1, pageSize: 20, total: 0, hasMore: false }
         return
       }
-
       const newData = res.data
         .filter((item) => item?.registry?.uuid)
         .map((item) => ({
@@ -651,18 +641,15 @@
           registryUrl: cleanRegistryUrl(item.registry.url || ''),
           registryType: item.registry.type || 'Harbor'
         }))
-
       if (append) {
         registries.value = [...registries.value, ...newData]
       } else {
         registries.value = newData
       }
-
       registryPagination.value.page = page
       registryPagination.value.total = newData.length
       registryPagination.value.hasMore = false
     } catch (error) {
-      console.error('❌ 加载镜像仓库列表失败:', error)
       registries.value = []
     } finally {
       loadingRegistries.value = false
@@ -676,7 +663,6 @@
 
   async function fetchProjects(registryUuid: string, page: number = 1, append: boolean = false) {
     if (!projectId.value || !clusterUuid.value || !registryUuid) return
-
     loadingProjects.value = true
     try {
       const res = await listProjectsByAppApi({
@@ -686,29 +672,24 @@
         page: page,
         pageSize: projectPagination.value.pageSize
       })
-
       if (!res?.items) {
         projects.value = []
         projectPagination.value = { page: 1, pageSize: 20, total: 0, hasMore: false }
         return
       }
-
       const newData = res.items.map((project) => ({
         name: project.name,
         projectId: project.projectId
       }))
-
       if (append) {
         projects.value = [...projects.value, ...newData]
       } else {
         projects.value = newData
       }
-
       projectPagination.value.page = page
       projectPagination.value.total = res.total
       projectPagination.value.hasMore = projects.value.length < res.total
     } catch (error) {
-      console.error('❌ 加载项目列表失败:', error)
       projects.value = []
     } finally {
       loadingProjects.value = false
@@ -732,7 +713,6 @@
     append: boolean = false
   ) {
     if (!registryUuid || !projectName) return
-
     loadingImages.value = true
     try {
       const res = await listRepositoriesApi({
@@ -743,17 +723,14 @@
         sortBy: 'update_time',
         sortDesc: true
       })
-
       if (!res?.items) {
         images.value = []
         imagePagination.value = { page: 1, pageSize: 20, total: 0, hasMore: false }
         return
       }
-
       const newData = res.items.map((repo) => {
         const originalName = repo.name
         const cleanedName = removeProjectPrefix(repo.name, projectName)
-
         return {
           name: cleanedName,
           displayName: cleanedName,
@@ -762,18 +739,15 @@
           pullCount: repo.pullCount
         }
       })
-
       if (append) {
         images.value = [...images.value, ...newData]
       } else {
         images.value = newData
       }
-
       imagePagination.value.page = page
       imagePagination.value.total = res.total
       imagePagination.value.hasMore = images.value.length < res.total
     } catch (error) {
-      console.error('❌ 加载镜像列表失败:', error)
       images.value = []
     } finally {
       loadingImages.value = false
@@ -782,7 +756,6 @@
 
   async function loadMoreImages() {
     if (searchApplied.value) return
-
     if (
       loadingImages.value ||
       !imagePagination.value.hasMore ||
@@ -806,7 +779,6 @@
     append: boolean = false
   ) {
     if (!registryUuid || !projectName || !repoName) return
-
     loadingTags.value = true
     try {
       const res = await listArtifactsApi({
@@ -818,7 +790,6 @@
         sortBy: 'push_time',
         sortDesc: true
       })
-
       const newTags: any[] = []
       res.items.forEach((artifact) => {
         artifact.tags.forEach((tag) => {
@@ -831,18 +802,15 @@
           })
         })
       })
-
       if (append) {
         tags.value = [...tags.value, ...newTags]
       } else {
         tags.value = newTags
       }
-
       tagPagination.value.page = page
       tagPagination.value.total = res.total
       tagPagination.value.hasMore = tags.value.length < res.total
     } catch (error) {
-      console.error('❌ 加载标签列表失败:', error)
       tags.value = []
     } finally {
       loadingTags.value = false
@@ -858,10 +826,8 @@
       !imageConfig.value.image
     )
       return
-
     const selectedImage = images.value.find((img) => img.name === imageConfig.value.image)
     const repoName = selectedImage?.originalName || imageConfig.value.image
-
     await fetchTags(
       imageConfig.value.registryUuid,
       imageConfig.value.project,
@@ -871,21 +837,13 @@
     )
   }
 
-  // ==================== 镜像搜索 ====================
-
   function handleImageSearchClick() {
     handleImageSearch(1, false)
   }
 
   async function handleImageSearch(page: number = 1, append: boolean = false) {
-    if (!imageSearch.value.trim()) {
-      return
-    }
-
-    if (!projectId.value || !clusterUuid.value) {
-      return
-    }
-
+    if (!imageSearch.value.trim()) return
+    if (!projectId.value || !clusterUuid.value) return
     searchingImages.value = true
     try {
       const res = await searchImagesGlobalByProjectApi({
@@ -895,36 +853,29 @@
         page: page,
         pageSize: searchPagination.value.pageSize
       })
-
       if (res?.data && Array.isArray(res.data)) {
         res.data = res.data.map((registry: any) => ({
           ...registry,
           registryUrl: cleanRegistryUrl(registry?.registryUrl || '')
         }))
       }
-
       if (append && searchResults.value) {
         searchResults.value.data = [...searchResults.value.data, ...res.data]
       } else {
         searchResults.value = res
       }
-
       searchPagination.value.page = page
       searchPagination.value.total = res.total || 0
       searchPagination.value.hasMore = searchResults.value.data?.length < (res.total || 0)
-
       if ((!searchResults.value.data || searchResults.value.data.length === 0) && page === 1) {
         ElMessage.info('未找到匹配的镜像')
         searchApplied.value = false
         return
       }
-
       searchApplied.value = true
-
       const totalImages = searchResults.value.data.reduce((sum: number, r: any) => {
         return sum + (r?.images && Array.isArray(r.images) ? r.images.length : 0)
       }, 0)
-
       if (page === 1) {
         ElMessage.success(`找到 ${totalImages} 个匹配的镜像，已自动过滤下拉列表`)
         imageConfig.value.registryUuid = ''
@@ -934,7 +885,6 @@
         imageConfig.value.tag = ''
       }
     } catch (error) {
-      console.error('❌ 搜索镜像失败:', error)
       searchApplied.value = false
     } finally {
       searchingImages.value = false
@@ -948,57 +898,34 @@
     searchPagination.value = { page: 1, pageSize: 50, total: 0, hasMore: false }
     imageConfig.value.image = ''
     imageConfig.value.tag = ''
-    // 如果是通过仓库选择的镜像，需要清空
     if (!selectedCommonImage.value) {
       formData.image = ''
     }
   }
 
   function getTotalFilteredCount() {
-    if (!searchResults.value?.data || !Array.isArray(searchResults.value.data)) {
-      return 0
-    }
+    if (!searchResults.value?.data || !Array.isArray(searchResults.value.data)) return 0
     return searchResults.value.data.reduce((sum: number, r: any) => {
       return sum + (r?.images && Array.isArray(r.images) ? r.images.length : 0)
     }, 0)
   }
 
-  // ==================== 事件处理 ====================
-
-  // 选择常用镜像
   const handleSelectCommonImage = (img: any) => {
-    // 清空仓库选择（使用公共镜像）
     resetImageSelection()
     clearSearch()
-
-    // 填充镜像地址
     formData.image = img.value
     selectedCommonImage.value = img.value
-
-    // 根据镜像类型自动填充命令
     if (img.label === 'busybox' || img.label === 'alpine') {
-      // 轻量镜像使用 sh
       formData.command = '/bin/sh'
     } else {
-      // 其他镜像使用 bash
       formData.command = '/bin/bash'
     }
-
-    // 填充参数：保持容器永久运行
     formData.args = '-c\nsleep infinity'
-
     ElMessage.success(`已选择镜像 ${img.label}，容器将保持运行状态`)
   }
 
   const resetImageSelection = () => {
-    imageConfig.value = {
-      registryUuid: '',
-      registryUrl: '',
-      project: '',
-      image: '',
-      tag: ''
-    }
-    // 如果是通过仓库选择的镜像，需要清空
+    imageConfig.value = { registryUuid: '', registryUrl: '', project: '', image: '', tag: '' }
     if (!selectedCommonImage.value) {
       formData.image = ''
     }
@@ -1011,10 +938,8 @@
   }
 
   async function handleRegistryChange(registryUuid: string) {
-    // 用户手动选择仓库时，清除常用镜像选择
     selectedCommonImage.value = ''
     formData.image = ''
-
     imageConfig.value.project = ''
     imageConfig.value.image = ''
     imageConfig.value.tag = ''
@@ -1024,11 +949,8 @@
     projectPagination.value = { page: 1, pageSize: 20, total: 0, hasMore: false }
     imagePagination.value = { page: 1, pageSize: 20, total: 0, hasMore: false }
     tagPagination.value = { page: 1, pageSize: 20, total: 0, hasMore: false }
-
     if (!registryUuid) return
-
     const selectedRegistry = registries.value.find((r) => r.registryUuid === registryUuid)
-
     if (selectedRegistry) {
       imageConfig.value.registryUrl = selectedRegistry.registryUrl
       await fetchProjects(selectedRegistry.registryUuid)
@@ -1043,23 +965,18 @@
     tags.value = []
     imagePagination.value = { page: 1, pageSize: 20, total: 0, hasMore: false }
     tagPagination.value = { page: 1, pageSize: 20, total: 0, hasMore: false }
-
     if (!imageConfig.value.project || !imageConfig.value.registryUuid) return
-
     if (searchApplied.value && searchResults.value?.data) {
       const registryResult = searchResults.value.data.find(
         (r: any) => r?.registryUuid === imageConfig.value.registryUuid
       )
-
       if (registryResult?.images && Array.isArray(registryResult.images)) {
         const projectImages = registryResult.images.filter(
           (img: any) => img?.projectName === imageConfig.value.project
         )
-
         images.value = projectImages.map((img: any) => {
           const originalName = img.repoName || ''
           const cleanedName = removeProjectPrefix(originalName, imageConfig.value.project)
-
           return {
             name: cleanedName,
             displayName: cleanedName,
@@ -1068,10 +985,8 @@
             pullCount: 0
           }
         })
-
         imagePagination.value.total = images.value.length
         imagePagination.value.hasMore = false
-
         if (images.value.length === 0) {
           ElMessage.warning({
             message: `项目 "${imageConfig.value.project}" 下没有匹配 "${imageSearch.value}" 的镜像`,
@@ -1089,15 +1004,12 @@
     formData.image = ''
     tags.value = []
     tagPagination.value = { page: 1, pageSize: 20, total: 0, hasMore: false }
-
     if (!imageConfig.value.image || !imageConfig.value.registryUuid || !imageConfig.value.project)
       return
-
     if (searchApplied.value && searchResults.value?.data) {
       const registryResult = searchResults.value.data.find(
         (r: any) => r?.registryUuid === imageConfig.value.registryUuid
       )
-
       if (registryResult?.images && Array.isArray(registryResult.images)) {
         const imageResult = registryResult.images.find((img: any) => {
           if (!img?.repoName || !img?.projectName) return false
@@ -1106,7 +1018,6 @@
             img.projectName === imageConfig.value.project && cleanedName === imageConfig.value.image
           )
         })
-
         if (imageResult?.tags && Array.isArray(imageResult.tags)) {
           tags.value = imageResult.tags.map((tagName: string) => ({
             name: tagName,
@@ -1115,34 +1026,22 @@
             artifactId: 0,
             digest: ''
           }))
-
           tagPagination.value.total = tags.value.length
           tagPagination.value.hasMore = false
           return
         }
       }
     }
-
     const selectedImage = images.value.find((img) => img.name === imageConfig.value.image)
     const repoName = selectedImage?.originalName || imageConfig.value.image
     await fetchTags(imageConfig.value.registryUuid, imageConfig.value.project, repoName)
   }
 
   function handleTagChange() {
-    // 标签变化后，fullImageUrl 会自动更新
-    // 同时更新 formData.image 以便提交
     if (fullImageUrl.value) {
       formData.image = fullImageUrl.value
-      // 清除常用镜像选择（因为用户选择了自定义镜像）
       selectedCommonImage.value = ''
     }
-  }
-
-  async function copyImageUrl() {
-    try {
-      await navigator.clipboard.writeText(fullImageUrl.value)
-      ElMessage.success('镜像地址已复制到剪贴板')
-    } catch {}
   }
 
   async function copyCurrentImage() {
@@ -1153,21 +1052,14 @@
     } catch {}
   }
 
-  // 将字符串转换为数组
   const parseStringToArray = (str: string): string[] => {
-    if (!str || !str.trim()) {
-      return []
-    }
-
-    // 如果是多行文本（args），按行分割
+    if (!str || !str.trim()) return []
     if (str.includes('\n')) {
       return str
         .split('\n')
         .map((line) => line.trim())
         .filter((line) => line.length > 0)
     }
-
-    // 如果是单行文本（command），按空格分割
     return str
       .trim()
       .split(/\s+/)
@@ -1176,18 +1068,11 @@
 
   const handleSubmit = async () => {
     if (!formRef.value) return
-
     try {
       await formRef.value.validate()
-
-      // 检查是否选择了镜像
-      if (!formData.image || !formData.image.trim()) {
-        return
-      }
-
-      // 二次确认
+      const imageInfo = formData.image && formData.image.trim() ? formData.image : '后端默认镜像'
       await ElMessageBox.confirm(
-        `确定要向 Pod "${props.podName}" 注入临时容器吗？\n\n使用镜像：${formData.image}\n\n注入后可通过终端功能进入容器进行调试。`,
+        `确定要向 Pod "${props.podName}" 注入临时容器吗？\n\n使用镜像：${imageInfo}\n\n注入后可通过终端功能进入容器进行调试。`,
         '确认注入',
         {
           confirmButtonText: '确定注入',
@@ -1196,43 +1081,28 @@
           distinguishCancelAndClose: true
         }
       )
-
-      // 构建提交数据，所有字段都可选，只在有值时添加
       const submitData: any = {}
-
-      // containerName 可选
       if (formData.containerName && formData.containerName.trim()) {
         submitData.containerName = formData.containerName.trim()
       }
-
-      // image 可选（直接使用 formData.image）
       if (formData.image && formData.image.trim()) {
         submitData.image = formData.image.trim()
       }
-
-      // command 可选
       const commandArray = parseStringToArray(formData.command)
       if (commandArray.length > 0) {
         submitData.command = commandArray
       }
-
-      // args 可选
       const argsArray = parseStringToArray(formData.args)
       if (argsArray.length > 0) {
         submitData.args = argsArray
       }
-
       emit('submit', submitData)
     } catch (error: any) {
-      if (error === 'cancel' || error === 'close') {
-        return
-      }
-      console.error('表单验证失败:', error)
+      if (error === 'cancel' || error === 'close') return
     }
   }
 
   const handleClosed = () => {
-    // 重置表单
     formRef.value?.resetFields()
     formData.containerName = ''
     formData.image = ''
@@ -1243,14 +1113,11 @@
     clearSearch()
   }
 
-  // 监听对话框打开
   watch(
     () => props.modelValue,
     (newVal) => {
       if (newVal) {
-        // 对话框打开时重置表单
         handleClosed()
-        // 加载镜像仓库列表
         if (clusterUuid.value) {
           fetchRegistries()
         }
@@ -1259,355 +1126,308 @@
   )
 </script>
 
+<style lang="scss">
+  /* 全局样式 - 强制覆盖 Element Plus Dialog 高度 */
+  .el-overlay-dialog .inject-ephemeral-dialog {
+    display: flex !important;
+    flex-direction: column !important;
+    max-height: 95vh !important;
+    margin: 10vh auto !important;
+  }
+  .el-overlay-dialog .inject-ephemeral-dialog .el-dialog__header {
+    flex-shrink: 0 !important;
+    padding: 16px 24px !important;
+    margin-right: 0 !important;
+    border-bottom: 1px solid #ebeef5 !important;
+  }
+  .el-overlay-dialog .inject-ephemeral-dialog .el-dialog__body {
+    flex: 1 1 auto !important;
+    padding: 20px 24px !important;
+    overflow-y: auto !important;
+    min-height: 0 !important;
+  }
+  .el-overlay-dialog .inject-ephemeral-dialog .el-dialog__footer {
+    flex-shrink: 0 !important;
+    padding: 16px 24px !important;
+    border-top: 1px solid #ebeef5 !important;
+    background: #fafafa !important;
+  }
+</style>
+
 <style lang="scss" scoped>
-  .inject-ephemeral-dialog {
-    .dialog-content {
-      .info-alert {
-        margin-bottom: 20px;
-        border-radius: 8px;
-
-        .alert-content {
-          font-size: 13px;
-          line-height: 1.6;
-        }
+  .dialog-content {
+    .info-alert {
+      margin-bottom: 20px;
+      border-radius: 8px;
+      .alert-content {
+        font-size: 13px;
+        line-height: 1.6;
       }
-
-      .pod-info-card {
-        padding: 16px;
-        background: linear-gradient(135deg, #f5f7fa 0%, #e8eef5 100%);
-        border-radius: 8px;
-        margin-bottom: 20px;
+    }
+    .pod-info-card {
+      padding: 16px;
+      background: linear-gradient(135deg, #f5f7fa 0%, #e8eef5 100%);
+      border-radius: 8px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      .info-label {
+        color: #606266;
+        font-weight: 500;
+        font-size: 14px;
+      }
+      .info-value {
+        color: #303133;
+        font-weight: 600;
+        font-family: 'SF Mono', Monaco, Consolas, 'Courier New', monospace;
+        font-size: 14px;
+      }
+    }
+    .inject-form {
+      .section-header {
         display: flex;
         align-items: center;
-        gap: 12px;
-
-        .info-label {
-          color: #606266;
-          font-weight: 500;
-          font-size: 14px;
-        }
-
-        .info-value {
-          color: #303133;
-          font-weight: 600;
-          font-family: 'SF Mono', Monaco, Consolas, 'Courier New', monospace;
-          font-size: 14px;
+        gap: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--el-text-color-primary);
+        margin: 20px 0 16px 0;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--el-border-color-lighter);
+        &:first-of-type {
+          margin-top: 0;
         }
       }
-
-      .inject-form {
-        .section-header {
+      :deep(.el-form-item) {
+        margin-bottom: 22px;
+        .el-form-item__label {
+          font-weight: 500;
           display: flex;
           align-items: center;
-          gap: 8px;
-          font-size: 14px;
-          font-weight: 600;
-          color: var(--el-text-color-primary);
-          margin: 20px 0 16px 0;
-          padding-bottom: 8px;
-          border-bottom: 1px solid var(--el-border-color-lighter);
-
-          &:first-of-type {
-            margin-top: 0;
-          }
         }
-
-        :deep(.el-form-item) {
-          margin-bottom: 22px;
-
-          .el-form-item__label {
-            font-weight: 500;
-            display: flex;
-            align-items: center;
-          }
-
-          .el-form-item__content {
-            line-height: normal;
-          }
+        .el-form-item__content {
+          line-height: normal;
         }
-
-        :deep(.el-input),
-        :deep(.el-select),
-        :deep(.el-textarea) {
-          max-width: 100%;
-        }
-
-        .image-display-field {
-          width: 100%;
-          min-height: 40px;
-
-          .image-value-display {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            padding: 10px 16px;
-            background: linear-gradient(135deg, #f5f7fa 0%, #e8eef5 100%);
-            border-radius: 6px;
-            border: 1px solid #d9e3f0;
-
-            code {
-              flex: 1;
-              font-family: 'SF Mono', Monaco, Consolas, 'Courier New', monospace;
-              font-size: 13px;
-              color: #303133;
-              font-weight: 500;
-              word-break: break-all;
-            }
-
-            .copy-btn {
-              flex-shrink: 0;
-              padding: 4px 12px;
-              height: 28px;
-              display: flex;
-              align-items: center;
-              gap: 4px;
-            }
-          }
-
-          .image-empty-display {
-            display: flex;
-            align-items: center;
-            padding: 10px 16px;
-            background: #fafafa;
-            border-radius: 6px;
-            border: 1px dashed #dcdfe6;
-            min-height: 40px;
-
-            .empty-text {
-              color: #909399;
-              font-size: 13px;
-            }
-          }
-        }
-
-        .label-help-icon {
-          margin-left: 6px;
-          color: var(--el-text-color-secondary);
-          cursor: help;
-          vertical-align: middle;
-        }
-
-        .form-tip {
-          margin-top: 8px;
-          font-size: 12px;
-          color: #909399;
-          line-height: 1.6;
-
+      }
+      :deep(.el-input),
+      :deep(.el-select),
+      :deep(.el-textarea) {
+        max-width: 100%;
+      }
+      .image-display-field {
+        width: 100%;
+        min-height: 40px;
+        .image-value-display {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 10px 16px;
+          background: linear-gradient(135deg, #f5f7fa 0%, #e8eef5 100%);
+          border-radius: 6px;
+          border: 1px solid #d9e3f0;
           code {
-            padding: 2px 6px;
-            background: #f5f7fa;
-            border-radius: 3px;
+            flex: 1;
             font-family: 'SF Mono', Monaco, Consolas, 'Courier New', monospace;
-            color: #409eff;
-            font-size: 11px;
+            font-size: 13px;
+            color: #303133;
+            font-weight: 500;
+            word-break: break-all;
           }
-
-          &.tip-warning {
+          .copy-btn {
+            flex-shrink: 0;
+            padding: 4px 12px;
+            height: 28px;
             display: flex;
             align-items: center;
-            gap: 6px;
-            color: #e6a23c;
-            padding: 8px 12px;
-            background: #fdf6ec;
-            border-left: 3px solid #e6a23c;
-            border-radius: 4px;
-
-            svg {
-              flex-shrink: 0;
-            }
-          }
-
-          &.tip-success {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            color: #67c23a;
-            padding: 8px 12px;
-            background: #f0f9ff;
-            border-left: 3px solid #67c23a;
-            border-radius: 4px;
-
-            svg {
-              flex-shrink: 0;
-            }
+            gap: 4px;
           }
         }
-
-        .image-display-wrapper {
-          :deep(.el-input) {
-            .el-input__wrapper {
-              background: linear-gradient(135deg, #f5f7fa 0%, #e8eef5 100%);
-              box-shadow: 0 0 0 1px #d9e3f0 inset;
-              cursor: not-allowed;
-
-              .el-input__inner {
-                color: #303133;
-                font-weight: 500;
-                font-family: 'SF Mono', Monaco, Consolas, 'Courier New', monospace;
-                font-size: 13px;
-              }
-            }
-          }
-        }
-
-        .search-hint {
+        .image-empty-display {
           display: flex;
           align-items: center;
-          gap: 8px;
-          margin-top: 8px;
+          padding: 10px 16px;
+          background: #fafafa;
+          border-radius: 6px;
+          border: 1px dashed #dcdfe6;
+          min-height: 40px;
+          .empty-text {
+            color: #909399;
+            font-size: 13px;
+          }
+        }
+      }
+      .label-help-icon {
+        margin-left: 6px;
+        color: var(--el-text-color-secondary);
+        cursor: help;
+        vertical-align: middle;
+      }
+      .form-tip {
+        margin-top: 8px;
+        font-size: 12px;
+        color: #909399;
+        line-height: 1.6;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        code {
+          padding: 2px 6px;
+          background: #f5f7fa;
+          border-radius: 3px;
+          font-family: 'SF Mono', Monaco, Consolas, 'Courier New', monospace;
+          color: #409eff;
+          font-size: 11px;
+        }
+        &.tip-warning {
+          color: #e6a23c;
           padding: 8px 12px;
-          background: #e6f7ff;
-          border-left: 3px solid #1890ff;
+          background: #fdf6ec;
+          border-left: 3px solid #e6a23c;
           border-radius: 4px;
-          font-size: 12px;
-          color: var(--el-text-color-regular);
-
           svg {
-            color: #1890ff;
             flex-shrink: 0;
           }
         }
-
-        .registry-option {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          width: 100%;
-        }
-
-        .tag-option {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          width: 100%;
-
-          .tag-size {
-            font-size: 11px;
-            color: var(--el-text-color-secondary);
-            margin-left: 8px;
+        &.tip-success {
+          color: #67c23a;
+          padding: 8px 12px;
+          background: #f0f9ff;
+          border-left: 3px solid #67c23a;
+          border-radius: 4px;
+          svg {
+            flex-shrink: 0;
           }
         }
       }
-
-      .image-recommendations {
-        padding: 16px;
-        background: #f5f7fa;
-        border-radius: 8px;
-        border: 1px solid #ebeef5;
-
-        .recommendations-header {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          font-size: 14px;
-          font-weight: 600;
-          color: #303133;
-          margin-bottom: 12px;
-          padding-bottom: 12px;
-          border-bottom: 2px solid #e4e7ed;
-        }
-
-        .recommendations-list {
-          display: grid;
-          gap: 12px;
-
-          .recommendation-card {
-            padding: 12px;
-            background: #fff;
-            border-radius: 6px;
-            border: 1px solid #e4e7ed;
-            transition: all 0.3s ease;
-            cursor: pointer;
-
-            &:hover {
-              border-color: var(--el-color-primary);
-              box-shadow: 0 2px 8px rgba(64, 158, 255, 0.1);
-              transform: translateY(-2px);
-            }
-
-            &.selected {
-              border-color: var(--el-color-primary);
-              background: linear-gradient(135deg, #f0f9ff 0%, #e6f7ff 100%);
-              box-shadow: 0 2px 12px rgba(64, 158, 255, 0.2);
-            }
-
-            .card-header {
-              display: flex;
-              align-items: center;
-              justify-content: space-between;
-              margin-bottom: 6px;
-
-              .card-title {
-                font-size: 13px;
-                font-weight: 600;
-                color: #303133;
-                font-family: 'SF Mono', Monaco, Consolas, 'Courier New', monospace;
-              }
-
-              .card-tags {
-                display: flex;
-                gap: 6px;
-              }
-            }
-
-            .card-desc {
-              font-size: 12px;
-              color: #606266;
-              margin-bottom: 8px;
-              line-height: 1.5;
-            }
-
-            .card-tools {
-              display: flex;
-              align-items: flex-start;
-              gap: 6px;
-              font-size: 12px;
-
-              span {
-                color: #909399;
-                flex-shrink: 0;
-              }
-
-              code {
-                flex: 1;
-                font-size: 11px;
-                color: #409eff;
-                background: #f0f9ff;
-                padding: 4px 8px;
-                border-radius: 4px;
-                line-height: 1.6;
-                word-break: break-all;
-              }
-            }
-          }
-        }
-      }
-    }
-
-    .dialog-footer {
-      display: flex;
-      justify-content: flex-end;
-      gap: 12px;
-      padding: 0 24px 24px;
-
-      .el-button {
-        min-width: 100px;
-        display: inline-flex;
+      .search-hint {
+        display: flex;
         align-items: center;
-        gap: 6px;
+        gap: 8px;
+        margin-top: 8px;
+        padding: 8px 12px;
+        background: #e6f7ff;
+        border-left: 3px solid #1890ff;
+        border-radius: 4px;
+        font-size: 12px;
+        color: var(--el-text-color-regular);
+        svg {
+          color: #1890ff;
+          flex-shrink: 0;
+        }
+      }
+      .registry-option {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        width: 100%;
+      }
+      .tag-option {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        width: 100%;
+        .tag-size {
+          font-size: 11px;
+          color: var(--el-text-color-secondary);
+          margin-left: 8px;
+        }
       }
     }
-
-    :deep(.el-dialog__body) {
-      padding: 0 24px 24px;
-    }
-
-    :deep(.el-dialog__footer) {
-      padding: 0;
+    .image-recommendations {
+      padding: 16px;
+      background: #f5f7fa;
+      border-radius: 8px;
+      border: 1px solid #ebeef5;
+      .recommendations-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        color: #303133;
+        margin-bottom: 12px;
+        padding-bottom: 12px;
+        border-bottom: 2px solid #e4e7ed;
+      }
+      .recommendations-list {
+        display: grid;
+        gap: 12px;
+        .recommendation-card {
+          padding: 12px;
+          background: #fff;
+          border-radius: 6px;
+          border: 1px solid #e4e7ed;
+          transition: all 0.3s ease;
+          cursor: pointer;
+          &:hover {
+            border-color: var(--el-color-primary);
+            box-shadow: 0 2px 8px rgba(64, 158, 255, 0.1);
+            transform: translateY(-2px);
+          }
+          &.selected {
+            border-color: var(--el-color-primary);
+            background: linear-gradient(135deg, #f0f9ff 0%, #e6f7ff 100%);
+            box-shadow: 0 2px 12px rgba(64, 158, 255, 0.2);
+          }
+          .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 6px;
+            .card-title {
+              font-size: 13px;
+              font-weight: 600;
+              color: #303133;
+              font-family: 'SF Mono', Monaco, Consolas, 'Courier New', monospace;
+            }
+            .card-tags {
+              display: flex;
+              gap: 6px;
+            }
+          }
+          .card-desc {
+            font-size: 12px;
+            color: #606266;
+            margin-bottom: 8px;
+            line-height: 1.5;
+          }
+          .card-tools {
+            display: flex;
+            align-items: flex-start;
+            gap: 6px;
+            font-size: 12px;
+            span {
+              color: #909399;
+              flex-shrink: 0;
+            }
+            code {
+              flex: 1;
+              font-size: 11px;
+              color: #409eff;
+              background: #f0f9ff;
+              padding: 4px 8px;
+              border-radius: 4px;
+              line-height: 1.6;
+              word-break: break-all;
+            }
+          }
+        }
+      }
     }
   }
-
+  .dialog-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    .el-button {
+      min-width: 100px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+  }
   .select-loading-more {
     padding: 8px;
     text-align: center;
@@ -1616,7 +1436,6 @@
     cursor: pointer;
     border-top: 1px solid var(--el-border-color);
     transition: background-color 0.2s;
-
     &:hover {
       background-color: var(--el-fill-color-light);
     }

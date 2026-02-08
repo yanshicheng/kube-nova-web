@@ -423,7 +423,6 @@
         return
       }
       console.error('[VolumesStep] 加载 PVC 列表失败:', error)
-      ElMessage.error('加载 PVC 列表失败')
     } finally {
       loadingPVCs.value = false
       pvcAbortController = null
@@ -472,7 +471,6 @@
         return
       }
       console.error('[VolumesStep] 加载 ConfigMap 列表失败:', error)
-      ElMessage.error('加载 ConfigMap 列表失败')
     } finally {
       loadingConfigMaps.value = false
       configMapAbortController = null
@@ -522,7 +520,6 @@
         return
       }
       console.error('[VolumesStep] 加载 Secret 列表失败:', error)
-      ElMessage.error('加载 Secret 列表失败')
     } finally {
       loadingSecrets.value = false
       secretAbortController = null

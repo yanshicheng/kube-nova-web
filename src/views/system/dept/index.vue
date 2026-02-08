@@ -208,8 +208,7 @@
       ElMessage.success('删除成功')
       refreshData()
     } catch (error: any) {
-      if (error !== 'cancel') {
-      }
+      // 用户取消操作
     } finally {
       deleteLoading.value = false // 结束loading
     }
@@ -228,7 +227,6 @@
 
 <style lang="scss" scoped>
   .dept-page {
-
     .dept-header {
       display: flex;
       justify-content: space-between;

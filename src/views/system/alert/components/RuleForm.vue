@@ -302,8 +302,6 @@
 
       visible.value = false
       emit('success')
-    } catch (error) {
-      console.error('操作失败:', error)
     } finally {
       loading.value = false
     }

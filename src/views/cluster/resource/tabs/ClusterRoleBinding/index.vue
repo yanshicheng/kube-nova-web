@@ -384,8 +384,7 @@
         name: row.name
       })
       yamlDialogVisible.value = true
-    } catch (error: any) {
-    }
+    } catch (error: any) {}
   }
 
   const viewDescribe = async (row: ClusterRoleBindingListItem) => {
@@ -396,8 +395,7 @@
         name: row.name
       })
       describeDialogVisible.value = true
-    } catch (error: any) {
-    }
+    } catch (error: any) {}
   }
 
   const viewPermissions = async (row: ClusterRoleBindingListItem) => {
@@ -407,8 +405,7 @@
         name: row.name
       })
       permissionsDialogVisible.value = true
-    } catch (error: any) {
-    }
+    } catch (error: any) {}
   }
 
   const handleDelete = async (row: ClusterRoleBindingListItem) => {

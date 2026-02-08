@@ -296,15 +296,13 @@
 
   // 同步集群
   const handleSync = async (cluster: Cluster) => {
+    syncLoadingMap.value[cluster.id] = true
     try {
-      syncLoadingMap.value[cluster.id] = true
       await syncClusterApi(cluster.id)
       ElMessage.success(`集群 "${cluster.name}" 同步任务已触发`)
       setTimeout(() => {
         fetchClusters()
       }, 1000)
-    } catch (error) {
-      console.error('同步失败:', error)
     } finally {
       setTimeout(() => {
         delete syncLoadingMap.value[cluster.id]
@@ -331,8 +329,7 @@
                   fetchClusters()
                   done()
                 })
-                .catch((error: any) => {
-                  console.error('删除集群失败:', error)
+                .catch(() => {
                   instance.confirmButtonLoading = false
                 })
             } else {
@@ -537,8 +534,8 @@
 
   // 获取集群列表
   const fetchClusters = async () => {
+    loading.value = true
     try {
-      loading.value = true
       const response = await searchClusterApi({
         ...searchParams.value,
         page: 1,
@@ -546,8 +543,6 @@
       })
       clusters.value = response.items || []
       applyFilters()
-    } catch (error) {
-      console.error('获取集群列表失败:', error)
     } finally {
       loading.value = false
     }
@@ -682,9 +677,7 @@
         }
       )
     } catch (error: any) {
-      if (error !== 'cancel' && error !== 'close') {
-        console.error('批量同步操作取消或失败:', error)
-      }
+      // User cancelled
     }
   }
 
@@ -705,7 +698,6 @@
       // 模拟导出操作
       await new Promise((resolve) => setTimeout(resolve, 2000))
       ElMessage.success('导出成功')
-    } catch (error) {
     } finally {
       exportLoading.value = false
     }
@@ -740,7 +732,6 @@
       ElMessage.success('头像更新成功')
       avatarDialogVisible.value = false
       await fetchClusters()
-    } catch (error) {
     } finally {
       avatarUploading.value = false
     }

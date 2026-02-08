@@ -1,5 +1,4 @@
 import { ref } from 'vue'
-import { ElMessage } from 'element-plus'
 import {
   getPodOverviewApi,
   getCPUUsageApi,
@@ -72,7 +71,6 @@ export function usePodMonitor() {
    */
   const handleError = (error: any, message: string) => {
     console.error(`${message}:`, error)
-    const errorMsg = error?.response?.data?.message || error?.message || message
   }
 
   /**

@@ -1,5 +1,4 @@
 import { ref } from 'vue'
-import { ElMessage } from 'element-plus'
 import {
   getNodeCPUApi,
   getNodeMemoryApi,
@@ -99,9 +98,6 @@ export function useNodeMonitor() {
    */
   const handleError = (error: any, message: string, silent: boolean = false) => {
     console.error(`${message}:`, error)
-    if (!silent) {
-      const errorMsg = error?.response?.data?.message || error?.message || message
-    }
   }
 
   /**

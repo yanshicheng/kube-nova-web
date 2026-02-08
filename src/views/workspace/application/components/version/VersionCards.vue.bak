@@ -45,7 +45,6 @@
               </div>
               <div class="version-info">
                 <div class="version-name">{{ version.version }}</div>
-                <!-- 🔥 版本角色标签 -->
                 <div v-if="version.versionRole" class="version-role">
                   <ElTag
                     :type="getVersionRoleTagType(version.versionRole)"
@@ -72,7 +71,6 @@
             </div>
 
             <div class="version-right">
-              <!-- 🔥 只有 stable 版本才显示操作菜单 -->
               <ElDropdown
                 v-if="version.versionRole === 'stable'"
                 trigger="click"
@@ -103,7 +101,6 @@
               </ElDropdown>
             </div>
 
-            <!-- 🔥 异常标签 - 优化提示文案 -->
             <ElTooltip
               v-if="!version.status || version.status === 0"
               content="该版本在K8s集群中已被删除，请检查或重新同步"
@@ -118,7 +115,6 @@
       </div>
     </ElScrollbar>
 
-    <!-- 🔥 迁移版本弹窗 -->
     <ElDialog
       v-model="migrateDialogVisible"
       title="迁移版本"
@@ -188,7 +184,6 @@
     type ProjectWorkspace
   } from '@/api'
 
-  // 🔥 全局变量：是否启用多版本管理功能
   const ENABLE_MULTI_VERSION = false
 
   interface Props {
@@ -249,7 +244,6 @@
     return tagMap[resourceType] || 'info'
   }
 
-  // 🔥 获取版本角色标签类型
   const getVersionRoleTagType = (role: string): string => {
     const typeMap: Record<string, string> = {
       stable: 'success', // 普通版本 - 绿色
@@ -261,7 +255,6 @@
     return typeMap[role] || 'info'
   }
 
-  // 🔥 获取版本角色标签文本
   const getVersionRoleLabel = (role: string): string => {
     const labelMap: Record<string, string> = {
       stable: '普通版本',
@@ -296,7 +289,6 @@
     emit('versionSelect', version)
   }
 
-  // 🔥 新增版本 - 添加多版本控制检查
   const handleAddVersion = async () => {
     // 检查是否启用多版本管理
     if (!ENABLE_MULTI_VERSION && versions.value.length > 0) {
@@ -473,7 +465,6 @@
         }
         break
 
-      // 🔥 复制功能 - 添加多版本控制检查
       case 'copy':
         if (!ENABLE_MULTI_VERSION) {
           try {
@@ -610,7 +601,6 @@
             }
           }
 
-          // 🔥 版本角色样式 - 普通版本（蓝色）
           &.role-stable {
             border-color: #409eff;
             &:hover {
@@ -627,7 +617,6 @@
             }
           }
 
-          // 🔥 金丝雀版本（橙黄色）
           &.role-canary {
             border-color: #e6a23c;
             &:hover {
@@ -644,7 +633,6 @@
             }
           }
 
-          // 🔥 蓝绿版本（绿色）
           &.role-bluegreen {
             border-color: #67c23a;
             &:hover {
@@ -661,7 +649,6 @@
             }
           }
 
-          // 🔥 A/B 测试（青色/灰蓝色）
           &.role-ab {
             border-color: #909399;
             &:hover {
@@ -678,7 +665,6 @@
             }
           }
 
-          // 🔥 镜像流量（紫色）
           &.role-mirroring {
             border-color: #a855f7;
             &:hover {

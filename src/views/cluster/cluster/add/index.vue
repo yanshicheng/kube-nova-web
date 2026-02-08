@@ -335,8 +335,6 @@
     try {
       const res = await searchBillingPriceConfigApi()
       priceConfigs.value = res.data || []
-    } catch (error) {
-      console.error('Failed to load price configs:', error)
     } finally {
       priceConfigLoading.value = false
     }
@@ -494,7 +492,6 @@
       }
       await testClusterConnectivityApi(testParams)
       ElMessage.success('连接测试成功！集群可正常访问')
-    } catch (error: any) {
     } finally {
       testLoading.value = false
     }
@@ -538,7 +535,6 @@
       })
 
       router.replace('/cluster/list')
-    } catch (error: any) {
     } finally {
       submitLoading.value = false
     }
@@ -1463,9 +1459,7 @@
                 <el-tag v-if="enableAccessControl" type="success">
                   已启用 - 仅允许通过平台创建资源
                 </el-tag>
-                <el-tag v-else type="info">
-                  未启用 - 允许任意方式创建资源
-                </el-tag>
+                <el-tag v-else type="info"> 未启用 - 允许任意方式创建资源 </el-tag>
               </el-descriptions-item>
               <el-descriptions-item label="地域" :span="2"
                 >{{ formData.region || '未设置' }} /
