@@ -112,7 +112,7 @@
 
   function loadFromStorage(key: string): number | null {
     try {
-      const value = localStorage.getItem(key)
+      const value = sessionStorage.getItem(key)
       return value ? Number(value) : null
     } catch (error) {
       console.error('加载存储失败:', error)
@@ -123,9 +123,9 @@
   function saveToStorage(key: string, value: number | null) {
     try {
       if (value !== null && value !== undefined) {
-        localStorage.setItem(key, String(value))
+        sessionStorage.setItem(key, String(value))
       } else {
-        localStorage.removeItem(key)
+        sessionStorage.removeItem(key)
       }
     } catch (error) {
       console.error('保存存储失败:', error)

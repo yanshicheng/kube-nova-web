@@ -5,6 +5,7 @@
     width="900px"
     top="8vh"
     @close="handleClose"
+    @update:model-value="handleClose"
   >
     <div v-loading="loading" class="endpoints-content">
       <template v-if="!loading && endpoints">
@@ -76,7 +77,7 @@
   }
 
   const props = defineProps<Props>()
-  const emit = defineEmits(['close'])
+  const emit = defineEmits(['close', 'update:visible'])
 
   const loading = ref(false)
   const endpoints = ref<ServiceEndpointsResponse | null>(null)
@@ -99,6 +100,7 @@
 
   const handleClose = () => {
     emit('close')
+    emit('update:visible', false)
   }
 
   watch(

@@ -308,7 +308,7 @@
 
   function loadFromStorage(key: string): number | null {
     try {
-      const value = localStorage.getItem(key)
+      const value = sessionStorage.getItem(key)
       return value ? Number(value) : null
     } catch (error) {
       return null
@@ -318,9 +318,9 @@
   function saveToStorage(key: string, value: number | null) {
     try {
       if (value !== null) {
-        localStorage.setItem(key, String(value))
+        sessionStorage.setItem(key, String(value))
       } else {
-        localStorage.removeItem(key)
+        sessionStorage.removeItem(key)
       }
     } catch (error) {}
   }
@@ -1393,7 +1393,7 @@
         return
       }
 
-      // 3. 先从 localStorage 读取保存的值
+      // 3. 先从 sessionStorage 读取保存的值
       const savedClusterId = loadFromStorage(STORAGE_KEY_CLUSTER)
       const savedWorkspaceId = loadFromStorage(STORAGE_KEY_WORKSPACE)
 

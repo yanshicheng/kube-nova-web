@@ -276,7 +276,10 @@ export interface ClusterNetwork {
   updatedAt: number
 }
 
-// ========== API 接口 ==========
+export interface LogQueryModeOptionsResponse {
+  loki: boolean
+  elasticsearch: boolean
+}
 
 /**
  * 添加集群
@@ -433,6 +436,16 @@ export async function updateClusterStorageCapacityApi(data: UpdateClusterStorage
   return request.put<string>({
     url: `${CLUSTER_BASE_PATH}/${resourceId}/storage`,
     data: params
+  })
+}
+
+/**
+ * 获取集群日志查询模式可用性
+ */
+export async function getLogQueryModeOptionsApi(clusterUuid: string) {
+  return request.get<LogQueryModeOptionsResponse>({
+    url: '/manager/v1/logging/query-mode/options',
+    params: { clusterUuid }
   })
 }
 

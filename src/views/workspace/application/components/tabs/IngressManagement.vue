@@ -40,6 +40,29 @@
       :workspace="workspace"
       @close="detailVisible = false"
     />
+
+    <!-- YAML 查看弹窗 -->
+    <ElDialog
+      v-model="yamlViewVisible"
+      :title="`查看 Ingress YAML - ${currentIngressName}`"
+      width="900px"
+      top="5vh"
+      :close-on-click-modal="false"
+      class="yaml-view-dialog"
+    >
+      <YamlEditorPro
+        v-model="currentYamlContent"
+        :readonly="true"
+        :height="'calc(100vh - 300px)'"
+        :show-toolbar="true"
+        :show-line-numbers="true"
+        :show-status-bar="true"
+        :filename="`${currentIngressName}.yaml`"
+      />
+      <template #footer>
+        <ElButton @click="yamlViewVisible = false" size="default">关闭</ElButton>
+      </template>
+    </ElDialog>
   </div>
 </template>
 
@@ -65,7 +88,8 @@
     MoreVertical,
     Clock,
     AlertCircle,
-    CheckCircle
+    CheckCircle,
+    FileCode
   } from 'lucide-vue-next'
   import {
     getApplicationIngressListApi,
@@ -76,6 +100,7 @@
     type ProjectCluster,
     type ProjectWorkspace
   } from '@/api'
+  import YamlEditorPro from '@/components/yaml-editor-pro/index.vue'
   import ApplicationIngressDialog from './components/ApplicationIngressDialog.vue'
   import IngressDetailDialog from '../../../core/ingress/components/IngressDetailDialog.vue'
 
@@ -92,11 +117,14 @@
   const loading = ref(false)
   const dialogVisible = ref(false)
   const detailVisible = ref(false)
+  const yamlViewVisible = ref(false)
   const dialogType = ref<'add' | 'edit'>('add')
   const currentIngress = ref<IngressListItem | undefined>(undefined)
   const currentIngressName = ref('')
+  const currentYamlContent = ref('')
   const deleteLoadingMap = ref<Record<string, boolean>>({})
   const downloadLoadingMap = ref<Record<string, boolean>>({})
+  const lastIngressRequestKey = ref('')
 
   // 格式化时长
   const formatAge = (ageStr: string): string => {
@@ -112,6 +140,9 @@
         break
       case 'edit':
         handleEdit(row)
+        break
+      case 'view-yaml':
+        handleViewYaml(row)
         break
       case 'yaml':
         handleDownloadYaml(row)
@@ -131,6 +162,21 @@
     dialogType.value = 'edit'
     currentIngress.value = row
     dialogVisible.value = true
+  }
+
+  const handleViewYaml = async (row: IngressListItem) => {
+    try {
+      currentIngressName.value = row.name
+      const yaml = await getIngressYamlApi({
+        workloadId: props.workspace?.id || 0,
+        name: row.name
+      })
+      currentYamlContent.value = yaml
+      yamlViewVisible.value = true
+    } catch (error) {
+      console.error('获取YAML失败:', error)
+      ElMessage.error('获取YAML失败')
+    }
   }
 
   const handleDownloadYaml = async (row: IngressListItem) => {
@@ -294,6 +340,10 @@
                       h(Edit, { size: 14, style: 'margin-right: 6px' }),
                       '编辑'
                     ]),
+                    h(ElDropdownItem, { command: 'view-yaml' }, () => [
+                      h(FileCode, { size: 14, style: 'margin-right: 6px' }),
+                      '查看 YAML'
+                    ]),
                     h(ElDropdownItem, { command: 'yaml' }, () => [
                       h(Download, { size: 14, style: 'margin-right: 6px' }),
                       '下载 YAML'
@@ -320,16 +370,27 @@
 
   const { columns } = createTableColumns()
 
-  // 🔧 修复：添加防重复加载检查
-  const loadIngresses = async () => {
-    // 防止重复加载
-    if (loading.value) return
+  const getIngressRequestKey = (refreshToken = props.refreshTrigger) => {
+    const clusterUuid = props.cluster?.clusterUuid || props.cluster?.uuid || 'no-cluster'
+    return `${props.application.id}:${props.workspace?.id || 0}:${clusterUuid}:${refreshToken}`
+  }
+
+  const loadIngresses = async (
+    options: {
+      force?: boolean
+      requestKey?: string
+    } = {}
+  ) => {
+    const { force = false, requestKey = getIngressRequestKey() } = options
+
+    if (loading.value || (!force && requestKey === lastIngressRequestKey.value)) return
 
     if (!props.workspace || !props.application) {
       ingresses.value = []
       return
     }
 
+    lastIngressRequestKey.value = requestKey
     loading.value = true
     try {
       const result = await getApplicationIngressListApi({
@@ -355,7 +416,7 @@
   }
 
   const handleRefresh = async () => {
-    await loadIngresses()
+    await loadIngresses({ force: true })
   }
 
   const handleDialogClose = () => {
@@ -367,13 +428,21 @@
     loadIngresses()
   }
 
-  // 🔧 修复：watch 添加条件判断，避免初始化时触发
   watch(
     () => props.refreshTrigger,
     (newVal, oldVal) => {
-      // 只有当 refreshTrigger 真正变化且大于 0 时才加载
       if (newVal > 0 && newVal !== oldVal) {
-        loadIngresses()
+        loadIngresses({ requestKey: getIngressRequestKey(newVal) })
+      }
+    }
+  )
+
+  watch(
+    [() => props.application.id, () => props.workspace?.id, () => props.cluster?.clusterUuid],
+    (_newValues, oldValues) => {
+      const hasOldValues = oldValues.some((value) => value !== undefined)
+      if (hasOldValues) {
+        loadIngresses({ force: true, requestKey: getIngressRequestKey() })
       }
     }
   )
@@ -466,6 +535,23 @@
   /* 强制覆盖 Dialog body 的 padding */
   .service-dialog.el-dialog .el-dialog__body {
     padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  // YAML 查看弹窗样式
+  .yaml-view-dialog.el-dialog .el-dialog__body {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .yaml-view-dialog.el-dialog .el-dialog__header {
+    padding: 16px 20px !important;
+    margin: 0 !important;
+  }
+
+  .yaml-view-dialog.el-dialog .el-dialog__footer {
+    padding: 12px 20px !important;
+    border-top: 1px solid #e4e7ed;
     margin: 0 !important;
   }
 </style>

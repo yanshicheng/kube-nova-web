@@ -17,3 +17,17 @@ local/*
 .claude
 tmp
 docs
+.worktrees
+
+tmp
+
+local
+local/*
+.claude
+.docs
+tmp
+.worktrees
+
+devops
+
+docs

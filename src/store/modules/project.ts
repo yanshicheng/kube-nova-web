@@ -13,6 +13,7 @@ export interface Project {
 
 // ========== 存储键名 ==========
 const STORAGE_KEY = 'art-selected-project'
+const contextStorage = sessionStorage
 
 // ========== Pinia Store ==========
 export const useProjectStore = defineStore('project', () => {
@@ -26,12 +27,12 @@ export const useProjectStore = defineStore('project', () => {
   const hasSelectedProject = computed(() => !!selectedProject.value)
   const selectedProjectId = computed(() => selectedProject.value?.id)
 
-  // 初始化 - 从本地存储加载
+  // 初始化 - 从当前标签页存储加载
   const initializeStore = async () => {
     if (initialized.value) return // 防止重复初始化
 
     try {
-      const saved = localStorage.getItem(STORAGE_KEY)
+      const saved = contextStorage.getItem(STORAGE_KEY)
       if (saved) {
         const savedProject = JSON.parse(saved)
         // 获取项目列表以验证保存的项目是否仍然存在
@@ -42,8 +43,8 @@ export const useProjectStore = defineStore('project', () => {
         if (exists) {
           selectedProject.value = exists
         } else {
-          // 项目不存在，清除本地存储
-          localStorage.removeItem(STORAGE_KEY)
+          // 项目不存在，清除当前标签页存储
+          contextStorage.removeItem(STORAGE_KEY)
           selectedProject.value = null
         }
       } else {
@@ -52,7 +53,7 @@ export const useProjectStore = defineStore('project', () => {
       }
     } catch (error) {
       console.error('Failed to initialize project store:', error)
-      localStorage.removeItem(STORAGE_KEY)
+      contextStorage.removeItem(STORAGE_KEY)
       selectedProject.value = null
     } finally {
       initialized.value = true
@@ -78,8 +79,8 @@ export const useProjectStore = defineStore('project', () => {
           clearSelection()
         } else {
           selectedProject.value = exists
-          // 更新本地存储为最新数据
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(exists))
+          // 更新当前标签页存储为最新数据
+          contextStorage.setItem(STORAGE_KEY, JSON.stringify(exists))
         }
       }
 
@@ -97,18 +98,18 @@ export const useProjectStore = defineStore('project', () => {
   const selectProject = (project: Project | null) => {
     selectedProject.value = project
 
-    // 持久化到本地存储
+    // 持久化到当前标签页存储
     if (project) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(project))
+      contextStorage.setItem(STORAGE_KEY, JSON.stringify(project))
     } else {
-      localStorage.removeItem(STORAGE_KEY)
+      contextStorage.removeItem(STORAGE_KEY)
     }
   }
 
   // 清空选择
   const clearSelection = () => {
     selectedProject.value = null
-    localStorage.removeItem(STORAGE_KEY)
+    contextStorage.removeItem(STORAGE_KEY)
   }
 
   // 确保store已初始化
@@ -119,8 +120,8 @@ export const useProjectStore = defineStore('project', () => {
     return selectedProject.value
   }
 
-  // 初始化时立即从localStorage恢复
-  const savedProject = localStorage.getItem(STORAGE_KEY)
+  // 初始化时立即从当前标签页存储恢复
+  const savedProject = contextStorage.getItem(STORAGE_KEY)
   if (savedProject) {
     try {
       selectedProject.value = JSON.parse(savedProject)
@@ -133,7 +134,7 @@ export const useProjectStore = defineStore('project', () => {
     projects.value = []
     loading.value = false
     initialized.value = false
-    localStorage.removeItem(STORAGE_KEY)
+    contextStorage.removeItem(STORAGE_KEY)
     console.log('[项目Store] 已清空所有项目数据')
   }
   return {

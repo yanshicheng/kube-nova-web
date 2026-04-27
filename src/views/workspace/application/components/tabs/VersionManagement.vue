@@ -191,9 +191,9 @@
 </template>
 
 <script setup lang="ts">
-  import { ref, computed, watch, onMounted } from 'vue'
+  import { computed, defineAsyncComponent, defineComponent, h, onMounted, ref, watch } from 'vue'
   import { useRouter } from 'vue-router'
-  import { ElMessage, ElMessageBox } from 'element-plus'
+  import { ElMessage, ElMessageBox, ElSkeleton } from 'element-plus'
   import {
     Plus,
     Tag,
@@ -205,6 +205,7 @@
     ArrowRightLeft
   } from 'lucide-vue-next'
   import { useProjectStore } from '@/store/modules/project'
+  import { useApplicationManagementStore } from '@/store/modules/applicationManagement'
   import {
     searchVersionApi,
     deleteVersionApi,
@@ -216,13 +217,6 @@
     type ProjectCluster,
     type ProjectWorkspace
   } from '@/api'
-
-  import DeploymentManagement from '../version/resource-management/DeploymentManagement.vue'
-  import StatefulSetManagement from '../version/resource-management/StatefulSetManagement.vue'
-  import DaemonSetManagement from '../version/resource-management/DaemonSetManagement.vue'
-  import JobManagement from '../version/resource-management/JobManagement.vue'
-  import CronJobManagement from '../version/resource-management/CronJobManagement.vue'
-  import PodResourceManagement from '../version/resource-management/PodResourceManagement.vue'
 
   defineOptions({ name: 'VersionManagement' })
 
@@ -242,14 +236,49 @@
     applicationDeleted: []
   }>()
 
+  const ResourceLoading = defineComponent({
+    name: 'VersionResourceLoading',
+    setup() {
+      return () => h('div', { style: 'padding: 16px;' }, [h(ElSkeleton, { rows: 8, animated: true })])
+    }
+  })
+
+  const createAsyncResourceComponent = (loader: () => Promise<any>) =>
+    defineAsyncComponent({
+      loader,
+      delay: 120,
+      loadingComponent: ResourceLoading
+    })
+
+  const AsyncDeploymentManagement = createAsyncResourceComponent(
+    () => import('../version/resource-management/DeploymentManagement.vue')
+  )
+  const AsyncStatefulSetManagement = createAsyncResourceComponent(
+    () => import('../version/resource-management/StatefulSetManagement.vue')
+  )
+  const AsyncDaemonSetManagement = createAsyncResourceComponent(
+    () => import('../version/resource-management/DaemonSetManagement.vue')
+  )
+  const AsyncJobManagement = createAsyncResourceComponent(
+    () => import('../version/resource-management/JobManagement.vue')
+  )
+  const AsyncCronJobManagement = createAsyncResourceComponent(
+    () => import('../version/resource-management/CronJobManagement.vue')
+  )
+  const AsyncPodResourceManagement = createAsyncResourceComponent(
+    () => import('../version/resource-management/PodResourceManagement.vue')
+  )
+
   const router = useRouter()
   const projectStore = useProjectStore()
+  const managementStore = useApplicationManagementStore()
   const versions = ref<OnecProjectVersion[]>([])
   const selectedVersion = ref<OnecProjectVersion | null>(null)
   const loading = ref(false)
   const deleting = ref(false)
   const versionRefreshTrigger = ref(0)
   const isInitialized = ref(false)
+  const lastVersionRequestKey = ref('')
 
   const migrateDialogVisible = ref(false)
   const migrating = ref(false)
@@ -267,12 +296,12 @@
   const currentResourceComponent = computed(() => {
     const resourceType = normalizeResourceType(props.application.resourceType)
     const componentMap: Record<string, any> = {
-      pod: PodResourceManagement,
-      deployment: DeploymentManagement,
-      statefulset: StatefulSetManagement,
-      daemonset: DaemonSetManagement,
-      cronjob: CronJobManagement,
-      job: JobManagement
+      pod: AsyncPodResourceManagement,
+      deployment: AsyncDeploymentManagement,
+      statefulset: AsyncStatefulSetManagement,
+      daemonset: AsyncDaemonSetManagement,
+      cronjob: AsyncCronJobManagement,
+      job: AsyncJobManagement
     }
     return componentMap[resourceType]
   })
@@ -325,15 +354,42 @@
     return labelMap[role] || role
   }
 
-  const loadVersions = async () => {
+  const getVersionRequestKey = (refreshToken = props.refreshTrigger) => {
+    const clusterUuid = props.cluster?.clusterUuid || props.cluster?.uuid || 'no-cluster'
+    return `${props.application.id}:${props.workspace?.id || 0}:${clusterUuid}:${refreshToken}`
+  }
+
+  const loadVersions = async (
+    options: {
+      force?: boolean
+      requestKey?: string
+    } = {}
+  ) => {
+    const { force = false, requestKey = getVersionRequestKey() } = options
+    if (!props.application?.id || loading.value || (!force && requestKey === lastVersionRequestKey.value)) {
+      return
+    }
+
+    lastVersionRequestKey.value = requestKey
     loading.value = true
     try {
       const response = await searchVersionApi({ applicationId: props.application.id })
       versions.value = response || []
 
-      if (versions.value.length > 0 && !selectedVersion.value) {
-        handleSelectVersion(versions.value[0])
+      if (versions.value.length === 0) {
+        selectedVersion.value = null
+        return
       }
+
+      if (selectedVersion.value?.id) {
+        const matchedVersion = versions.value.find((item) => item.id === selectedVersion.value?.id)
+        if (matchedVersion) {
+          selectedVersion.value = matchedVersion
+          return
+        }
+      }
+
+      handleSelectVersion(versions.value[0])
     } catch (error) {
       console.error('[VersionManagement] 加载版本失败:', error)
     } finally {
@@ -383,6 +439,7 @@
     const clusterUuid =
       props.cluster.clusterUuid || props.cluster.uuid || `cluster-${props.cluster.id}`
 
+    managementStore.markRefreshOnActivate(true)
     router.push({
       name: routeName,
       query: {
@@ -545,6 +602,8 @@
           applicationVersionId: String(version.id)
         }
 
+        managementStore.markRefreshOnActivate(true)
+
         if (command === 'edit') {
           router.push({ name: routeName, query: { ...baseQuery, mode: 'editAppVersion' } })
         } else if (command === 'copy') {
@@ -587,32 +646,34 @@
   }
 
   const handleRefresh = () => {
-    // ✅ 静默刷新版本列表，更新版本状态
-    loadVersions()
+    loadVersions({ force: true })
   }
 
   watch(
-    () => props.application,
+    [() => props.application.id, () => props.workspace?.id, () => props.cluster?.clusterUuid],
     () => {
       selectedVersion.value = null
       isInitialized.value = false
-      loadVersions()
+      loadVersions({ force: true, requestKey: getVersionRequestKey() }).then(() => {
+        isInitialized.value = true
+      })
     }
   )
 
   watch(
     () => props.refreshTrigger,
-    (newVal) => {
-      if (newVal > 0 && isInitialized.value) {
-        loadVersions()
+    (newVal, oldVal) => {
+      if (newVal > 0 && newVal !== oldVal && isInitialized.value) {
+        loadVersions({ requestKey: getVersionRequestKey(newVal) })
       }
     }
   )
 
-  onMounted(() => {
-    loadVersions().then(() => {
+  onMounted(async () => {
+    await loadVersions()
+    if (!isInitialized.value) {
       isInitialized.value = true
-    })
+    }
   })
 
   defineExpose({ refresh: loadVersions })

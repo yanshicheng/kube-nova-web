@@ -17,6 +17,7 @@ interface ApplicationManagementState {
 
 // ========== 存储键名 ==========
 const STORAGE_KEY_PREFIX = 'art-app-management'
+const contextStorage = sessionStorage
 
 // ========== Pinia Store ==========
 export const useApplicationManagementStore = defineStore('applicationManagement', () => {
@@ -36,6 +37,7 @@ export const useApplicationManagementStore = defineStore('applicationManagement'
   const showServiceTree = ref<boolean>(false)
   const sidebarWidth = ref<number>(320)
   const activeTab = ref<string>('basic')
+  const shouldRefreshOnActivate = ref(false)
 
   const initialized = ref(false)
 
@@ -45,7 +47,7 @@ export const useApplicationManagementStore = defineStore('applicationManagement'
     return projectId ? `${STORAGE_KEY_PREFIX}-${projectId}` : null
   }
 
-  // 保存状态到 localStorage
+  // 保存状态到当前标签页存储
   const saveState = () => {
     const storageKey = getStorageKey()
     if (!storageKey) return
@@ -61,20 +63,20 @@ export const useApplicationManagementStore = defineStore('applicationManagement'
     }
 
     try {
-      localStorage.setItem(storageKey, JSON.stringify(state))
+      contextStorage.setItem(storageKey, JSON.stringify(state))
       console.log('[应用管理Store] 状态已保存:', state)
     } catch (error) {
       console.error('[应用管理Store] 保存状态失败:', error)
     }
   }
 
-  // 从 localStorage 加载状态
+  // 从当前标签页存储加载状态
   const loadState = (): ApplicationManagementState | null => {
     const storageKey = getStorageKey()
     if (!storageKey) return null
 
     try {
-      const saved = localStorage.getItem(storageKey)
+      const saved = contextStorage.getItem(storageKey)
       if (saved) {
         const state = JSON.parse(saved) as ApplicationManagementState
         console.log('[应用管理Store] 状态已加载:', state)
@@ -84,7 +86,7 @@ export const useApplicationManagementStore = defineStore('applicationManagement'
       console.error('[应用管理Store] 加载状态失败:', error)
       // 清除损坏的数据
       if (storageKey) {
-        localStorage.removeItem(storageKey)
+        contextStorage.removeItem(storageKey)
       }
     }
     return null
@@ -123,10 +125,11 @@ export const useApplicationManagementStore = defineStore('applicationManagement'
     showServiceTree.value = false
     sidebarWidth.value = 320
     activeTab.value = 'basic'
+    shouldRefreshOnActivate.value = false
 
-    // 清空 localStorage
+    // 清空当前标签页存储
     if (storageKey) {
-      localStorage.removeItem(storageKey)
+      contextStorage.removeItem(storageKey)
       console.log('[应用管理Store] 状态已清空')
     }
   }
@@ -134,13 +137,13 @@ export const useApplicationManagementStore = defineStore('applicationManagement'
   // 清空所有项目的存储数据
   const clearAllStoredData = () => {
     try {
-      // 获取所有 localStorage 的键
-      const keys = Object.keys(localStorage)
+      // 获取所有当前标签页存储的键
+      const keys = Object.keys(contextStorage)
       // 过滤出应用管理相关的键
       const appManagementKeys = keys.filter((key) => key.startsWith(STORAGE_KEY_PREFIX))
       // 删除所有相关键
       appManagementKeys.forEach((key) => {
-        localStorage.removeItem(key)
+        contextStorage.removeItem(key)
       })
 
       // 清空当前状态
@@ -217,6 +220,11 @@ export const useApplicationManagementStore = defineStore('applicationManagement'
     saveState()
   }
 
+  // 标记页面下次激活时需要刷新
+  const markRefreshOnActivate = (value = true) => {
+    shouldRefreshOnActivate.value = value
+  }
+
   // 初始化 Store
   const initializeStore = async () => {
     if (initialized.value) return
@@ -267,6 +275,7 @@ export const useApplicationManagementStore = defineStore('applicationManagement'
     showServiceTree,
     sidebarWidth,
     activeTab,
+    shouldRefreshOnActivate,
     initialized,
 
     // 方法
@@ -277,6 +286,7 @@ export const useApplicationManagementStore = defineStore('applicationManagement'
     setShowServiceTree,
     setSidebarWidth,
     setActiveTab,
+    markRefreshOnActivate,
     clearState,
     clearAllStoredData,
     saveState,

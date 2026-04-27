@@ -34,16 +34,42 @@ export interface UserInfo {
   permissions?: string[]
 }
 
+function removeStorageItem(key: string): void {
+  try {
+    localStorage.removeItem(key)
+    sessionStorage.removeItem(key)
+  } catch {
+    // 静默处理错误
+  }
+}
+
+function clearStorageKeys(storage: Storage, predicate: (key: string) => boolean): void {
+  Object.keys(storage).forEach((key) => {
+    try {
+      if (predicate(key)) {
+        storage.removeItem(key)
+      }
+    } catch {
+      // 静默处理错误
+    }
+  })
+}
+
 /**
- * 清理所有页面的 localStorage 缓存数据
+ * 清理所有页面的缓存数据
  * 包括：集群选择、工作空间选择、应用选择、标签页状态等
  */
 function clearAllPageStorage(): void {
   // 清理项目 store 的数据
   useProjectStore().clearAllStoredData()
 
-  // 定义所有需要清理的 localStorage 键
+  // 定义所有需要清理的业务上下文键
   const storageKeys = [
+    // 当前平台和工作台上下文
+    'art-selected-project',
+    'workload-selected-cluster',
+    'workload-selected-namespace',
+
     // 集群资源管理页面
     'cluster-resource-selected-cluster',
     'cluster-resource-active-tab',
@@ -79,6 +105,13 @@ function clearAllPageStorage(): void {
     // 业务数据缓存
     'probe-selected-cluster',
     'prometheusrule-selected-cluster',
+    'inspection-report-cluster',
+    'inspection-dashboard-cluster',
+    'inspection-config-cluster',
+    'cluster-log-center-cluster',
+    'cluster-log-dashboard-event-cluster',
+    'cluster-log-alert-cluster',
+    'cluster-log-config-cluster',
     'last_unread_count',
     'unread_alert_viewed',
     'project_resource_pool_selected_project_id',
@@ -93,36 +126,32 @@ function clearAllPageStorage(): void {
 
   // 批量清理所有存储键
   storageKeys.forEach((key) => {
-    try {
-      localStorage.removeItem(key)
-    } catch (error) {
-      // 静默处理错误
-    }
+    removeStorageItem(key)
   })
 
+  const storages = [localStorage, sessionStorage]
+
   // 清理动态键（模式匹配）
-  const allKeys = Object.keys(localStorage)
-  allKeys.forEach((key) => {
-    try {
+  storages.forEach((storage) => {
+    clearStorageKeys(storage, (key) => {
       // 清理应用管理页面的动态状态
-      if (key.startsWith('art-app-management-')) {
-        localStorage.removeItem(key)
-      }
+      if (key.startsWith('art-app-management-')) return true
       // 清理镜像仓库视图模式缓存
-      if (key.startsWith('repo-')) {
-        localStorage.removeItem(key)
-      }
+      if (key.startsWith('repo-')) return true
       // 清理监控相关缓存
-      if (key.startsWith('monitor-')) {
-        localStorage.removeItem(key)
-      }
+      if (key.startsWith('monitor-')) return true
       // 清理图表时间范围缓存
-      if (key.endsWith('-time-range')) {
-        localStorage.removeItem(key)
-      }
-    } catch (error) {
-      // 静默处理错误
-    }
+      return key.endsWith('-time-range')
+    })
+  })
+
+  const tabScopedStoreIds = ['platform', 'worktab']
+
+  tabScopedStoreIds.forEach((storeId) => {
+    const pattern = StorageConfig.createKeyPattern(storeId)
+    clearStorageKeys(localStorage, (key) => pattern.test(key))
+    clearStorageKeys(sessionStorage, (key) => pattern.test(key))
+    removeStorageItem(storeId)
   })
 }
 
@@ -283,7 +312,7 @@ export const useUserStore = defineStore(
           username: info.value.userName,
           uuid: (info.value as any).uuid
         })
-      } catch (error) {
+      } catch {
         // 静默处理错误
       }
 

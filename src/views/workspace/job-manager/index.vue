@@ -405,14 +405,14 @@
   const projectStore = useProjectStore()
   const selectedProject = computed(() => projectStore.selectedProject)
 
-  // 本地存储的 key
+  // 当前标签页存储的 key
   const STORAGE_KEY_CLUSTER = 'job-manager-selected-cluster'
   const STORAGE_KEY_WORKSPACE = 'job-manager-selected-workspace'
 
-  // 工具函数：从 localStorage 加载
+  // 工具函数：从 sessionStorage 加载
   function loadFromStorage(key: string): number | null {
     try {
-      const value = localStorage.getItem(key)
+      const value = sessionStorage.getItem(key)
       return value ? Number(value) : null
     } catch (error) {
       console.error('加载存储失败:', error)
@@ -420,13 +420,13 @@
     }
   }
 
-  // 工具函数：保存到 localStorage
+  // 工具函数：保存到 sessionStorage
   function saveToStorage(key: string, value: number | null) {
     try {
       if (value !== null) {
-        localStorage.setItem(key, String(value))
+        sessionStorage.setItem(key, String(value))
       } else {
-        localStorage.removeItem(key)
+        sessionStorage.removeItem(key)
       }
     } catch (error) {
       console.error('保存存储失败:', error)
@@ -1847,7 +1847,7 @@
         return
       }
 
-      // 先从 localStorage 读取保存的值
+      // 先从 sessionStorage 读取保存的值
       const savedClusterId = loadFromStorage(STORAGE_KEY_CLUSTER)
       const savedWorkspaceId = loadFromStorage(STORAGE_KEY_WORKSPACE)
 

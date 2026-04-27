@@ -30,9 +30,9 @@
  * - 首页自动保留
  *
  * ## 持久化
- * - 使用 localStorage 存储
+ * - 使用 sessionStorage 存储
  * - 存储键：sys-v{version}-worktab
- * - 刷新页面保持标签状态
+ * - 刷新当前标签页保持标签状态，不跨平台页面共享
  *
  * @module store/modules/worktab
  * @author Kube Nova Team
@@ -562,7 +562,7 @@ export const useWorktabStore = defineStore(
   {
     persist: {
       key: 'worktab',
-      storage: localStorage
+      storage: sessionStorage
     }
   }
 )

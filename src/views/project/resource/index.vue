@@ -508,18 +508,18 @@
   }
 
   /**
-   * 从 localStorage 恢复状态
+   * 从 sessionStorage 恢复状态
    */
   const restoreFromStorage = () => {
     try {
       // 恢复项目选择
-      const savedProjectId = localStorage.getItem(STORAGE_KEY.PROJECT_ID)
+      const savedProjectId = sessionStorage.getItem(STORAGE_KEY.PROJECT_ID)
       if (savedProjectId) {
         selectedProjectId.value = parseInt(savedProjectId)
       }
 
       // 恢复视图模式
-      const savedViewMode = localStorage.getItem(STORAGE_KEY.VIEW_MODE)
+      const savedViewMode = sessionStorage.getItem(STORAGE_KEY.VIEW_MODE)
       if (savedViewMode === 'card' || savedViewMode === 'list') {
         viewMode.value = savedViewMode
 
@@ -538,28 +538,28 @@
   }
 
   /**
-   * 保存状态到 localStorage
+   * 保存状态到 sessionStorage
    */
   const saveToStorage = () => {
     try {
       if (selectedProjectId.value) {
-        localStorage.setItem(STORAGE_KEY.PROJECT_ID, String(selectedProjectId.value))
+        sessionStorage.setItem(STORAGE_KEY.PROJECT_ID, String(selectedProjectId.value))
       } else {
-        localStorage.removeItem(STORAGE_KEY.PROJECT_ID)
+        sessionStorage.removeItem(STORAGE_KEY.PROJECT_ID)
       }
 
-      localStorage.setItem(STORAGE_KEY.VIEW_MODE, viewMode.value)
+      sessionStorage.setItem(STORAGE_KEY.VIEW_MODE, viewMode.value)
     } catch (error) {
       console.error('保存状态失败:', error)
     }
   }
 
-  // 监听项目选择变化，保存到 localStorage
+  // 监听项目选择变化，保存到 sessionStorage
   watch(selectedProjectId, () => {
     saveToStorage()
   })
 
-  // 监听视图模式变化，保存到 localStorage
+  // 监听视图模式变化，保存到 sessionStorage
   watch(viewMode, () => {
     saveToStorage()
   })
@@ -704,7 +704,7 @@
           // 如果项目不存在了，清除选择
           selectedProjectId.value = null
           selectedProject.value = null
-          localStorage.removeItem(STORAGE_KEY.PROJECT_ID)
+          sessionStorage.removeItem(STORAGE_KEY.PROJECT_ID)
         }
       }
     } catch (error) {

@@ -1,6 +1,5 @@
 <script setup lang="ts">
-  import { ref, computed, watch } from 'vue'
-  import { ElMessage } from 'element-plus'
+  import { computed, nextTick, ref, watch } from 'vue'
   import {
     Server,
     RefreshCw,
@@ -20,11 +19,17 @@
     resourceType: string
     searchKeyword?: string
     applications?: OnecProjectApplication[]
+    loading?: boolean
+    controlled?: boolean
+    currentApplicationId?: number | null
   }
 
   const props = withDefaults(defineProps<Props>(), {
     searchKeyword: '',
-    applications: () => []
+    applications: () => [],
+    loading: false,
+    controlled: false,
+    currentApplicationId: null
   })
 
   const emit = defineEmits<{
@@ -37,7 +42,6 @@
   const loading = ref(false)
   const localSearchKeyword = ref('')
   const lastWorkspaceId = ref<number | null>(null)
-  // ⭐ 添加加载状态标记
   const isLoading = ref(false)
 
   const treeProps = {
@@ -45,49 +49,52 @@
     children: 'children'
   }
 
-  // ⭐ 优先使用父组件传入的数据
   const applications = computed(() => {
-    // 如果父组件有数据，优先使用
-    if (props.applications && props.applications.length > 0) {
+    if (props.controlled) {
       return props.applications
     }
     return localApplications.value
   })
 
-  // 过滤应用
+  const normalizeResourceType = (type: string) => {
+    return type?.toLowerCase() || ''
+  }
+
+  const displayLoading = computed(() => {
+    return props.controlled ? props.loading : loading.value
+  })
+
   const filteredApplications = computed(() => {
     let filtered = applications.value
 
-    // 按资源类型过滤
     if (props.resourceType && props.resourceType !== 'all') {
-      filtered = filtered.filter((app) => app.resourceType === props.resourceType)
+      filtered = filtered.filter((app) => {
+        return normalizeResourceType(app.resourceType) === normalizeResourceType(props.resourceType)
+      })
     }
 
-    // 按搜索关键词过滤
     if (localSearchKeyword.value) {
       const keyword = localSearchKeyword.value.toLowerCase()
       filtered = filtered.filter(
         (app) =>
-          app.nameCn.toLowerCase().includes(keyword) ||
-          app.nameEn.toLowerCase().includes(keyword) ||
-          app.resourceType.toLowerCase().includes(keyword)
+          (app.nameCn || '').toLowerCase().includes(keyword) ||
+          (app.nameEn || '').toLowerCase().includes(keyword) ||
+          normalizeResourceType(app.resourceType).includes(keyword)
       )
     }
 
     return filtered
   })
 
-  // 树形数据
   const treeData = computed(() => {
     return filteredApplications.value.map((app) => ({
       id: app.id,
       label: app.nameCn || app.nameEn,
-      resourceType: app.resourceType,
+      resourceType: normalizeResourceType(app.resourceType),
       raw: app
     }))
   })
 
-  // 获取资源图标
   const getResourceIcon = (type: string) => {
     const iconMap: Record<string, any> = {
       pod: Box,
@@ -100,7 +107,6 @@
     return iconMap[type] || Package
   }
 
-  // 获取资源类型标签
   const getResourceTypeTag = (type: string) => {
     const tagMap: Record<string, string> = {
       pod: 'info',
@@ -120,7 +126,7 @@
       return
     }
 
-    if (props.applications && props.applications.length > 0 && !force) {
+    if (props.controlled) {
       return
     }
 
@@ -150,35 +156,64 @@
     }
   }
 
-  // 节点点击
   const handleNodeClick = (data: any) => {
     if (data.raw) {
       emit('nodeClick', data.raw)
     }
   }
 
-  // 刷新
   const handleRefresh = () => {
-    loadApplications(true) // 强制刷新
+    if (!props.controlled) {
+      loadApplications(true)
+    }
     emit('refresh')
   }
 
-  // 搜索
-  const handleSearch = () => {
-    // 搜索逻辑由 computed 自动处理
+  const syncCurrentNode = async () => {
+    await nextTick()
+    if (!treeRef.value) {
+      return
+    }
+    if (props.currentApplicationId) {
+      treeRef.value.setCurrentKey(props.currentApplicationId)
+      return
+    }
+    treeRef.value.setCurrentKey(undefined)
   }
 
   watch(
     () => props.workspace?.id,
     (newId, oldId) => {
-      // 只在真正变化时才加载
       if (newId !== oldId) {
-        // 如果父组件没有传数据，才自己加载
-        if (!props.applications || props.applications.length === 0) {
+        localSearchKeyword.value = ''
+        if (!props.controlled) {
           loadApplications()
         }
       }
     }
+  )
+
+  watch(
+    () => props.searchKeyword,
+    (keyword) => {
+      localSearchKeyword.value = keyword || ''
+    },
+    { immediate: true }
+  )
+
+  watch(
+    () => props.currentApplicationId,
+    () => {
+      syncCurrentNode()
+    }
+  )
+
+  watch(
+    treeData,
+    () => {
+      syncCurrentNode()
+    },
+    { deep: false }
   )
 
   defineExpose({
@@ -212,7 +247,6 @@
         v-model="localSearchKeyword"
         placeholder="搜索服务..."
         clearable
-        @input="handleSearch"
       >
         <template #prefix>
           <Search :size="16" />
@@ -225,7 +259,7 @@
         <ElEmpty :image-size="80" description="请先选择工作空间" />
       </div>
 
-      <div v-else-if="loading" class="loading-state">
+      <div v-else-if="displayLoading" class="loading-state">
         <ElIcon class="is-loading">
           <Loader :size="32" />
         </ElIcon>
@@ -249,9 +283,7 @@
         <template #default="{ node, data }">
           <div class="tree-node">
             <component :is="getResourceIcon(data.resourceType)" :size="16" class="node-icon" />
-            <ElTooltip :content="data.label" placement="top" :show-after="500">
-              <span class="node-label">{{ data.label }}</span>
-            </ElTooltip>
+            <span class="node-label" :title="data.label">{{ data.label }}</span>
             <ElTag :type="getResourceTypeTag(data.resourceType)" size="small" class="node-tag">
               {{ data.resourceType }}
             </ElTag>

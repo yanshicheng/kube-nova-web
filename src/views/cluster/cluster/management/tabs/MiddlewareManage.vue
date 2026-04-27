@@ -394,7 +394,8 @@
     }
 
     saveLoading.value = true
-    const { id, ...requestData } = configForm
+    const requestData = { ...configForm }
+    delete requestData.id
     await addClusterAppApi(requestData)
     ElMessage.success('配置保存成功')
     configDialogVisible.value = false
@@ -414,7 +415,8 @@
     }
 
     testLoading.value = true
-    const { id, ...requestData } = configForm
+    const requestData = { ...configForm }
+    delete requestData.id
     await addClusterAppApi(requestData)
     await loadAppList()
     const savedApp = configuredApps.value.find((app) => app.appCode === configForm.appCode)
@@ -548,7 +550,10 @@
         <!-- 分类头部 -->
         <div class="category-header">
           <div class="category-info">
-            <div class="category-icon" :style="{ background: category.gradient }">
+            <div
+              class="category-icon"
+              :style="{ background: `${category.color}14`, color: category.color }"
+            >
               <img
                 v-if="category.categoryIconSrc"
                 :src="category.categoryIconSrc"
@@ -584,9 +589,12 @@
             <!-- 卡片内容 -->
             <div class="card-content">
               <div class="card-top">
-                <div class="app-icon" :style="{ background: `${category.color}15` }">
+                <div
+                  class="app-icon"
+                  :style="{ background: `${category.color}12`, color: category.color }"
+                >
                   <img v-if="app.iconSrc" :src="app.iconSrc" :alt="app.name" />
-                  <component v-else :is="app.icon" :style="{ color: category.color }" />
+                  <component v-else :is="app.icon" />
                 </div>
                 <div class="app-info">
                   <h4>{{ app.name }}</h4>
@@ -895,10 +903,12 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 14px 18px;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      border-radius: 10px;
-      margin-bottom: 16px;
+      gap: 16px;
+      padding: 18px 20px;
+      margin-bottom: 20px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
 
       .header-left {
         display: flex;
@@ -906,14 +916,16 @@
         gap: 12px;
 
         .header-icon {
-          width: 36px;
-          height: 36px;
-          background: rgba(255, 255, 255, 0.2);
-          border-radius: 8px;
+          width: 40px;
+          height: 40px;
+          background: #eff6ff;
+          border: 1px solid #dbeafe;
+          border-radius: 12px;
           display: flex;
           align-items: center;
           justify-content: center;
-          color: white;
+          color: #2563eb;
+
           svg {
             width: 18px;
             height: 18px;
@@ -922,30 +934,38 @@
 
         .header-text {
           h2 {
-            font-size: 16px;
+            font-size: 18px;
             font-weight: 600;
-            color: white;
-            margin: 0 0 2px 0;
+            color: #0f172a;
+            margin: 0 0 4px 0;
           }
+
           p {
-            font-size: 12px;
-            color: rgba(255, 255, 255, 0.8);
+            font-size: 13px;
+            color: #64748b;
             margin: 0;
           }
         }
       }
 
       :deep(.el-button) {
-        background: rgba(255, 255, 255, 0.2);
-        border: none;
-        color: white;
+        height: 36px;
+        padding: 0 14px;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        color: #334155;
+
         svg {
           width: 14px;
           height: 14px;
           margin-right: 4px;
         }
+
         &:hover {
-          background: rgba(255, 255, 255, 0.3);
+          border-color: #93c5fd;
+          color: #2563eb;
+          background: #eff6ff;
         }
       }
     }
@@ -961,24 +981,27 @@
         display: flex;
         justify-content: space-between;
         align-items: center;
-        padding: 10px 14px;
-        background: #f8fafc;
-        border-radius: 8px;
-        margin-bottom: 10px;
+        gap: 12px;
+        padding: 12px 16px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        margin-bottom: 12px;
 
         .category-info {
           display: flex;
           align-items: center;
-          gap: 10px;
+          gap: 12px;
 
           .category-icon {
-            width: 28px;
-            height: 28px;
-            border-radius: 6px;
+            width: 32px;
+            height: 32px;
+            border-radius: 10px;
             display: flex;
             align-items: center;
             justify-content: center;
-            color: white;
+            border: 1px solid currentColor;
+
             svg {
               width: 14px;
               height: 14px;
@@ -991,13 +1014,14 @@
           }
 
           .category-name {
-            font-size: 14px;
+            font-size: 15px;
             font-weight: 600;
-            color: #1e293b;
+            color: #0f172a;
           }
+
           .category-count {
             font-size: 12px;
-            color: #94a3b8;
+            color: #64748b;
           }
         }
 
@@ -1005,9 +1029,13 @@
           .stat {
             display: flex;
             align-items: center;
-            gap: 4px;
+            gap: 6px;
+            padding: 6px 10px;
+            border-radius: 999px;
+            background: #ecfdf5;
             font-size: 12px;
-            color: #64748b;
+            color: #059669;
+
             i {
               width: 6px;
               height: 6px;
@@ -1022,61 +1050,69 @@
 
       .apps-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-        gap: 10px;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 14px;
 
         .app-card {
           position: relative;
           background: white;
           border: 1px solid #e5e7eb;
-          border-radius: 8px;
+          border-radius: 14px;
           cursor: pointer;
           transition: all 0.2s ease;
           overflow: hidden;
 
           &:hover {
-            border-color: #667eea;
-            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.12);
+            border-color: #cbd5e1;
+            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+            transform: translateY(-2px);
           }
 
           &.healthy {
-            border-color: #d1fae5;
+            border-color: #bbf7d0;
           }
+
           &.error {
             border-color: #fecaca;
           }
 
           .status-bar {
-            height: 3px;
+            height: 2px;
             background: #e5e7eb;
+
             &.healthy {
-              background: linear-gradient(90deg, #10b981, #34d399);
+              background: #10b981;
             }
+
             &.error {
-              background: linear-gradient(90deg, #ef4444, #f87171);
+              background: #ef4444;
             }
           }
 
           .card-content {
-            padding: 12px;
+            padding: 16px;
 
             .card-top {
               display: flex;
-              gap: 10px;
-              margin-bottom: 10px;
+              gap: 12px;
+              margin-bottom: 14px;
 
               .app-icon {
-                width: 36px;
-                height: 36px;
-                border-radius: 8px;
+                width: 40px;
+                height: 40px;
+                border-radius: 12px;
                 display: flex;
                 align-items: center;
                 justify-content: center;
                 flex-shrink: 0;
+                border: 1px solid #e2e8f0;
+
                 svg {
                   width: 18px;
                   height: 18px;
+                  color: currentColor;
                 }
+
                 img {
                   width: 20px;
                   height: 20px;
@@ -1087,17 +1123,19 @@
               .app-info {
                 flex: 1;
                 min-width: 0;
+
                 h4 {
-                  font-size: 13px;
+                  font-size: 14px;
                   font-weight: 600;
-                  color: #1e293b;
-                  margin: 0 0 2px 0;
+                  color: #0f172a;
+                  margin: 0 0 4px 0;
                 }
+
                 p {
-                  font-size: 11px;
+                  font-size: 12px;
                   color: #64748b;
                   margin: 0;
-                  line-height: 1.4;
+                  line-height: 1.5;
                   display: -webkit-box;
                   -webkit-line-clamp: 2;
                   -webkit-box-orient: vertical;
@@ -1110,20 +1148,23 @@
               display: flex;
               justify-content: space-between;
               align-items: center;
-              padding-top: 10px;
-              border-top: 1px solid #f3f4f6;
+              gap: 12px;
+              padding-top: 12px;
+              border-top: 1px solid #eef2f7;
 
               .meta {
                 display: flex;
-                gap: 12px;
+                gap: 8px;
+                flex-wrap: wrap;
 
                 .port,
                 .status {
                   display: flex;
                   align-items: center;
-                  gap: 3px;
-                  font-size: 11px;
+                  gap: 4px;
+                  font-size: 12px;
                   color: #64748b;
+
                   svg {
                     width: 12px;
                     height: 12px;
@@ -1133,16 +1174,19 @@
                 .port {
                   &.clickable {
                     cursor: pointer;
-                    padding: 2px 6px;
-                    border-radius: 4px;
+                    padding: 4px 8px;
+                    border-radius: 999px;
+                    background: #f8fafc;
+                    border: 1px solid #e2e8f0;
                     transition: all 0.2s;
 
                     &:hover {
-                      background: #667eea;
-                      color: white;
+                      background: #eff6ff;
+                      border-color: #bfdbfe;
+                      color: #2563eb;
 
                       svg {
-                        color: white;
+                        color: #2563eb;
                       }
                     }
                   }
@@ -1155,11 +1199,11 @@
                 gap: 8px;
 
                 .test-btn {
-                  width: 24px;
-                  height: 24px;
-                  border: none;
-                  background: #f3f4f6;
-                  border-radius: 4px;
+                  width: 28px;
+                  height: 28px;
+                  border: 1px solid #e2e8f0;
+                  background: #f8fafc;
+                  border-radius: 8px;
                   display: flex;
                   align-items: center;
                   justify-content: center;
@@ -1168,9 +1212,11 @@
                   transition: all 0.2s;
 
                   &:hover {
-                    background: #10b981;
-                    color: white;
+                    border-color: #bbf7d0;
+                    background: #ecfdf5;
+                    color: #059669;
                   }
+
                   &:disabled {
                     opacity: 0.5;
                     cursor: not-allowed;
@@ -1187,10 +1233,11 @@
                 .config-btn {
                   display: flex;
                   align-items: center;
-                  gap: 2px;
-                  font-size: 11px;
-                  color: #667eea;
-                  font-weight: 500;
+                  gap: 4px;
+                  font-size: 12px;
+                  color: #2563eb;
+                  font-weight: 600;
+
                   svg {
                     width: 12px;
                     height: 12px;
@@ -1206,37 +1253,45 @@
     // 对话框
     :deep(.config-dialog) {
       .el-dialog {
-        border-radius: 10px;
+        border-radius: 16px;
       }
+
       .el-dialog__header {
-        padding: 14px 18px;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        padding: 18px 20px;
+        background: #ffffff;
+        border-bottom: 1px solid #eef2f7;
         margin: 0;
+
         .el-dialog__title {
-          color: white;
-          font-size: 15px;
+          color: #0f172a;
+          font-size: 16px;
           font-weight: 600;
         }
+
         .el-dialog__headerbtn .el-dialog__close {
-          color: white;
+          color: #64748b;
         }
       }
+
       .el-dialog__body {
-        padding: 16px;
+        padding: 20px;
         max-height: 60vh;
         overflow-y: auto;
       }
+
       .el-dialog__footer {
-        padding: 12px 16px;
-        border-top: 1px solid #f1f5f9;
+        padding: 16px 20px;
+        border-top: 1px solid #eef2f7;
       }
     }
 
     .form-section {
-      background: #f9fafb;
-      border-radius: 8px;
-      padding: 14px;
-      margin-bottom: 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+
       &:last-child {
         margin-bottom: 0;
       }
@@ -1244,15 +1299,16 @@
       .section-title {
         display: flex;
         align-items: center;
-        gap: 6px;
-        font-size: 13px;
+        gap: 8px;
+        font-size: 14px;
         font-weight: 600;
-        color: #374151;
-        margin-bottom: 12px;
+        color: #0f172a;
+        margin-bottom: 14px;
+
         svg {
           width: 14px;
           height: 14px;
-          color: #667eea;
+          color: #2563eb;
         }
       }
 
@@ -1269,10 +1325,12 @@
       }
 
       :deep(.el-form-item) {
-        margin-bottom: 12px;
+        margin-bottom: 14px;
+
         &:last-child {
           margin-bottom: 0;
         }
+
         .el-form-item__label {
           font-size: 12px;
           color: #4b5563;
@@ -1319,6 +1377,26 @@
       .right-btns {
         display: flex;
         gap: 8px;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .panel-header,
+      .category-header,
+      .card-footer,
+      .dialog-footer {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .apps-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .form-section {
+        .form-row {
+          grid-template-columns: 1fr;
+        }
       }
     }
   }

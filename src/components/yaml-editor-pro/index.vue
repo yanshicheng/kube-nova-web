@@ -279,7 +279,6 @@
     Moon,
     WarningFilled,
     CircleCheckFilled,
-    Close,
     Lock,
     Position,
     Files,
@@ -372,10 +371,18 @@
   const enableHighlight = ref(props.enableHighlight)
   const scrollTop = ref(0)
   const isComposing = ref(false)
-  const validateTimer = ref<NodeJS.Timeout | null>(null)
+  const validateTimer = ref<ReturnType<typeof setTimeout> | null>(null)
 
   // 计算属性
   const lines = computed(() => localContent.value.split('\n'))
+
+  const errorLineSet = computed(() => {
+    const set = new Set<number>()
+    for (const error of errorLines.value) {
+      set.add(error.line)
+    }
+    return set
+  })
 
   const statusClass = computed(() => {
     if (errorCount.value > 0) return 'error'
@@ -409,12 +416,7 @@
     const positions: any[] = []
     const lines = localContent.value.split('\n')
 
-    const errorLineSet = new Set<number>()
-    errorLines.value.forEach((error) => {
-      errorLineSet.add(error.line)
-    })
-
-    errorLineSet.forEach((lineNumber) => {
+    errorLineSet.value.forEach((lineNumber) => {
       const lineIndex = lineNumber - 1
       if (lineIndex < 0 || lineIndex >= lines.length) return
 
@@ -441,14 +443,22 @@
     return positions
   })
 
+  const isYamlDocumentSeparator = (text: string): boolean => {
+    return /^---(?:\s+#.*)?$/.test(text) || /^\.\.\.(?:\s+#.*)?$/.test(text)
+  }
+
   const highlightedContent = computed(() => {
     if (!enableHighlight.value) return escapeHtml(localContent.value)
 
     const lines = localContent.value.split('\n')
     return lines
-      .map((line, index) => {
+      .map((line) => {
         if (!line.trim()) {
           return '<span class="line">&nbsp;</span>'
+        }
+
+        if (isYamlDocumentSeparator(line.trim())) {
+          return `<span class="line"><span style="color: ${isDarkTheme.value ? '#c586c0' : '#8250df'}; font-weight: 600;">${escapeHtml(line)}</span></span>`
         }
 
         if (line.trim().startsWith('#')) {
@@ -532,14 +542,20 @@
     return `<span style="color: ${isDark ? '#73c991' : '#0a3069'};">${escapeHtml(value)}</span>`
   }
 
+  const htmlEscapeMap: Record<string, string> = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }
+
   const escapeHtml = (text: string): string => {
-    const div = document.createElement('div')
-    div.textContent = text
-    return div.innerHTML
+    return text.replace(/[&<>"']/g, (char) => htmlEscapeMap[char])
   }
 
   const hasError = (lineNumber: number): boolean => {
-    return errorLines.value.some((error) => error.line === lineNumber)
+    return errorLineSet.value.has(lineNumber)
   }
 
   const validateYaml = (immediate = false) => {
@@ -568,9 +584,9 @@
     const errors: ErrorInfo[] = []
     const lines = localContent.value.split('\n')
 
-    // 首先使用 js-yaml 进行基础验证
+    // 首先使用 js-yaml 进行基础验证（支持多文档）
     try {
-      yaml.load(localContent.value)
+      yaml.loadAll(localContent.value, () => {})
     } catch (error: any) {
       if (error.mark) {
         errors.push({
@@ -637,6 +653,13 @@
 
       // 跳过空行和注释
       if (!trimmedLine || trimmedLine.startsWith('#')) continue
+
+      // 跳过 YAML 多文档分隔符
+      if (isYamlDocumentSeparator(trimmedLine)) {
+        inLabelSection = false
+        inAnnotationSection = false
+        continue
+      }
 
       // ============ 关键修复：跳过多行字符串块内的行 ============
       if (multilineBlockLines.has(lineNumber)) {
@@ -733,7 +756,12 @@
       }
 
       // 破折号后空格检查
-      if (trimmedLine.startsWith('-') && trimmedLine.length > 1 && trimmedLine[1] !== ' ') {
+      if (
+        trimmedLine.startsWith('-') &&
+        !isYamlDocumentSeparator(trimmedLine) &&
+        trimmedLine.length > 1 &&
+        trimmedLine[1] !== ' '
+      ) {
         if (!errors.some((e) => e.line === lineNumber)) {
           errors.push({
             line: lineNumber,
@@ -770,14 +798,22 @@
     }
 
     try {
-      const parsed = yaml.load(localContent.value)
-      const formatted = yaml.dump(parsed, {
+      const docs: any[] = []
+      yaml.loadAll(localContent.value, (doc) => {
+        if (doc !== undefined) {
+          docs.push(doc)
+        }
+      })
+
+      const dumpOptions = {
         indent: props.tabSize,
         lineWidth: -1,
         noRefs: true,
         sortKeys: false,
         noCompatMode: true
-      })
+      } as const
+
+      const formatted = docs.map((doc) => yaml.dump(doc, dumpOptions).trimEnd()).join('\n---\n')
       localContent.value = formatted
       emit('update:modelValue', formatted)
       emit('format', formatted)
@@ -1095,7 +1131,7 @@
     }
   )
 
-  watch(localContent, (newValue, oldValue) => {
+  watch(localContent, (newValue) => {
     if (props.readonly && newValue !== props.modelValue) {
       nextTick(() => {
         localContent.value = props.modelValue

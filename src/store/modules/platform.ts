@@ -3,6 +3,8 @@
  *
  * 提供多系统平台相关的状态管理
  *
+ * 当前平台按浏览器标签页隔离，避免多个平台页面互相覆盖。
+ *
  * @module store/modules/platform
  */
 import { defineStore } from 'pinia'
@@ -160,11 +162,11 @@ export const usePlatformStore = defineStore(
     }
   },
   {
-    // 持久化配置
+    // 当前平台必须按标签页隔离，否则多平台同时操作会互相覆盖。
     persist: {
       key: 'platform',
-      storage: localStorage,
-      paths: ['currentPlatformId'] // 只持久化当前平台 ID
+      storage: sessionStorage,
+      paths: ['currentPlatformId']
     }
   }
 )

@@ -204,6 +204,7 @@
   const loading = ref(false)
   const detailVisible = ref(false)
   const currentAudit = ref<ProjectAuditLog | null>(null)
+  const lastAuditRequestKey = ref('')
 
   const pagination = reactive({
     current: 1,
@@ -253,12 +254,31 @@
     detailVisible.value = true
   }
 
-  // 🔧 修复：添加防重复加载检查
-  const loadAuditLogs = async () => {
-    // 防止重复加载
-    if (loading.value) return
+  const getAuditRequestKey = (refreshToken = props.refreshTrigger) => {
+    return [
+      selectedProject.value?.id || 0,
+      currentCluster.value?.clusterUuid || 'no-cluster',
+      props.workspace?.id || 0,
+      props.application.id,
+      pagination.current,
+      pagination.size,
+      refreshToken
+    ].join(':')
+  }
+
+  const loadAuditLogs = async (
+    options: {
+      force?: boolean
+      requestKey?: string
+    } = {}
+  ) => {
+    const { force = false, requestKey = getAuditRequestKey() } = options
 
     if (!canLoadData.value) return
+
+    if (loading.value || (!force && requestKey === lastAuditRequestKey.value)) return
+
+    lastAuditRequestKey.value = requestKey
 
     loading.value = true
     try {
@@ -284,31 +304,29 @@
 
   const handleRefresh = () => {
     pagination.current = 1
-    loadAuditLogs()
+    loadAuditLogs({ force: true, requestKey: getAuditRequestKey() })
   }
 
   const handleSizeChange = (size: number) => {
     pagination.size = size
     pagination.current = 1
-    loadAuditLogs()
+    loadAuditLogs({ force: true, requestKey: getAuditRequestKey() })
   }
 
   const handleCurrentChange = (current: number) => {
     pagination.current = current
-    loadAuditLogs()
+    loadAuditLogs({ force: true, requestKey: getAuditRequestKey() })
   }
 
-  // 🔧 修复：watch 添加条件判断，避免初始化时触发
   watch(
     () => props.refreshTrigger,
     (newVal, oldVal) => {
       if (newVal > 0 && newVal !== oldVal) {
-        loadAuditLogs()
+        loadAuditLogs({ requestKey: getAuditRequestKey(newVal) })
       }
     }
   )
 
-  // 🔧 修复：依赖项变化时的 watch，添加 immediate: false
   watch(
     [
       () => selectedProject.value?.id,
@@ -317,11 +335,10 @@
       () => props.application.id
     ],
     (newValues, oldValues) => {
-      // 只有当值真正变化时才重新加载（排除初始化）
       const hasOldValues = oldValues.some((v) => v !== undefined)
       if (hasOldValues) {
         pagination.current = 1
-        loadAuditLogs()
+        loadAuditLogs({ force: true, requestKey: getAuditRequestKey() })
       }
     }
   )

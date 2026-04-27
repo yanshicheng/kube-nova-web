@@ -103,25 +103,15 @@
   import { ref, computed } from 'vue'
   import { storeToRefs } from 'pinia'
   import { usePlatformStore } from '@/store/modules/platform'
-  import { useMenuStore } from '@/store/modules/menu'
-  import { useWorktabStore } from '@/store/modules/worktab'
-  import { ElMessage, ElMessageBox } from 'element-plus'
-  import { loadingService } from '@/utils/ui'
-  import { MenuProcessor, RouteRegistry, IframeRouteManager } from '@/router/core'
   import { useRouter } from 'vue-router'
-  import { useCommon } from '@/hooks/core/useCommon'
   import type { PlatformSysPlatform } from '@/api/portal/platform'
 
   defineOptions({ name: 'ArtPlatformSelector' })
 
   const router = useRouter()
   const platformStore = usePlatformStore()
-  const menuStore = useMenuStore()
-  const worktabStore = useWorktabStore()
   const { platformList, currentPlatformId } = storeToRefs(platformStore)
   const popoverVisible = ref(false)
-  const menuProcessor = new MenuProcessor()
-  const routeRegistry = new RouteRegistry(router)
 
   // 当前平台
   const currentPlatform = computed(() => {
@@ -133,62 +123,29 @@
     return platformList.value.filter((p) => p.id !== currentPlatformId.value)
   })
 
-  const handleSelect = async (platform: PlatformSysPlatform) => {
+  const handleSelect = (platform: PlatformSysPlatform) => {
     if (platform.id === currentPlatformId.value || platform.isEnable !== 1) return
     popoverVisible.value = false
 
-    try {
-      await ElMessageBox.confirm(`确定切换到「${platform.platformName}」？`, '切换平台', {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'info'
-      })
-      await switchPlatform(platform)
-    } catch (e: any) {
-      if (e === 'cancel' || e === 'close') return
-      ElMessage.error('切换平台失败，请联系管理员!')
-    }
+    openPlatformPage(buildPlatformUrl(platform.id))
   }
 
-  const switchPlatform = async (platform: PlatformSysPlatform) => {
-    loadingService.showLoading()
-    const prevId = currentPlatformId.value
+  const buildPlatformUrl = (platformId: number) => {
+    const route = router.resolve({
+      path: '/',
+      query: { platformId: String(platformId) }
+    })
+    return new URL(route.href, window.location.href).toString()
+  }
 
-    try {
-      platformStore.setCurrentPlatform(platform.id)
-      const menuList = await menuProcessor.getMenuList(platform.id)
-
-      if (!menuProcessor.validateMenuList(menuList)) {
-        if (prevId) platformStore.setCurrentPlatform(prevId)
-        loadingService.hideLoading()
-        ElMessage.error('切换平台失败，请联系管理员!')
-        return
-      }
-
-      menuStore.removeAllDynamicRoutes()
-      routeRegistry.unregister()
-      try {
-        routeRegistry.register(menuList)
-      } catch {}
-      menuStore.setMenuList(menuList)
-      menuStore.addRemoveRouteFns(routeRegistry.getRemoveRouteFns() || [])
-      try {
-        IframeRouteManager.getInstance().save()
-      } catch {}
-      worktabStore.removeAll()
-      try {
-        worktabStore.validateWorktabs(router)
-      } catch {}
-
-      loadingService.hideLoading()
-      ElMessage.success(`已切换到「${platform.platformName}」`)
-      const { homePath } = useCommon()
-      await router.push({ path: homePath.value || '/', replace: true })
-    } catch {
-      if (prevId) platformStore.setCurrentPlatform(prevId)
-      loadingService.hideLoading()
-      ElMessage.error('切换平台失败，请联系管理员!')
-    }
+  const openPlatformPage = (url: string) => {
+    const link = document.createElement('a')
+    link.href = url
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
   }
 </script>
 

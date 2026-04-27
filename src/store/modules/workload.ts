@@ -27,6 +27,7 @@ const STORAGE_KEYS = {
   SELECTED_CLUSTER: 'workload-selected-cluster',
   SELECTED_NAMESPACE: 'workload-selected-namespace'
 } as const
+const contextStorage = sessionStorage
 
 export const useWorkloadStore = defineStore('workload', () => {
   // 状态
@@ -35,14 +36,14 @@ export const useWorkloadStore = defineStore('workload', () => {
   const resources = ref<WorkloadResource[]>([])
   const loading = ref(false)
 
-  // 初始化时从 localStorage 恢复状态
+  // 初始化时从当前标签页存储恢复状态
   const initializeStore = () => {
-    const savedCluster = localStorage.getItem(STORAGE_KEYS.SELECTED_CLUSTER)
+    const savedCluster = contextStorage.getItem(STORAGE_KEYS.SELECTED_CLUSTER)
     if (savedCluster) {
       selectedClusterId.value = JSON.parse(savedCluster)
     }
 
-    const savedNamespace = localStorage.getItem(STORAGE_KEYS.SELECTED_NAMESPACE)
+    const savedNamespace = contextStorage.getItem(STORAGE_KEYS.SELECTED_NAMESPACE)
     if (savedNamespace) {
       selectedNamespace.value = JSON.parse(savedNamespace)
     }
@@ -51,17 +52,17 @@ export const useWorkloadStore = defineStore('workload', () => {
   // 监听变化并持久化
   watch(selectedClusterId, (newVal) => {
     if (newVal !== null) {
-      localStorage.setItem(STORAGE_KEYS.SELECTED_CLUSTER, JSON.stringify(newVal))
+      contextStorage.setItem(STORAGE_KEYS.SELECTED_CLUSTER, JSON.stringify(newVal))
     } else {
-      localStorage.removeItem(STORAGE_KEYS.SELECTED_CLUSTER)
+      contextStorage.removeItem(STORAGE_KEYS.SELECTED_CLUSTER)
     }
   })
 
   watch(selectedNamespace, (newVal) => {
     if (newVal !== null) {
-      localStorage.setItem(STORAGE_KEYS.SELECTED_NAMESPACE, JSON.stringify(newVal))
+      contextStorage.setItem(STORAGE_KEYS.SELECTED_NAMESPACE, JSON.stringify(newVal))
     } else {
-      localStorage.removeItem(STORAGE_KEYS.SELECTED_NAMESPACE)
+      contextStorage.removeItem(STORAGE_KEYS.SELECTED_NAMESPACE)
     }
   })
 
@@ -78,6 +79,15 @@ export const useWorkloadStore = defineStore('workload', () => {
     selectedNamespace.value = namespace
   }
 
+  const clearAllStoredData = () => {
+    selectedClusterId.value = null
+    selectedNamespace.value = null
+    resources.value = []
+    loading.value = false
+    contextStorage.removeItem(STORAGE_KEYS.SELECTED_CLUSTER)
+    contextStorage.removeItem(STORAGE_KEYS.SELECTED_NAMESPACE)
+  }
+
   // 初始化
   initializeStore()
 
@@ -88,6 +98,7 @@ export const useWorkloadStore = defineStore('workload', () => {
     loading,
     selectCluster,
     selectNamespace,
+    clearAllStoredData,
     initializeStore
   }
 })

@@ -29,6 +29,13 @@ export interface AddApplicationResourceRequest {
   description?: string // 描述（最多200字符）
 }
 
+/** YAML 批量创建应用资源请求 */
+export interface BatchCreateApplicationResourceRequest {
+  clusterUuid: string
+  namespace: string
+  yamlStr: string
+}
+
 /** 项目应用信息 */
 export interface OnecProjectApplication {
   id: number
@@ -140,6 +147,18 @@ export interface DefaultIdRequest {
 export async function addApplicationResourceApi(data: AddApplicationResourceRequest) {
   return request.post<string>({
     url: `${WORKLOAD_BASE_PATH}/resource`,
+    data
+  })
+}
+
+/**
+ * YAML 批量创建应用资源
+ * @param data 批量创建请求参数
+ * @returns 操作结果
+ */
+export async function batchCreateApplicationResourceApi(data: BatchCreateApplicationResourceRequest) {
+  return request.post<string>({
+    url: `${WORKLOAD_BASE_PATH}/resource/yaml-batch`,
     data
   })
 }

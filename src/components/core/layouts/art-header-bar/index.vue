@@ -56,7 +56,7 @@
 
       <div class="flex-c gap-2.5">
         <!-- 项目选择器 -->
-        <ArtProjectSelector v-if="shouldShowGlobalSearch" />
+        <ArtProjectSelector v-if="shouldShowProjectSelector" />
 
         <!-- 平台切换器 -->
         <ArtPlatformSelector />
@@ -119,10 +119,11 @@
   import { useI18n } from 'vue-i18n'
   import { useRouter } from 'vue-router'
   import { useFullscreen, useWindowSize } from '@vueuse/core'
-  import { LanguageEnum, MenuTypeEnum } from '@/enums/appEnum'
+  import { MenuTypeEnum } from '@/enums/appEnum'
   import { useSettingStore } from '@/store/modules/setting'
   import { useUserStore } from '@/store/modules/user'
   import { useMenuStore } from '@/store/modules/menu'
+  import { usePlatformStore } from '@/store/modules/platform'
   import AppConfig from '@/config'
   import ArtProjectSelector from '@/components/core/project-selector/index.vue'
 
@@ -142,6 +143,7 @@
   const settingStore = useSettingStore()
   const userStore = useUserStore()
   const menuStore = useMenuStore()
+  const platformStore = usePlatformStore()
 
   // 顶部栏功能配置
   const {
@@ -151,15 +153,14 @@
     shouldShowGlobalSearch,
     shouldShowFullscreen,
     shouldShowNotification,
-    shouldShowSettings,
-    fastEnterMinWidth: headerBarFastEnterMinWidth
+    shouldShowSettings
   } = useHeaderBar()
 
-  const { menuOpen, systemThemeColor, showSettingGuide, menuType, isDark, tabStyle } =
-    storeToRefs(settingStore)
+  const { menuOpen, showSettingGuide, menuType, tabStyle } = storeToRefs(settingStore)
 
   const { language } = storeToRefs(userStore)
   const { menuList } = storeToRefs(menuStore)
+  const { currentPlatform } = storeToRefs(platformStore)
 
   const showNotice = ref(false)
   const noticeRef = ref(null)
@@ -171,6 +172,21 @@
   const isDualMenu = computed(() => menuType.value === MenuTypeEnum.DUAL_MENU)
   const isTopMenu = computed(() => menuType.value === MenuTypeEnum.TOP)
   const isTopLeftMenu = computed(() => menuType.value === MenuTypeEnum.TOP_LEFT)
+  const shouldShowProjectSelector = computed(() => {
+    if (!shouldShowGlobalSearch.value || !currentPlatform.value) {
+      return false
+    }
+    const code = String(currentPlatform.value.platformCode || '').toLowerCase()
+    const name = String(currentPlatform.value.platformName || '').toLowerCase()
+    return (
+      ['container', 'container-platform', 'kubernetes', 'k8s', 'kube', 'kube-nova'].includes(
+        code
+      ) ||
+      name.includes('容器') ||
+      name.includes('kubernetes') ||
+      name.includes('k8s')
+    )
+  })
 
   const { isFullscreen, toggle: toggleFullscreen } = useFullscreen()
 
@@ -239,25 +255,12 @@
     locale.value = language.value
   }
 
-  // 切换系统语言
-  const changeLanguage = (lang: LanguageEnum): void => {
-    if (locale.value === lang) return
-    locale.value = lang
-    userStore.setLanguage(lang)
-    reload(50)
-  }
-
   // 打开设置面板
   const openSetting = (): void => {
     mittBus.emit('openSetting')
     if (showSettingGuide.value) {
       settingStore.hideSettingGuide()
     }
-  }
-
-  // 打开全局搜索对话框
-  const openSearchDialog = (): void => {
-    mittBus.emit('openSearchDialog')
   }
 
   // 点击页面其他区域关闭通知面板
@@ -279,11 +282,6 @@
     if (showNotice.value && hasUnreadAlert.value) {
       hasUnreadAlert.value = false
     }
-  }
-
-  // 打开聊天窗口
-  const openChat = (): void => {
-    mittBus.emit('openChat')
   }
 </script>
 

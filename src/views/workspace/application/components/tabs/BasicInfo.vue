@@ -476,6 +476,7 @@
   const loadingSummary = ref(false)
   const saving = ref(false)
   const copyingAddress = ref<string>('')
+  const lastSummaryRequestKey = ref('')
 
   // 计算正常 Pod 数量
   const normalPodCount = computed(() => {
@@ -513,29 +514,38 @@
     return timestamp ? dayjs(timestamp).format('YYYY-MM-DD HH:mm:ss') : '-'
   }
 
-  /**
-   * 加载服务摘要信息
-   * 添加防重复加载机制：如果正在加载中则直接返回
-   */
-  const loadSummary = async () => {
-    // 防止重复加载
-    if (loadingSummary.value) return
-
+  const getSummaryRequestKey = (refreshToken = props.refreshTrigger) => {
     if (!props.application?.id || !props.workspace || !props.cluster) {
-      console.warn('[BasicInfo] 缺少必要参数，无法加载摘要信息')
-      return
+      return ''
     }
 
     const clusterUuid = props.cluster.clusterUuid
     if (!clusterUuid) {
-      console.warn('[BasicInfo] 集群缺少 UUID，无法加载摘要信息')
+      return ''
+    }
+
+    return `${props.application.id}:${props.workspace.id}:${clusterUuid}:${refreshToken}`
+  }
+
+  /**
+   * 加载服务摘要信息
+   * 同一轮交互内，完全相同的请求参数只触发一次
+   */
+  const loadSummary = async (requestKey = getSummaryRequestKey()) => {
+    if (!requestKey || loadingSummary.value || requestKey === lastSummaryRequestKey.value) {
       return
     }
 
+    if (!props.cluster?.clusterUuid || !props.workspace || !props.application?.id) {
+      console.warn('[BasicInfo] 缺少必要参数，无法加载摘要信息')
+      return
+    }
+
+    lastSummaryRequestKey.value = requestKey
     loadingSummary.value = true
     try {
       const response = await getApplicationSummaryApi(props.application.id, {
-        clusterUuid: clusterUuid,
+        clusterUuid: props.cluster.clusterUuid,
         namespace: props.workspace.namespace || 'default'
       })
       summary.value = response
@@ -600,38 +610,23 @@
     }
   }
 
-  /**
-   * 监听 application 变化
-   * 更新表单数据并重新加载摘要
-   * 由于 loadSummary 内部有防重复机制，不会导致重复请求
-   */
   watch(
-    () => props.application,
-    (newApp) => {
-      Object.assign(formData, newApp)
+    [() => props.application.id, () => props.workspace?.id, () => props.cluster?.clusterUuid],
+    () => {
+      Object.assign(formData, props.application)
       loadSummary()
-    },
-    { deep: true }
+    }
   )
 
-  /**
-   * 监听 refreshTrigger 变化
-   * 只在 refreshTrigger 真正变化且大于0时才触发刷新
-   */
   watch(
     () => props.refreshTrigger,
     (newVal, oldVal) => {
-      // 只有当值真正变化且新值大于0时才刷新，避免与 onMounted 重复
       if (newVal > 0 && newVal !== oldVal) {
-        loadSummary()
+        loadSummary(getSummaryRequestKey(newVal))
       }
     }
   )
 
-  /**
-   * 组件挂载时加载数据
-   * 由于 loadSummary 内部有防重复机制，即使 watch 也触发也不会重复请求
-   */
   onMounted(() => {
     loadSummary()
   })

@@ -188,7 +188,7 @@
 
   function loadFromStorage(key: string): string | null {
     try {
-      return localStorage.getItem(key) || null
+      return sessionStorage.getItem(key) || null
     } catch {
       return null
     }
@@ -197,9 +197,9 @@
   function saveToStorage(key: string, value: string | number | null) {
     try {
       if (value !== null && value !== undefined) {
-        localStorage.setItem(key, String(value))
+        sessionStorage.setItem(key, String(value))
       } else {
-        localStorage.removeItem(key)
+        sessionStorage.removeItem(key)
       }
     } catch {
       // 静默处理

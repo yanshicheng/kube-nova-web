@@ -95,8 +95,12 @@
       height: 100dvh;
     }
 
-    .el-menu {
+    .menu-scrollbar {
       height: 100%;
+    }
+
+    :deep(.menu-scrollbar .el-scrollbar__wrap) {
+      overflow-x: hidden;
     }
 
     &:hover {
@@ -168,10 +172,11 @@
     }
   }
 
-  .el-menu {
+  .sidebar-root-menu {
     box-sizing: border-box;
-    height: calc(100vh - 60px);
-    overflow-y: auto;
+    min-height: calc(100vh - 60px);
+    padding-bottom: 16px;
+    overflow: visible;
     // 防止菜单内的滚动影响整个页面滚动
     overscroll-behavior: contain;
     border-right: 0;
@@ -197,8 +202,8 @@
       line-height: 50px;
     }
 
-    .el-menu {
-      height: calc(100vh - 60px);
+    .sidebar-root-menu {
+      min-height: calc(100dvh - 50px);
     }
 
     .el-menu--collapse {

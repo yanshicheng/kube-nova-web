@@ -101,6 +101,7 @@
   const statusVisible = ref(false)
   const dialogMode = ref<'create' | 'edit'>('create')
   const currentCanaryName = ref('')
+  const lastCanaryRequestKey = ref('')
 
   const getStatusTypeTag = (status: string) => {
     const tagMap: Record<string, string> = {
@@ -312,13 +313,23 @@
 
   const { columns } = createTableColumns()
 
-  // 🔧 修复：添加防重复加载检查
-  const loadCanaries = async () => {
-    // 防止重复加载
-    if (loading.value) return
+  const getCanaryRequestKey = (refreshToken = props.refreshTrigger) => {
+    return `${props.application.id}:${props.workspace?.id || 0}:no-cluster:${refreshToken}`
+  }
+
+  const loadCanaries = async (
+    options: {
+      force?: boolean
+      requestKey?: string
+    } = {}
+  ) => {
+    const { force = false, requestKey = getCanaryRequestKey() } = options
+
+    if (loading.value || (!force && requestKey === lastCanaryRequestKey.value)) return
 
     if (!props.workspace) return
 
+    lastCanaryRequestKey.value = requestKey
     loading.value = true
     try {
       const result = await getCanaryListApplicationApi({
@@ -342,11 +353,11 @@
   }
 
   const handleCreateSuccess = () => {
-    loadCanaries()
+    loadCanaries({ force: true })
   }
 
   const handleRefresh = () => {
-    loadCanaries()
+    loadCanaries({ force: true })
   }
 
   const handlePause = async (canary: CanaryListItem) => {
@@ -358,7 +369,7 @@
         name: canary.name
       })
       ElMessage.success('已暂停发布')
-      await loadCanaries()
+      await loadCanaries({ force: true })
     } catch (error) {
       console.error('暂停失败:', error)
     }
@@ -373,7 +384,7 @@
         name: canary.name
       })
       ElMessage.success('已恢复发布')
-      await loadCanaries()
+      await loadCanaries({ force: true })
     } catch (error) {
       console.error('恢复失败:', error)
     }
@@ -394,7 +405,7 @@
         name: canary.name
       })
       ElMessage.success('已重置状态')
-      await loadCanaries()
+      await loadCanaries({ force: true })
     } catch (error: any) {
       if (error !== 'cancel') {
         console.error('重置失败:', error)
@@ -447,7 +458,7 @@
       })
 
       ElMessage.success('删除成功')
-      await loadCanaries()
+      await loadCanaries({ force: true })
     } catch (error: any) {
       if (error !== 'cancel') {
         console.error('删除失败:', error)
@@ -455,13 +466,21 @@
     }
   }
 
-  // 🔧 修复：watch 添加条件判断，避免初始化时触发
   watch(
     () => props.refreshTrigger,
     (newVal, oldVal) => {
-      // 只有当 refreshTrigger 真正变化且大于 0 时才加载
       if (newVal > 0 && newVal !== oldVal) {
-        loadCanaries()
+        loadCanaries({ requestKey: getCanaryRequestKey(newVal) })
+      }
+    }
+  )
+
+  watch(
+    [() => props.application.id, () => props.workspace?.id],
+    (_newValues, oldValues) => {
+      const hasOldValues = oldValues.some((value) => value !== undefined)
+      if (hasOldValues) {
+        loadCanaries({ force: true, requestKey: getCanaryRequestKey() })
       }
     }
   )

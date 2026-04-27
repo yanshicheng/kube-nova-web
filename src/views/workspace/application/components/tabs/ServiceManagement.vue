@@ -615,8 +615,8 @@
       </div>
 
       <!-- YAML 模式 -->
-      <div v-show="editMode === 'yaml'" class="yaml-content">
-        <YamlEditor
+      <div v-if="dialogVisible && editMode === 'yaml'" class="yaml-content">
+        <AsyncYamlEditor
           v-model="yamlContent"
           height="calc(100vh - 300px)"
           :readonly="false"
@@ -649,23 +649,49 @@
     </ElDialog>
 
     <!-- 详情查看弹窗 -->
-    <ServiceDetailDialog
+    <AsyncServiceDetailDialog
+      v-if="detailVisible"
       v-model:visible="detailVisible"
       :service-name="currentServiceName"
       :workspace="workspace"
     />
 
     <!-- Endpoints 查看弹窗 -->
-    <ServiceEndpointsDialog
+    <AsyncServiceEndpointsDialog
+      v-if="endpointsVisible"
       v-model:visible="endpointsVisible"
       :service-name="currentServiceName"
       :workspace="workspace"
     />
+
+    <!-- YAML 查看弹窗 -->
+    <ElDialog
+      v-model="yamlViewVisible"
+      :title="`查看 Service YAML - ${currentServiceName}`"
+      width="900px"
+      top="5vh"
+      :close-on-click-modal="false"
+      class="yaml-view-dialog"
+    >
+      <AsyncYamlEditor
+        v-if="yamlViewVisible"
+        v-model="currentYamlContent"
+        :readonly="true"
+        :height="'calc(100vh - 300px)'"
+        :show-toolbar="true"
+        :show-line-numbers="true"
+        :show-status-bar="true"
+        :filename="`${currentServiceName}.yaml`"
+      />
+      <template #footer>
+        <ElButton @click="yamlViewVisible = false" size="default">关闭</ElButton>
+      </template>
+    </ElDialog>
   </div>
 </template>
 
 <script setup lang="ts">
-  import { ref, computed, watch, onMounted, h } from 'vue'
+  import { computed, defineAsyncComponent, defineComponent, h, onMounted, ref, watch } from 'vue'
   import type { VNode } from 'vue'
   import {
     ElMessage,
@@ -675,6 +701,7 @@
     ElDropdownItem,
     ElTag,
     ElButton,
+    ElSkeleton,
     type FormInstance,
     type FormRules
   } from 'element-plus'
@@ -705,9 +732,6 @@
     MoreVertical,
     Edit
   } from 'lucide-vue-next'
-  import YamlEditor from '@/components/yaml-editor-pro/index.vue'
-  import ServiceDetailDialog from '../../../core/service/components/ServiceDetailDialog.vue'
-  import ServiceEndpointsDialog from '../../../core/service/components/ServiceEndpointsDialog.vue'
   import {
     searchVersionApi,
     getVersionLabelsApi,
@@ -723,8 +747,7 @@
     type ApplicationServiceListResponse,
     type OnecProjectApplication,
     type ProjectCluster,
-    type ProjectWorkspace,
-    type ServicePort
+    type ProjectWorkspace
   } from '@/api'
 
   interface Props {
@@ -735,6 +758,29 @@
   }
 
   const props = defineProps<Props>()
+  const AsyncLoading = defineComponent({
+    name: 'ServiceManagementAsyncLoading',
+    setup() {
+      return () => h('div', { style: 'padding: 16px;' }, [h(ElSkeleton, { rows: 6, animated: true })])
+    }
+  })
+
+  const createAsyncLocalComponent = (loader: () => Promise<any>) =>
+    defineAsyncComponent({
+      loader,
+      delay: 120,
+      loadingComponent: AsyncLoading
+    })
+
+  const AsyncYamlEditor = createAsyncLocalComponent(
+    () => import('@/components/yaml-editor-pro/index.vue')
+  )
+  const AsyncServiceDetailDialog = createAsyncLocalComponent(
+    () => import('../../../core/service/components/ServiceDetailDialog.vue')
+  )
+  const AsyncServiceEndpointsDialog = createAsyncLocalComponent(
+    () => import('../../../core/service/components/ServiceEndpointsDialog.vue')
+  )
 
   const services = ref<ApplicationServiceListResponse[]>([])
   const loading = ref(false)
@@ -746,15 +792,17 @@
   const editMode = ref<'form' | 'yaml'>('form')
   const yamlContent = ref('')
   const originalYamlObj = ref<any>(null)
+  const lastServicesRequestKey = ref('')
 
   const formRef = ref<FormInstance>()
-  const activeCollapse = ref<string[]>([])
   const activeCollapseNames = ref<string[]>(['basic', 'ports', 'version', 'advanced'])
 
   // 详情弹窗
   const detailVisible = ref(false)
   const endpointsVisible = ref(false)
+  const yamlViewVisible = ref(false)
   const currentServiceName = ref('')
+  const currentYamlContent = ref('')
 
   // 版本相关
   const versions = ref<OnecProjectVersion[]>([])
@@ -859,6 +907,9 @@
         break
       case 'endpoints':
         handleViewEndpoints(row)
+        break
+      case 'view-yaml':
+        handleViewYaml(row)
         break
       case 'yaml':
         handleDownloadYaml(row)
@@ -980,6 +1031,10 @@
                       h(Network, { size: 14, style: 'margin-right: 6px' }),
                       '查看端点'
                     ]),
+                    h(ElDropdownItem, { command: 'view-yaml' }, () => [
+                      h(FileCode, { size: 14, style: 'margin-right: 6px' }),
+                      '查看 YAML'
+                    ]),
                     h(ElDropdownItem, { command: 'yaml' }, () => [
                       h(Download, { size: 14, style: 'margin-right: 6px' }),
                       '下载 YAML'
@@ -1039,10 +1094,27 @@
     }
   }
 
-  // 🔧 修复：添加防重复加载检查
-  const loadServices = async () => {
-    // 防止重复加载
-    if (loading.value) return
+  const getServicesRequestKey = (refreshToken = props.refreshTrigger) => {
+    const clusterUuid = props.cluster?.clusterUuid || props.cluster?.uuid || 'no-cluster'
+    return `${props.application.id}:${props.workspace?.id || 0}:${clusterUuid}:${refreshToken}`
+  }
+
+  const loadServices = async (
+    options: {
+      force?: boolean
+      requestKey?: string
+    } = {}
+  ) => {
+    const { force = false, requestKey = getServicesRequestKey() } = options
+
+    if (!props.workspace || !props.application) {
+      services.value = []
+      return
+    }
+
+    if (loading.value || (!force && requestKey === lastServicesRequestKey.value)) return
+
+    lastServicesRequestKey.value = requestKey
 
     loading.value = true
     try {
@@ -1607,7 +1679,7 @@
   }
 
   const handleRefresh = async () => {
-    await loadServices()
+    await loadServices({ force: true })
   }
 
   const handleView = (service: ApplicationServiceListResponse) => {
@@ -1691,6 +1763,21 @@
     endpointsVisible.value = true
   }
 
+  const handleViewYaml = async (service: ApplicationServiceListResponse) => {
+    try {
+      currentServiceName.value = service.name
+      const yaml = await getServiceYamlApi({
+        workloadId: props.workspace?.id || 0,
+        name: service.name
+      })
+      currentYamlContent.value = yaml
+      yamlViewVisible.value = true
+    } catch (error) {
+      console.error('获取YAML失败:', error)
+      ElMessage.error('获取YAML失败')
+    }
+  }
+
   const handleDownloadYaml = async (service: ApplicationServiceListResponse) => {
     try {
       downloadLoadingMap.value[service.name] = true
@@ -1746,13 +1833,21 @@
     }
   }
 
-  // 🔧 修复：watch 添加条件判断，避免初始化时触发
   watch(
     () => props.refreshTrigger,
     (newVal, oldVal) => {
-      // 只有当 refreshTrigger 真正变化且大于 0 时才加载
       if (newVal > 0 && newVal !== oldVal) {
-        loadServices()
+        loadServices({ requestKey: getServicesRequestKey(newVal) })
+      }
+    }
+  )
+
+  watch(
+    [() => props.application.id, () => props.workspace?.id, () => props.cluster?.clusterUuid],
+    (_newValues, oldValues) => {
+      const hasOldValues = oldValues.some((value) => value !== undefined)
+      if (hasOldValues) {
+        loadServices({ force: true, requestKey: getServicesRequestKey() })
       }
     }
   )
@@ -2187,6 +2282,23 @@
   /* 强制覆盖 Dialog body 的 padding */
   .service-dialog.el-dialog .el-dialog__body {
     padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  // YAML 查看弹窗样式
+  .yaml-view-dialog.el-dialog .el-dialog__body {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .yaml-view-dialog.el-dialog .el-dialog__header {
+    padding: 16px 20px !important;
+    margin: 0 !important;
+  }
+
+  .yaml-view-dialog.el-dialog .el-dialog__footer {
+    padding: 12px 20px !important;
+    border-top: 1px solid #e4e7ed;
     margin: 0 !important;
   }
 </style>

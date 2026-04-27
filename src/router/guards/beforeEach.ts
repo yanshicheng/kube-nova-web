@@ -12,13 +12,15 @@ import { useSettingStore } from '@/store/modules/setting'
 import { useUserStore } from '@/store/modules/user'
 import { useMenuStore } from '@/store/modules/menu'
 import { usePlatformStore } from '@/store/modules/platform'
+import { useProjectStore } from '@/store/modules/project'
 import { setWorktab } from '@/utils/navigation'
 import { setPageTitle } from '@/utils/router'
-import { RoutesAlias } from '../routesAlias'
 import { staticRoutes } from '../routes/staticRoutes'
 import { loadingService } from '@/utils/ui'
 import { useCommon } from '@/hooks/core/useCommon'
 import { useWorktabStore } from '@/store/modules/worktab'
+import { useWorkloadStore } from '@/store/modules/workload'
+import { useApplicationManagementStore } from '@/store/modules/applicationManagement'
 import { getUserInfoApi } from '@/api/portal/user'
 import { ApiStatus } from '@/utils/http/status'
 import { isHttpError } from '@/utils/http/error'
@@ -217,8 +219,10 @@ async function handleDynamicRoutes(
     const platformStore = usePlatformStore()
     await platformStore.fetchUserPlatforms()
 
-    // 3. 选择默认平台
-    const platformId = platformStore.selectDefaultPlatform()
+    // 3. 选择平台，优先使用新页面 URL 指定的平台
+    const previousPlatformId = platformStore.currentPlatformId
+    const platformId = selectRoutePlatform(platformStore, getRoutePlatformId(to))
+    clearPlatformScopedState(previousPlatformId, platformId)
 
     // 4. 验证是否有可用平台
     if (!platformId) {
@@ -382,6 +386,50 @@ async function handleDynamicRoutes(
 
     next({ name: 'Exception500' })
   }
+}
+
+function getRoutePlatformId(to: RouteLocationNormalized): number | null {
+  const raw = Array.isArray(to.query.platformId) ? to.query.platformId[0] : to.query.platformId
+  const platformId = Number(raw)
+  if (!Number.isInteger(platformId) || platformId <= 0) {
+    return null
+  }
+  return platformId
+}
+
+function selectRoutePlatform(
+  platformStore: ReturnType<typeof usePlatformStore>,
+  requestedPlatformId: number | null
+): number | null {
+  if (requestedPlatformId && platformStore.isPlatformEnabled(requestedPlatformId)) {
+    platformStore.setCurrentPlatform(requestedPlatformId)
+    return requestedPlatformId
+  }
+
+  if (
+    platformStore.currentPlatformId &&
+    platformStore.isPlatformEnabled(platformStore.currentPlatformId)
+  ) {
+    return platformStore.currentPlatformId
+  }
+
+  return platformStore.selectDefaultPlatform()
+}
+
+function clearPlatformScopedState(
+  previousPlatformId: number | null,
+  nextPlatformId: number | null
+): void {
+  if (!previousPlatformId || !nextPlatformId || previousPlatformId === nextPlatformId) {
+    return
+  }
+
+  useProjectStore().clearAllStoredData()
+  useWorktabStore().clearAll()
+  useWorkloadStore().clearAllStoredData()
+  useApplicationManagementStore().clearAllStoredData()
+  IframeRouteManager.getInstance().clear()
+  sessionStorage.removeItem('iframeRoutes')
 }
 
 /**

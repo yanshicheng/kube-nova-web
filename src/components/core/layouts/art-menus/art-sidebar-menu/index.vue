@@ -66,7 +66,7 @@
       :class="`menu-left-${getMenuTheme.theme} menu-left-${!menuOpen ? 'close' : 'open'}`"
       :style="{ background: getMenuTheme.background }"
     >
-      <ElScrollbar :style="scrollbarStyle">
+      <ElScrollbar class="menu-scrollbar" :style="scrollbarStyle">
         <!-- Logo、系统名称 -->
         <div
           class="header"
@@ -89,7 +89,7 @@
         </div>
 
         <ElMenu
-          :class="'el-menu-' + getMenuTheme.theme"
+          :class="['sidebar-root-menu', 'el-menu-' + getMenuTheme.theme]"
           :collapse="!menuOpen"
           :default-active="routerPath"
           :text-color="getMenuTheme.textColor"
