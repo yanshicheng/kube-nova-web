@@ -59,7 +59,7 @@
         <template #scope="{ row }">
           <ElTag effect="plain">{{ scopeText(row.scopeType) }}</ElTag>
         </template>
-        <template #cluster="{ row }">{{ clusterName(row.clusterUuid) }}</template>
+        <template #cluster="{ row }">{{ taskTargetText(row) }}</template>
         <template #schedule="{ row }">{{ scheduleText(row.scheduleType) }}</template>
         <template #cron="{ row }">{{ row.cronExpr || '-' }}</template>
         <template #lastStatus="{ row }">
@@ -132,12 +132,17 @@
             </ElFormItem>
           </ElCol>
           <ElCol :span="12">
-            <ElFormItem label="目标集群" :required="taskForm.scopeType === 'cluster'">
+            <ElFormItem
+              label="目标集群"
+              :required="taskForm.scopeType === 'cluster' && !taskForm.prometheusEnabled"
+            >
               <ElSelect
                 v-model="taskForm.clusterUuid"
                 filterable
                 clearable
-                placeholder="选择集群"
+                :placeholder="
+                  taskForm.prometheusEnabled ? '可选；自定义 Prometheus 可不选' : '选择集群'
+                "
                 :disabled="taskForm.scopeType === 'global'"
                 :loading="clusterLoading"
               >
@@ -166,12 +171,12 @@
             </ElFormItem>
           </ElCol>
         </ElRow>
-        <ElFormItem v-if="selectedTemplateInspectionMode === 'instance'" label="巡检实例">
+        <ElFormItem label="巡检实例">
           <ElInput
             v-model="taskForm.instancesText"
             type="textarea"
             :rows="3"
-            placeholder="留空自动发现；手动指定时每行一个实例，如主机名、IP:端口、namespace/pod"
+            placeholder="填写后只巡检这些实例；留空按规则库模式自动发现。每行一个，如主机名、IP:端口、namespace/pod"
           />
         </ElFormItem>
         <ElFormItem v-if="taskForm.scheduleType === 'cron'" label="Cron 表达式" required>
@@ -456,11 +461,6 @@
     configJson: ''
   })
 
-  const selectedTemplateInspectionMode = computed(() => {
-    const template = templates.value.find((item) => item.id === taskForm.templateId)
-    return parseTemplateConfig(template?.configJson || '').inspectionMode
-  })
-
   watch(
     () => taskForm.scopeType,
     (value) => {
@@ -538,15 +538,13 @@
     return clusters.value.find((item) => item.uuid === uuid)?.name || uuid
   }
 
-  function parseTemplateConfig(raw: string) {
-    try {
-      const parsed = JSON.parse(raw || '{}')
-      return {
-        inspectionMode: parsed.inspectionMode === 'instance' ? 'instance' : 'cluster'
-      }
-    } catch {
-      return { inspectionMode: 'cluster' }
+  function taskTargetText(row: InspectionTask) {
+    if (row.prometheusEnabled) {
+      return row.clusterUuid
+        ? `${clusterName(row.clusterUuid)} / 计划级 Prometheus`
+        : '计划级 Prometheus'
     }
+    return clusterName(row.clusterUuid)
   }
 
   function parseTaskConfig(raw: string) {
@@ -631,7 +629,7 @@
       ElMessage.warning('计划名称不能为空')
       return
     }
-    if (taskForm.scopeType === 'cluster' && !taskForm.clusterUuid) {
+    if (taskForm.scopeType === 'cluster' && !taskForm.clusterUuid && !taskForm.prometheusEnabled) {
       ElMessage.warning('单集群巡检必须选择目标集群')
       return
     }
@@ -698,7 +696,7 @@
     runningMap.value = { ...runningMap.value, [row.id]: true }
     try {
       const resp = await runInspectionTaskApi(row.id, {
-        clusterUuid: row.scopeType === 'cluster' ? row.clusterUuid : undefined
+        clusterUuid: row.scopeType === 'cluster' && row.clusterUuid ? row.clusterUuid : undefined
       })
       const firstRecordId = resp.records?.[0]?.id
       ElMessage.success('巡检任务已提交，请在报告中心查看执行进度')
