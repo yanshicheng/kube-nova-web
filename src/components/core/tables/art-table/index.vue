@@ -7,6 +7,7 @@
     <ElTable
       ref="elTableRef"
       v-loading="!!loading"
+      element-loading-text="加载中..."
       v-bind="{ ...$attrs, ...props, height, stripe, border, size, headerCellStyle }"
     >
       <template v-for="col in columns" :key="col.prop || col.type">

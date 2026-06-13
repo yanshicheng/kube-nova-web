@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import vueDevTools from 'vite-plugin-vue-devtools'
@@ -10,6 +11,22 @@ import ElementPlus from 'unplugin-element-plus/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import tailwindcss from '@tailwindcss/vite'
 // import { visualizer } from 'rollup-plugin-visualizer'
+
+const iconifyVirtualModuleId = 'virtual:iconify-icons'
+const resolvedIconifyVirtualModuleId = `\0${iconifyVirtualModuleId}`
+const iconifyVirtualModulePrefix = `${iconifyVirtualModuleId}/`
+const resolvedIconifyVirtualModulePrefix = `\0${iconifyVirtualModulePrefix}`
+const iconifyPrefixes = [
+  'ri',
+  'svg-spinners',
+  'line-md',
+  'logos',
+  'simple-icons',
+  'devicon',
+  'skill-icons',
+  'carbon',
+  'mdi'
+]
 
 export default ({ mode }: { mode: string }) => {
   const root = process.cwd()
@@ -44,6 +61,11 @@ export default ({ mode }: { mode: string }) => {
         },
         '/api/console': {
           target: 'http://localhost:8818',
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api/, '')
+        },
+        '/api/devops': {
+          target: 'http://localhost:8813',
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/api/, '')
         },
@@ -93,6 +115,7 @@ export default ({ mode }: { mode: string }) => {
     },
     plugins: [
       vue(),
+      iconifySubsetPlugin(root),
       tailwindcss(),
       // 自动按需导入 API
       AutoImport({
@@ -179,4 +202,147 @@ export default ({ mode }: { mode: string }) => {
 
 function resolvePath(paths: string) {
   return path.resolve(__dirname, paths)
+}
+
+function iconifySubsetPlugin(root: string) {
+  return {
+    name: 'kube-nova-iconify-subset',
+    resolveId(id: string) {
+      if (id === iconifyVirtualModuleId) return resolvedIconifyVirtualModuleId
+      if (id.startsWith(iconifyVirtualModulePrefix)) return `\0${id}`
+    },
+    load(id: string) {
+      if (id === resolvedIconifyVirtualModuleId) {
+        const iconNames = [...scanUsedIconifyIcons(root)].sort()
+        const prefixes = [...new Set(iconNames.map((icon) => icon.split(':')[0]).filter(Boolean))]
+        const loaders = prefixes
+          .map(
+            (prefix) =>
+              `${JSON.stringify(prefix)}: () => import(${JSON.stringify(
+                `${iconifyVirtualModulePrefix}${prefix}`
+              )})`
+          )
+          .join(',')
+
+        return [
+          `export const iconNames = ${JSON.stringify(iconNames)}`,
+          `export const iconLoaders = {${loaders}}`
+        ].join('\n')
+      }
+
+      if (!id.startsWith(resolvedIconifyVirtualModulePrefix)) return
+      const prefix = id.slice(resolvedIconifyVirtualModulePrefix.length)
+      return `export default ${JSON.stringify(resolveUsedIconifyIcons(root, prefix))}`
+    }
+  }
+}
+
+function resolveUsedIconifyIcons(root: string, onlyPrefix?: string) {
+  const usedIcons = scanUsedIconifyIcons(root)
+  const iconSets = new Map<string, any>()
+  const result: Record<string, any> = {}
+
+  for (const icon of usedIcons) {
+    const [prefix, name] = icon.split(':')
+    if (!prefix || !name) continue
+    if (onlyPrefix && prefix !== onlyPrefix) continue
+
+    const iconSet = loadIconifySet(root, prefix, iconSets)
+    if (!iconSet) continue
+
+    const iconData = resolveIconifyIconData(iconSet, name)
+    if (iconData) result[icon] = iconData
+  }
+
+  return result
+}
+
+function scanUsedIconifyIcons(root: string) {
+  const result = new Set<string>()
+  const iconPattern =
+    /(?<![\w-])([a-z0-9]+(?:-[a-z0-9]+)*):([a-z0-9]+(?:[-_.][a-z0-9]+)*)(?![\w-])/gi
+  const scanTargets = [
+    { path: path.join(root, 'src'), pattern: /\.(vue|ts|js|tsx|jsx)$/ },
+    { path: path.join(root, '..', 'kube-nova', 'sql'), pattern: /\.sql$/ },
+    {
+      path: path.join(
+        root,
+        '..',
+        'kube-nova',
+        'application',
+        'devops-manager-rpc',
+        'internal',
+        'model'
+      ),
+      pattern: /\.go$/
+    },
+    { path: path.join(root, '..', 'sql'), pattern: /\.sql$/ }
+  ]
+
+  const scanContent = (content: string) => {
+    for (const match of content.matchAll(iconPattern)) {
+      const prefix = match[1]
+      if (iconifyPrefixes.includes(prefix)) result.add(`${prefix}:${match[2]}`)
+    }
+  }
+
+  const scanDir = (dir: string, pattern: RegExp) => {
+    if (!fs.existsSync(dir)) return
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const filePath = path.join(dir, entry.name)
+      if (entry.isDirectory()) {
+        scanDir(filePath, pattern)
+        continue
+      }
+      if (!pattern.test(entry.name)) continue
+      scanContent(fs.readFileSync(filePath, 'utf-8'))
+    }
+  }
+
+  for (const target of scanTargets) {
+    scanDir(target.path, target.pattern)
+  }
+
+  return result
+}
+
+function loadIconifySet(root: string, prefix: string, cache: Map<string, any>) {
+  if (cache.has(prefix)) return cache.get(prefix)
+
+  const iconSetPath = path.join(root, 'node_modules', '@iconify-json', prefix, 'icons.json')
+  if (!fs.existsSync(iconSetPath)) {
+    cache.set(prefix, undefined)
+    return
+  }
+
+  const iconSet = JSON.parse(fs.readFileSync(iconSetPath, 'utf-8'))
+  cache.set(prefix, iconSet)
+  return iconSet
+}
+
+function resolveIconifyIconData(iconSet: any, name: string, stack: string[] = []): any {
+  const icon = iconSet.icons?.[name]
+  if (icon) return mergeIconifyData(iconSet, icon)
+
+  const alias = iconSet.aliases?.[name]
+  if (!alias || stack.includes(name)) return
+
+  const parent = resolveIconifyIconData(iconSet, alias.parent, [...stack, name])
+  if (!parent) return
+
+  return mergeIconifyData(parent, alias)
+}
+
+function mergeIconifyData(base: any, extra: any) {
+  const result = { ...base, ...extra }
+  delete result.icons
+  delete result.aliases
+  delete result.chars
+  delete result.prefix
+  delete result.provider
+  delete result.info
+  delete result.metadata
+  delete result.hidden
+  delete result.parent
+  return result
 }

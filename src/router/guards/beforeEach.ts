@@ -21,6 +21,7 @@ import { useCommon } from '@/hooks/core/useCommon'
 import { useWorktabStore } from '@/store/modules/worktab'
 import { useWorkloadStore } from '@/store/modules/workload'
 import { useApplicationManagementStore } from '@/store/modules/applicationManagement'
+import { useDevopsProjectStore } from '@/store/modules/devopsProject'
 import { getUserInfoApi } from '@/api/portal/user'
 import { ApiStatus } from '@/utils/http/status'
 import { isHttpError } from '@/utils/http/error'
@@ -424,10 +425,12 @@ function clearPlatformScopedState(
     return
   }
 
+  routeRegistry?.unregister()
   useProjectStore().clearAllStoredData()
   useWorktabStore().clearAll()
   useWorkloadStore().clearAllStoredData()
   useApplicationManagementStore().clearAllStoredData()
+  useDevopsProjectStore().clear()
   IframeRouteManager.getInstance().clear()
   sessionStorage.removeItem('iframeRoutes')
 }

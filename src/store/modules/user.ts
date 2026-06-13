@@ -67,6 +67,7 @@ function clearAllPageStorage(): void {
   const storageKeys = [
     // 当前平台和工作台上下文
     'art-selected-project',
+    'devops-selected-project',
     'workload-selected-cluster',
     'workload-selected-namespace',
 
@@ -136,6 +137,8 @@ function clearAllPageStorage(): void {
     clearStorageKeys(storage, (key) => {
       // 清理应用管理页面的动态状态
       if (key.startsWith('art-app-management-')) return true
+      // 清理 DevOps 流水线应用选择
+      if (key.startsWith('devops-pipeline-selected-system:')) return true
       // 清理镜像仓库视图模式缓存
       if (key.startsWith('repo-')) return true
       // 清理监控相关缓存

@@ -284,6 +284,22 @@
   transform: none !important;
 }
 
+.el-loading-spinner:not(:has(.el-loading-text)) {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.el-loading-spinner:not(:has(.el-loading-text))::after {
+  display: block;
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--el-text-color-secondary);
+  content: '加载中...';
+}
+
 // 去除移动端点击背景色
 @media screen and (max-width: 1180px) {
   * {

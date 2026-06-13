@@ -164,62 +164,67 @@ export const platformConfigs: Record<number, PlatformConfig> = {
   3: {
     id: 3,
     name: 'DevOps 平台',
-    enName: 'DevOps Center',
-    subtitle: '一站式研发效能平台',
+    enName: 'Delivery Command Center',
+    subtitle: '企业级云原生交付控制平面',
     description:
-      '打通需求、开发、测试、部署全流程的研发效能平台。通过高度自动化的流水线与 GitOps 最佳实践，显著提升软件交付速度与质量。',
-    themeColor: '#8b5cf6', // 紫色系
+      '面向平台工程打造的 DevOps 指挥中枢，统一编排 Jenkins 与 Tekton 双引擎，将代码、制品、环境、凭证、质量门禁和发布策略收束到一条可治理、可审计、可持续优化的交付链路。',
+    themeColor: '#5D87FF', // 蓝色系
     bgGradient:
-      'radial-gradient(circle at 10% 20%, rgba(139, 92, 246, 0.15) 0%, transparent 40%), radial-gradient(circle at 90% 80%, rgba(124, 58, 237, 0.1) 0%, transparent 40%)',
+      'linear-gradient(135deg, rgba(93, 135, 255, 0.16) 0%, rgba(29, 132, 255, 0.1) 48%, rgba(56, 192, 252, 0.08) 100%)',
     icon: 'ri:rocket-2-line',
     highlights: [
-      { value: '10', suffix: '倍', label: '部署效率提升' },
-      { value: 'CI/CD', suffix: '', label: '全流程自动化' },
-      { value: 'Git', suffix: 'Ops', label: '最佳实践落地' },
-      { value: '安全', suffix: '', label: '代码扫描左移' }
+      { value: '双', suffix: '引擎', label: 'Jenkins 与 Tekton 统一编排' },
+      { value: '14', suffix: '天', label: '交付态势滚动洞察' },
+      { value: '全链路', suffix: '', label: '构建发布审计闭环' },
+      { value: '项目级', suffix: '', label: '权限与资源隔离' }
     ],
     features: [
       {
-        icon: 'ri:git-merge-line',
-        title: '代码持续集成',
-        description: '无缝对接 GitLab/GitHub，支持代码提交自动触发构建、单元测试与代码质量扫描。'
+        icon: 'ri:radar-line',
+        title: '交付驾驶舱',
+        description:
+          '聚合构建量、成功率、失败风险、平均时长与资源承载，把全局交付态势压缩成一屏可决策视图。'
       },
       {
         icon: 'ri:node-tree',
-        title: '可视化流水线',
-        description: '拖拽式编排 CI/CD 流水线，内置 50+ 种常用插件，支持串并行、审批流与人工卡点。'
-      },
-      {
-        icon: 'ri:docker-line',
-        title: '云原生构建',
-        description: '基于 Kubernetes 的动态构建节点，资源按需分配，从容应对高并发构建任务。'
-      },
-      {
-        icon: 'ri:price-tag-3-line',
-        title: '制品版本管理',
+        title: '双引擎编排',
         description:
-          '统一管理 Docker 镜像、Helm Chart、Jar 包等制品，建立制品与源代码的可追溯关系。'
+          '同时支持 Jenkins 生态与 Tekton 云原生执行模型，传统流水线迁移和 Kubernetes 原生构建可以并行演进。'
       },
       {
-        icon: 'ri:server-line',
-        title: '多环境部署',
-        description: '定义开发、测试、生产等多套环境，实现应用在不同环境间的一键晋级与差异化配置。'
+        icon: 'ri:flow-chart',
+        title: '可视化流水线',
+        description:
+          '用 DAG 方式编排构建、扫描、部署、审批和通知，复杂发布流程可以被清晰表达、复用和审计。'
       },
       {
-        icon: 'ri:file-list-3-line',
-        title: '研发效能度量',
-        description: '基于 DORA 指标体系，自动统计部署频率、变更失败率等核心指标，驱动效能改进。'
+        icon: 'ri:shield-check-line',
+        title: '质量门禁前移',
+        description:
+          '把静态代码、镜像漏洞、测试结果和人工审批纳入流水线关键节点，让风险在进入生产之前被阻断。'
+      },
+      {
+        icon: 'ri:links-line',
+        title: '项目级渠道治理',
+        description:
+          '按项目绑定真实可用渠道实例，统一管理构建引擎、代码仓库、制品库、主机和 Kubernetes 部署目标。'
+      },
+      {
+        icon: 'ri:lock-password-line',
+        title: '凭证与配置中枢',
+        description:
+          '区分系统级与项目级凭证，联动配置中心和运行资源，敏感信息不散落在流水线脚本里。'
       }
     ],
     capabilities: [
-      'Pipeline as Code',
-      '静态代码扫描(Sonar)',
-      '制品晋级管理',
-      'ArgoCD 集成',
-      '自动化接口测试',
-      '发布审批流',
-      '环境配置漂移检测',
-      '研发效能看板'
+      'Jenkins / Tekton 双引擎',
+      '可视化 DAG 流水线',
+      '项目级渠道绑定',
+      '构建渠道健康分析',
+      '静态代码与镜像安全扫描',
+      '环境与配置统一治理',
+      '凭证分级授权',
+      '交付趋势与风险排行'
     ]
   }
 }

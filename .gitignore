@@ -18,6 +18,11 @@ local/*
 tmp
 docs
 .worktrees
+devops
+!src/api/devops/
+!src/api/devops/**
+!src/views/devops/
+!src/views/devops/**
 
 tmp
 
@@ -28,6 +33,5 @@ local/*
 tmp
 .worktrees
 
-devops
 
 docs

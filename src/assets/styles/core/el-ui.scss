@@ -455,6 +455,197 @@ html.dark .el-card {
   }
 }
 
+// DevOps Select 下拉统一面板
+.el-popper.el-select__popper.devops-platform-param-dropdown.devops-platform-param-dropdown:not(
+    .el-tree-select__popper
+  ),
+.el-popper.el-select__popper.devops-deploy-option-dropdown.devops-deploy-option-dropdown:not(
+    .el-tree-select__popper
+  ) {
+  --devops-select-dropdown-height: 260px;
+  --devops-platform-dropdown-height: var(--devops-select-dropdown-height);
+
+  width: fit-content !important;
+  min-width: 0 !important;
+  max-width: calc(100vw - 32px) !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  box-sizing: border-box;
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 14px !important;
+  box-shadow: 0 16px 34px rgb(15 23 42 / 12%) !important;
+
+  &[aria-hidden='true'] {
+    display: none !important;
+  }
+
+  .el-select-dropdown {
+    max-width: calc(100vw - 34px) !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    background: #ffffff !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+
+  .el-scrollbar,
+  .el-scrollbar__view {
+    width: 100% !important;
+    background: #ffffff !important;
+  }
+
+  .el-scrollbar {
+    overflow: hidden !important;
+  }
+
+  .el-select-dropdown__wrap {
+    width: 100% !important;
+    height: var(--devops-select-dropdown-height) !important;
+    max-height: var(--devops-select-dropdown-height) !important;
+    overflow-y: auto !important;
+    background: #ffffff !important;
+  }
+
+  .el-select-dropdown__list {
+    width: 100% !important;
+    min-height: var(--devops-select-dropdown-height) !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-sizing: border-box;
+    text-align: left !important;
+    background: #ffffff !important;
+    transform: none !important;
+  }
+
+  .el-select-dropdown__item {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 44px !important;
+    padding: 10px 12px !important;
+    margin-bottom: 0 !important;
+    overflow: visible !important;
+    box-sizing: border-box;
+    line-height: 1.35 !important;
+    color: #334155 !important;
+    text-align: left !important;
+    white-space: normal !important;
+    background: #ffffff !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    transform: none !important;
+    writing-mode: horizontal-tb !important;
+  }
+
+  .el-select-dropdown__item > * {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .el-select-dropdown__item.is-selected {
+    font-weight: 600 !important;
+    color: #0f172a !important;
+    background: #ffffff !important;
+  }
+
+  .el-select-dropdown__list .el-select-dropdown__item.is-hovering,
+  .el-select-dropdown__list .el-select-dropdown__item.hover,
+  .el-select-dropdown__list .el-select-dropdown__item:hover,
+  .el-select-dropdown__list .el-select-dropdown__item.is-selected.is-hovering,
+  .el-select-dropdown__list .el-select-dropdown__item.is-selected:hover {
+    color: #1d4ed8 !important;
+    background: #eff6ff !important;
+    box-shadow: inset 4px 0 0 #3b82f6 !important;
+  }
+
+  .el-select-dropdown__item:hover ~ .is-selected,
+  .el-select-dropdown__item.is-selected:has(~ .el-select-dropdown__item:hover) {
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  .el-select-dropdown__empty,
+  .el-select-dropdown__loading {
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: var(--devops-select-dropdown-height) !important;
+    min-height: var(--devops-select-dropdown-height) !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    line-height: 1 !important;
+    color: var(--el-text-color-secondary) !important;
+    background: #ffffff !important;
+    border-left: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .el-select-dropdown__loading {
+    gap: 8px;
+    color: transparent !important;
+    font-size: 0 !important;
+  }
+
+  .devops-select-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: var(--devops-select-dropdown-height) !important;
+    min-height: var(--devops-select-dropdown-height) !important;
+    gap: 8px;
+    color: var(--el-color-primary) !important;
+    font-size: 13px;
+    line-height: 1;
+    background: #ffffff !important;
+    border-left: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .devops-select-loading__icon,
+  .el-select-dropdown__loading:not(:has(.devops-select-loading))::before {
+    width: 24px;
+    height: 24px;
+    box-sizing: border-box;
+    border: 2px solid var(--el-color-primary-light-7);
+    border-top-color: var(--el-color-primary);
+    border-radius: 50%;
+    animation: devops-select-loading-rotate 0.9s linear infinite;
+    content: '';
+  }
+
+  .el-select-dropdown__loading:not(:has(.devops-select-loading))::after {
+    color: var(--el-color-primary);
+    font-size: 13px;
+    line-height: 1;
+    content: '加载中...';
+  }
+
+  .el-select-dropdown:has(.el-select-dropdown__loading) .el-scrollbar,
+  .el-select-dropdown:has(.devops-select-loading) .el-scrollbar {
+    display: none !important;
+  }
+
+  .el-select-dropdown:has(.el-select-dropdown__loading) .el-select-dropdown__item,
+  .el-select-dropdown:has(.devops-select-loading) .el-select-dropdown__item {
+    background: #ffffff !important;
+    border-left: 0 !important;
+    box-shadow: none !important;
+  }
+}
+
+@keyframes devops-select-loading-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 // 修改 el-tree-select 样式
 .el-tree-select__popper {
   .el-select-dropdown__list {

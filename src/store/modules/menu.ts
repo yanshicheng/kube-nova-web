@@ -54,7 +54,10 @@ export const useMenuStore = defineStore('menuStore', () => {
    */
   const setMenuList = (list: AppRouteRecord[]) => {
     menuList.value = list
-    setHomePath(HOME_PAGE_PATH || getFirstMenuPath(list))
+    const firstMenuPath = getFirstMenuPath(list)
+    setHomePath(
+      hasMenuPath(list, HOME_PAGE_PATH) ? HOME_PAGE_PATH : firstMenuPath || HOME_PAGE_PATH
+    )
   }
 
   /**
@@ -93,6 +96,19 @@ export const useMenuStore = defineStore('menuStore', () => {
    */
   const clearRemoveRouteFns = () => {
     removeRouteFns.value = []
+  }
+
+  const hasMenuPath = (list: AppRouteRecord[], targetPath: string): boolean => {
+    if (!targetPath) {
+      return false
+    }
+    return list.some((item) => {
+      const path = item.path?.startsWith('/') ? item.path : `/${item.path || ''}`
+      if (path === targetPath) {
+        return true
+      }
+      return item.children?.length ? hasMenuPath(item.children, targetPath) : false
+    })
   }
 
   return {
