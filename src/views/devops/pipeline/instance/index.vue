@@ -9998,7 +9998,6 @@
     }
     if (
       !force &&
-      activeLogTab.value !== 'stage' &&
       !isRunActive(currentRun.value.status) &&
       logContentCache[currentLogCacheKey()]
     ) {
