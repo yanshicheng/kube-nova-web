@@ -17,16 +17,13 @@ interface Project {
 interface TableConfigHandlers {
   handleAssignMember: (row: Project) => void
   handleViewDetail: (row: Project) => void
-  handleEditProject: (row: Project) => void
-  handleDeleteProject: (id: number) => void
 }
 
 export function useProjectTableConfig() {
   // 状态管理
   const loading = ref(false)
   const showSearchBar = ref(true)
-  const deleteLoadingMap = ref<Record<number, boolean>>({})
-  const submitLoading = ref(false)
+    const submitLoading = ref(false)
 
   // 格式化时间戳
   const formatTimestamp = (timestamp: number) => {
@@ -43,7 +40,7 @@ export function useProjectTableConfig() {
 
   // 创建表格列配置
   const createTableColumns = (handlers: TableConfigHandlers) => {
-    const { handleAssignMember, handleViewDetail, handleEditProject, handleDeleteProject } =
+    const { handleAssignMember, handleViewDetail } =
       handlers
 
     const allColumns = [
@@ -127,14 +124,13 @@ export function useProjectTableConfig() {
       {
         prop: 'operation',
         label: '操作',
-        width: 250,
+        width: 180,
         fixed: 'right' as const,
         visible: true,
         formatter: (row: Record<string, any>): VNode => {
           const project = row as Project
-          const isDeleting = deleteLoadingMap.value[project.id] || false
-          const isSystemProject = project.isSystem === 1
-          const isAnyLoading = isDeleting || submitLoading.value
+                    const isSystemProject = project.isSystem === 1
+          const isAnyLoading = submitLoading.value
 
           return h('div', { class: 'table-operation-buttons' }, [
             // 分配成员按钮
@@ -185,60 +181,6 @@ export function useProjectTableConfig() {
                   ]
                 )
             ),
-            // 编辑项目按钮
-            h(
-              ElTooltip,
-              {
-                content: isSystemProject ? '系统项目不可编辑' : '编辑项目',
-                placement: 'top',
-                disabled: !isSystemProject
-              },
-              () =>
-                h(
-                  ElButton,
-                  {
-                    type: 'warning',
-                    size: 'small',
-                    disabled: isAnyLoading || isSystemProject,
-                    onClick: () => handleEditProject(project),
-                    style: 'margin-left: 8px;'
-                  },
-                  () => [
-                    h('i', { class: 'iconfont-sys iconsys-edit', style: 'margin-right: 4px;' }),
-                    '编辑'
-                  ]
-                )
-            ),
-            // 删除项目按钮
-            h(
-              ElTooltip,
-              {
-                content: isSystemProject ? '系统项目不可删除' : '删除项目',
-                placement: 'top',
-                disabled: !isSystemProject
-              },
-              () =>
-                h(
-                  ElButton,
-                  {
-                    type: 'danger',
-                    size: 'small',
-                    loading: isDeleting,
-                    disabled: isAnyLoading || isSystemProject,
-                    onClick: () => handleDeleteProject(project.id),
-                    style: 'margin-left: 8px;'
-                  },
-                  () => [
-                    !isDeleting &&
-                      h('i', {
-                        class: 'iconfont-sys iconsys-delete',
-                        style: 'margin-right: 4px;'
-                      }),
-                    isDeleting ? '删除中' : '删除'
-                  ]
-                )
-            )
-          ])
         }
       }
     ]
@@ -254,7 +196,6 @@ export function useProjectTableConfig() {
     // 状态
     loading,
     showSearchBar,
-    deleteLoadingMap,
     submitLoading,
 
     // 方法

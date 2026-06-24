@@ -22,6 +22,17 @@ export const systemRoutes: AppRouteRecord = {
       }
     },
     {
+      path: 'project',
+      name: 'SystemProject',
+      component: '/system/project',
+      meta: {
+        title: '项目管理',
+        icon: 'ri:folder-3-line',
+        keepAlive: true,
+        roles: ['R_SUPER', 'R_ADMIN']
+      }
+    },
+    {
       path: 'role',
       name: 'Role',
       component: '/system/role',
