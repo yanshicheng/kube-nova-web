@@ -1,7 +1,6 @@
 import { ref, h } from 'vue'
 import type { VNode } from 'vue'
 import { ElTag, ElButton, ElTooltip } from 'element-plus'
-import type { Router } from 'vue-router'
 
 interface Project {
   id: number
@@ -20,12 +19,10 @@ interface TableConfigHandlers {
 }
 
 export function useProjectTableConfig() {
-  // 状态管理
   const loading = ref(false)
   const showSearchBar = ref(true)
-    const submitLoading = ref(false)
+  const submitLoading = ref(false)
 
-  // 格式化时间戳
   const formatTimestamp = (timestamp: number) => {
     if (!timestamp) return '-'
     return new Date(timestamp * 1000).toLocaleString('zh-CN', {
@@ -38,10 +35,8 @@ export function useProjectTableConfig() {
     })
   }
 
-  // 创建表格列配置
   const createTableColumns = (handlers: TableConfigHandlers) => {
-    const { handleAssignMember, handleViewDetail } =
-      handlers
+    const { handleAssignMember, handleViewDetail } = handlers
 
     const allColumns = [
       {
@@ -64,10 +59,7 @@ export function useProjectTableConfig() {
         minWidth: 200,
         showOverflowTooltip: true,
         visible: true,
-        formatter: (row: Record<string, any>) => {
-          const project = row as Project
-          return project.uuid || '-'
-        }
+        formatter: (row: Record<string, any>) => (row as Project).uuid || '-'
       },
       {
         prop: 'description',
@@ -75,10 +67,7 @@ export function useProjectTableConfig() {
         minWidth: 200,
         showOverflowTooltip: true,
         visible: true,
-        formatter: (row: Record<string, any>) => {
-          const project = row as Project
-          return project.description || '-'
-        }
+        formatter: (row: Record<string, any>) => (row as Project).description || '-'
       },
       {
         prop: 'adminCount',
@@ -87,8 +76,7 @@ export function useProjectTableConfig() {
         align: 'center' as const,
         visible: true,
         formatter: (row: Record<string, any>) => {
-          const project = row as Project
-          const count = project.adminCount || 0
+          const count = (row as Project).adminCount || 0
           return h('div', { class: 'flex items-center justify-center gap-1' }, [
             h('i', {
               class: 'iconfont-sys iconsys-user',
@@ -105,10 +93,12 @@ export function useProjectTableConfig() {
         align: 'center' as const,
         visible: true,
         formatter: (row: Record<string, any>) => {
-          const project = row as Project
-          const count = project.resourceCount || 0
-          const type = count > 0 ? 'success' : 'info'
-          return h(ElTag, { type, size: 'small' }, () => count + ' 个')
+          const count = (row as Project).resourceCount || 0
+          return h(
+            ElTag,
+            { type: count > 0 ? 'success' : 'info', size: 'small' },
+            () => count + ' 个'
+          )
         }
       },
       {
@@ -116,10 +106,7 @@ export function useProjectTableConfig() {
         label: '创建时间',
         width: 180,
         visible: true,
-        formatter: (row: Record<string, any>) => {
-          const project = row as Project
-          return formatTimestamp(project.createdAt)
-        }
+        formatter: (row: Record<string, any>) => formatTimestamp((row as Project).createdAt)
       },
       {
         prop: 'operation',
@@ -129,76 +116,53 @@ export function useProjectTableConfig() {
         visible: true,
         formatter: (row: Record<string, any>): VNode => {
           const project = row as Project
-                    const isSystemProject = project.isSystem === 1
           const isAnyLoading = submitLoading.value
 
           return h('div', { class: 'table-operation-buttons' }, [
-            // 分配成员按钮
-            h(
-              ElTooltip,
-              {
-                content: '分配成员',
-                placement: 'top'
-              },
-              () =>
-                h(
-                  ElButton,
-                  {
-                    type: 'primary',
-                    size: 'small',
-                    disabled: isAnyLoading,
-                    onClick: () => handleAssignMember(project)
-                  },
-                  () => [
-                    h('i', {
-                      class: 'iconfont-sys iconsys-user-add',
-                      style: 'margin-right: 4px;'
-                    }),
-                    '成员'
-                  ]
-                )
+            h(ElTooltip, { content: '分配成员', placement: 'top' }, () =>
+              h(
+                ElButton,
+                {
+                  type: 'primary',
+                  size: 'small',
+                  disabled: isAnyLoading,
+                  onClick: () => handleAssignMember(project)
+                },
+                () => [
+                  h('i', { class: 'iconfont-sys iconsys-user-add', style: 'margin-right: 4px;' }),
+                  '成员'
+                ]
+              )
             ),
-            // 查看详情按钮
-            h(
-              ElTooltip,
-              {
-                content: '查看项目详情',
-                placement: 'top'
-              },
-              () =>
-                h(
-                  ElButton,
-                  {
-                    type: 'info',
-                    size: 'small',
-                    disabled: isAnyLoading,
-                    onClick: () => handleViewDetail(project),
-                    style: 'margin-left: 8px;'
-                  },
-                  () => [
-                    h('i', { class: 'iconfont-sys iconsys-eye', style: 'margin-right: 4px;' }),
-                    '详情'
-                  ]
-                )
-            ),
+            h(ElTooltip, { content: '查看项目详情', placement: 'top' }, () =>
+              h(
+                ElButton,
+                {
+                  type: 'info',
+                  size: 'small',
+                  disabled: isAnyLoading,
+                  onClick: () => handleViewDetail(project),
+                  style: 'margin-left: 8px;'
+                },
+                () => [
+                  h('i', { class: 'iconfont-sys iconsys-eye', style: 'margin-right: 4px;' }),
+                  '详情'
+                ]
+              )
+            )
+          ])
         }
       }
     ]
 
     const columns = ref(allColumns)
-
-    return {
-      columns
-    }
+    return { columns }
   }
 
   return {
-    // 状态
     loading,
     showSearchBar,
     submitLoading,
-
-    // 方法
     createTableColumns,
     formatTimestamp
   }
