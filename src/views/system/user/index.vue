@@ -60,13 +60,6 @@
 
     <!-- 角色分配弹窗 -->
     <UserRoleDialog v-model="roleDialog" :user-data="currentUserData" @success="refreshData" />
-
-    <!-- 平台授权弹窗 -->
-    <UserPlatformDialog
-      v-model="platformDialog"
-      :user-data="currentUserData"
-      @success="refreshData"
-    />
   </div>
 </template>
 
@@ -86,7 +79,6 @@
   import UserDialog from './modules/user-dialog.vue'
   import ResetPasswordDialog from './modules/reset-password-dialog.vue'
   import UserRoleDialog from './modules/user-role-dialog.vue'
-  import UserPlatformDialog from './modules/user-platform-dialog.vue'
   import { useUserTableConfig } from './modules/table-config'
 
   defineOptions({ name: 'User' })
@@ -98,7 +90,6 @@
     deleteLoadingMap,
     resetPwdLoadingMap,
     statusLoadingMap,
-    SearchFormItems,
     createTableColumns
   } = useUserTableConfig()
 
@@ -109,7 +100,6 @@
   const dialogVisible = ref(false)
   const passwordDialog = ref(false)
   const roleDialog = ref(false)
-  const platformDialog = ref(false)
   const dialogType = ref<'add' | 'edit'>('add')
   const currentUserData = ref<UserSysUser | undefined>(undefined)
 
@@ -172,9 +162,6 @@
         break
       case 'role':
         showRoleDialog(row)
-        break
-      case 'platform':
-        showPlatformDialog(row)
         break
       case 'resetPwd':
         resetPassword(row)
@@ -251,21 +238,9 @@
     currentUserData.value = row
   }
 
-  // 显示修改密码对话框
-  const showPasswordDialog = (row: UserSysUser) => {
-    passwordDialog.value = true
-    currentUserData.value = row
-  }
-
   // 显示角色分配对话框
   const showRoleDialog = (row: UserSysUser) => {
     roleDialog.value = true
-    currentUserData.value = row
-  }
-
-  // 显示平台授权对话框
-  const showPlatformDialog = (row: UserSysUser) => {
-    platformDialog.value = true
     currentUserData.value = row
   }
 

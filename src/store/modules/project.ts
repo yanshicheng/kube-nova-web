@@ -1,7 +1,9 @@
 // src/store/modules/project.ts
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { getProjectsByUserApi } from '@/api'
+import { listProjectsApi } from '@/api/portal/project'
+import { usePlatformStore } from '@/store/modules/platform'
+import { useUserStore } from '@/store/modules/user'
 
 // ========== 类型定义 ==========
 export interface Project {
@@ -27,6 +29,16 @@ export const useProjectStore = defineStore('project', () => {
   const hasSelectedProject = computed(() => !!selectedProject.value)
   const selectedProjectId = computed(() => selectedProject.value?.id)
 
+  const pickDefaultProject = () => {
+    return projects.value.find((item) => item.isSystem !== 1) || projects.value[0] || null
+  }
+
+  const selectDefaultProject = () => {
+    const project = pickDefaultProject()
+    selectProject(project)
+    return project
+  }
+
   // 初始化 - 从当前标签页存储加载
   const initializeStore = async () => {
     if (initialized.value) return // 防止重复初始化
@@ -43,13 +55,11 @@ export const useProjectStore = defineStore('project', () => {
         if (exists) {
           selectedProject.value = exists
         } else {
-          // 项目不存在，清除当前标签页存储
-          contextStorage.removeItem(STORAGE_KEY)
-          selectedProject.value = null
+          selectDefaultProject()
         }
       } else {
-        // 没有保存的项目，只加载列表
         await fetchProjects()
+        selectDefaultProject()
       }
     } catch (error) {
       console.error('Failed to initialize project store:', error)
@@ -61,11 +71,28 @@ export const useProjectStore = defineStore('project', () => {
   }
 
   // 获取项目列表
-  const fetchProjects = async (name?: string) => {
+  const fetchProjects = async (name?: string, platformId?: number | null) => {
     loading.value = true
     try {
-      const response = await getProjectsByUserApi({ name })
-      projects.value = response.map((item) => ({
+      const platformStore = usePlatformStore()
+      const currentPlatformId = platformId ?? platformStore.currentPlatformId
+      if (!currentPlatformId) {
+        projects.value = []
+        selectedProject.value = null
+        contextStorage.removeItem(STORAGE_KEY)
+        return []
+      }
+      const isSuperAdmin = Array.isArray(useUserStore().info?.roles)
+        ? useUserStore().info!.roles!.some((role) => String(role).toUpperCase() === 'SUPER_ADMIN')
+        : false
+      const response = await listProjectsApi({
+        page: 1,
+        pageSize: 1000,
+        name,
+        platformId: currentPlatformId || undefined,
+        isSystem: isSuperAdmin ? -1 : 0
+      })
+      projects.value = (response.data || []).map((item) => ({
         id: item.id,
         name: item.name,
         uuid: item.uuid,
@@ -76,12 +103,14 @@ export const useProjectStore = defineStore('project', () => {
       if (selectedProject.value) {
         const exists = projects.value.find((p) => p.id === selectedProject.value!.id)
         if (!exists) {
-          clearSelection()
+          selectDefaultProject()
         } else {
           selectedProject.value = exists
           // 更新当前标签页存储为最新数据
           contextStorage.setItem(STORAGE_KEY, JSON.stringify(exists))
         }
+      } else {
+        selectDefaultProject()
       }
 
       return projects.value
@@ -137,6 +166,14 @@ export const useProjectStore = defineStore('project', () => {
     contextStorage.removeItem(STORAGE_KEY)
     console.log('[项目Store] 已清空所有项目数据')
   }
+
+  const reloadForPlatform = async (platformId?: number | null) => {
+    initialized.value = false
+    await fetchProjects(undefined, platformId)
+    initialized.value = true
+    return selectedProject.value
+  }
+
   return {
     // 状态
     projects,
@@ -154,6 +191,8 @@ export const useProjectStore = defineStore('project', () => {
     clearSelection,
     initializeStore,
     ensureInitialized,
+    reloadForPlatform,
+    selectDefaultProject,
     clearAllStoredData
   }
 })

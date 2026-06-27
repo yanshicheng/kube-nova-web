@@ -58,9 +58,6 @@
         <!-- 项目选择器 -->
         <ArtProjectSelector v-if="shouldShowProjectSelector" />
 
-        <!-- DevOps 项目选择器 -->
-        <ArtDevopsProjectSelector v-if="shouldShowDevopsProjectSelector" />
-
         <!-- 平台切换器 -->
         <ArtPlatformSelector />
 
@@ -135,7 +132,6 @@
   import { useHeaderBar } from '@/hooks/core/useHeaderBar'
   import ArtUserMenu from './widget/ArtUserMenu.vue'
   import ArtPlatformSelector from './widget/ArtPlatformSelector.vue'
-  import ArtDevopsProjectSelector from './widget/ArtDevopsProjectSelector.vue'
   import { getUnreadCountApi } from '@/api/portal/site-messages'
 
   defineOptions({ name: 'ArtHeaderBar' })
@@ -177,30 +173,7 @@
   const isTopMenu = computed(() => menuType.value === MenuTypeEnum.TOP)
   const isTopLeftMenu = computed(() => menuType.value === MenuTypeEnum.TOP_LEFT)
   const shouldShowProjectSelector = computed(() => {
-    if (!shouldShowGlobalSearch.value || !currentPlatform.value) {
-      return false
-    }
-    if (currentPlatform.value.id === 3) {
-      return false
-    }
-    const code = String(currentPlatform.value.platformCode || '').toLowerCase()
-    const name = String(currentPlatform.value.platformName || '').toLowerCase()
-    return (
-      ['container', 'container-platform', 'kubernetes', 'k8s', 'kube', 'kube-nova'].includes(
-        code
-      ) ||
-      name.includes('容器') ||
-      name.includes('kubernetes') ||
-      name.includes('k8s')
-    )
-  })
-  const shouldShowDevopsProjectSelector = computed(() => {
-    if (!shouldShowGlobalSearch.value || !currentPlatform.value) {
-      return false
-    }
-    const code = String(currentPlatform.value.platformCode || '').toLowerCase()
-    const name = String(currentPlatform.value.platformName || '').toLowerCase()
-    return currentPlatform.value.id === 3 || code.includes('devops') || name.includes('devops')
+    return shouldShowGlobalSearch.value && !!currentPlatform.value
   })
 
   const { isFullscreen, toggle: toggleFullscreen } = useFullscreen()

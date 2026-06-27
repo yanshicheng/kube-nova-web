@@ -492,10 +492,12 @@
 <script setup lang="ts">
   import AppConfig from '@/config'
   import { useUserStore } from '@/store/modules/user'
+  import { useProjectStore } from '@/store/modules/project'
+  import { usePlatformStore } from '@/store/modules/platform'
   import { getCssVar } from '@/utils/ui'
   import { HttpError } from '@/utils/http/error'
   import { loginApi } from '@/api/portal/auth'
-  import { getUserInfoApi } from '@/api/portal/user'
+  import { StorageConfig } from '@/utils/storage/storage-config'
   import { ElNotification, ElTooltip, type FormInstance, type FormRules } from 'element-plus'
   import { useSettingStore } from '@/store/modules/setting'
 
@@ -526,6 +528,20 @@
   }
 
   const loading = ref(false)
+
+  const clearLoginContext = () => {
+    useProjectStore().clearAllStoredData()
+    usePlatformStore().clearPlatformState()
+    const platformPattern = StorageConfig.createKeyPattern('platform')
+    ;['art-selected-project', 'devops-selected-project', 'platform'].forEach((key) => {
+      sessionStorage.removeItem(key)
+    })
+    Object.keys(sessionStorage).forEach((key) => {
+      if (platformPattern.test(key)) {
+        sessionStorage.removeItem(key)
+      }
+    })
+  }
 
   // 弹窗状态
   const showWechatDialog = ref(false)
@@ -571,7 +587,7 @@
   // 复制相关
   const showCopyToast = ref(false)
   const copyToastMessage = ref('')
-  let copyToastTimer: NodeJS.Timeout | null = null
+  let copyToastTimer: ReturnType<typeof setTimeout> | null = null
 
   const showCopyMessage = (message: string) => {
     if (copyToastTimer) {
@@ -648,6 +664,7 @@
         uuid,
         roles: roles || []
       })
+      clearLoginContext()
 
       await nextTick()
 

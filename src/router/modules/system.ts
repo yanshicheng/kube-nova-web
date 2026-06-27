@@ -22,10 +22,6 @@ export const systemRoutes: AppRouteRecord = {
       }
     },
     {
-        roles: ['R_SUPER', 'R_ADMIN']
-      }
-    },
-    {
       path: 'role',
       name: 'Role',
       component: '/system/role',

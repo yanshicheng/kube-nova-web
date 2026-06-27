@@ -4,11 +4,9 @@
       ref="selectRef"
       v-model="selectedProjectId"
       filterable
-      clearable
       placeholder="选择项目支持搜索"
       :loading="loading"
       @change="handleProjectChange"
-      @clear="handleClear"
       @visible-change="handleVisibleChange"
       class="project-select"
       popper-class="art-project-popper"
@@ -16,14 +14,14 @@
       <ElOption v-for="item in projects" :key="item.id" :label="item.name" :value="item.id">
         <div class="option-item">
           <div class="option-left">
-            <span class="project-icon">
-              <Settings v-if="item.isSystem === 1" :size="16" />
-              <FolderOpen v-else :size="16" />
+            <span class="project-icon" :class="item.isSystem === 1 ? 'system' : 'normal'">
+              <ArtSvgIcon v-if="item.isSystem === 1" icon="ri:shield-user-line" :size="16" />
+              <ArtSvgIcon v-else icon="ri:folder-open-line" :size="16" />
             </span>
             <span class="project-name">{{ item.name }}</span>
           </div>
           <span class="project-badge" :class="item.isSystem === 1 ? 'system' : 'normal'">
-            {{ item.isSystem === 1 ? '系统' : '普通' }}
+            {{ item.isSystem === 1 ? '平台' : '普通' }}
           </span>
         </div>
       </ElOption>
@@ -52,12 +50,13 @@
   import { ElSelect, ElOption, ElMessage, ElIcon } from 'element-plus'
   import { Loading } from '@element-plus/icons-vue'
   import { useProjectStore } from '@/store/modules/project'
+  import { usePlatformStore } from '@/store/modules/platform'
   import { mittBus } from '@/utils/sys'
-  import { Settings, FolderOpen } from 'lucide-vue-next'
 
   defineOptions({ name: 'ArtProjectSelector' })
 
   const projectStore = useProjectStore()
+  const platformStore = usePlatformStore()
 
   const projects = computed(() => projectStore.projects)
   const selectedProject = computed(() => projectStore.selectedProject)
@@ -74,30 +73,16 @@
     }
   })
 
-  /**
-   * 打开项目选择器下拉框
-   */
   const openSelector = async () => {
-    console.log('[ArtProjectSelector] 收到打开下拉框事件')
-
     await projectStore.fetchProjects()
-    console.log('[ArtProjectSelector] 项目数据加载完成，项目数量:', projects.value.length)
-
     await nextTick()
 
     if (selectRef.value) {
-      console.log('[ArtProjectSelector] selectRef 存在')
-      // 直接设置 expanded 属性打开下拉框
       ;(selectRef.value as any).expanded = true
-      console.log('[ArtProjectSelector] 已设置 expanded = true')
-    } else {
-      console.error('[ArtProjectSelector] selectRef 不存在！')
     }
   }
 
   onMounted(async () => {
-    console.log('[ArtProjectSelector] 组件已挂载')
-
     await projectStore.fetchProjects()
 
     if (selectedProject.value) {
@@ -106,12 +91,10 @@
 
     // 注册事件监听
     mittBus.on('openProjectSelector', openSelector)
-    console.log('[ArtProjectSelector] 已注册 openProjectSelector 事件监听')
   })
 
   onUnmounted(() => {
     mittBus.off('openProjectSelector', openSelector)
-    console.log('[ArtProjectSelector] 已移除 openProjectSelector 事件监听')
   })
 
   const handleVisibleChange = async (visible: boolean) => {
@@ -120,10 +103,51 @@
     }
   }
 
+  const resolveNextPlatformId = async (projectId?: number) => {
+    const platforms = await platformStore.fetchProjectPlatforms(projectId)
+    if (platforms.length === 0) {
+      return null
+    }
+    if (
+      platformStore.currentPlatformId &&
+      platforms.some((item) => item.id === platformStore.currentPlatformId)
+    ) {
+      return platformStore.currentPlatformId
+    }
+    const defaultPlatform = platforms.find((item) => item.isDefault === 1 && item.isEnable === 1)
+    if (defaultPlatform) {
+      return defaultPlatform.id
+    }
+    return platforms.find((item) => item.isEnable === 1)?.id || null
+  }
+
+  const reloadWithPlatform = (platformId: number | null) => {
+    const url = new URL(window.location.href)
+    url.searchParams.delete('platformId')
+    const hashPath = url.hash.replace(/^#/, '').split('?')[0] || '/'
+    const query = new URLSearchParams(url.hash.split('?')[1] || '')
+    if (platformId) {
+      query.set('platformId', String(platformId))
+    } else {
+      query.delete('platformId')
+    }
+    const queryString = query.toString()
+    url.hash = `${hashPath}${queryString ? `?${queryString}` : ''}`
+    window.history.replaceState(null, '', url.toString())
+    window.location.reload()
+  }
+
   const handleProjectChange = async (id: number | undefined) => {
     if (id) {
       const project = projects.value.find((p) => p.id === id)
       if (project) {
+        const nextPlatformId = await resolveNextPlatformId(project.id)
+        if (!nextPlatformId) {
+          selectedProjectId.value = selectedProject.value?.id
+          ElMessage.warning('当前项目未授权任何平台')
+          return
+        }
+
         projectStore.selectProject(project)
         mittBus.emit('projectChanged', project)
 
@@ -132,20 +156,9 @@
           type: 'success',
           duration: 2000
         })
+        reloadWithPlatform(nextPlatformId)
       }
     }
-  }
-
-  const handleClear = async () => {
-    selectedProjectId.value = undefined
-    projectStore.clearSelection()
-    mittBus.emit('projectChanged', null)
-
-    ElMessage({
-      message: '已清除项目选择',
-      type: 'info',
-      duration: 2000
-    })
   }
 </script>
 
@@ -155,35 +168,37 @@
       width: 240px;
 
       :deep(.el-input__wrapper) {
-        height: 36px;
-        background: rgba(255, 255, 255, 0.08);
-        border: 1px solid rgba(255, 255, 255, 0.15);
+        min-height: 36px;
+        background: #fff;
+        border: 1px solid var(--el-border-color);
         border-radius: 6px;
-        transition: all 0.3s;
+        box-shadow: none;
+        transition:
+          border-color 0.2s,
+          box-shadow 0.2s;
 
         &:hover {
-          background: rgba(255, 255, 255, 0.12);
-          border-color: rgba(255, 255, 255, 0.25);
+          border-color: var(--el-border-color-darker);
         }
 
         &.is-focus {
-          background: white;
-          border-color: #409eff;
-          box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
-
-          .el-input__inner {
-            color: #303133;
-          }
+          border-color: var(--el-color-primary);
+          box-shadow: 0 0 0 1px var(--el-color-primary);
         }
       }
 
       :deep(.el-input__inner) {
-        color: rgba(255, 255, 255, 0.9);
+        color: var(--el-text-color-primary);
         font-size: 14px;
+        font-weight: 500;
 
         &::placeholder {
-          color: rgba(255, 255, 255, 0.5);
+          color: var(--el-text-color-placeholder);
         }
+      }
+
+      :deep(.el-select__selected-item) {
+        font-weight: 500;
       }
     }
   }
@@ -192,19 +207,37 @@
 <style lang="scss">
   .art-project-popper {
     min-width: 320px !important;
+    padding: 4px !important;
+    border-radius: 6px !important;
+    box-shadow: var(--el-box-shadow-light) !important;
+    z-index: 3000 !important;
+
+    .el-select-dropdown {
+      min-height: 220px !important;
+      max-height: 320px !important;
+      overflow: hidden !important;
+    }
 
     .el-select-dropdown__wrap {
-      min-height: 300px !important;
-      max-height: 300px !important;
+      min-height: 220px !important;
+      max-height: 320px !important;
+      overflow-y: auto !important;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
     }
 
     .el-select-dropdown__item {
-      height: auto !important;
-      line-height: normal !important;
+      display: flex !important;
+      align-items: center !important;
+      height: 44px !important;
+      line-height: 44px !important;
       padding: 0 !important;
       margin: 0 !important;
+      overflow: hidden !important;
+      background-color: transparent !important;
 
-      &.hover {
+      &.hover,
+      &.is-hovering {
         background-color: transparent !important;
 
         .option-item {
@@ -212,7 +245,8 @@
         }
       }
 
-      &.selected {
+      &.selected,
+      &.is-selected {
         background-color: transparent !important;
         font-weight: normal !important;
 
@@ -230,11 +264,12 @@
         display: flex !important;
         align-items: center !important;
         justify-content: space-between !important;
-        padding: 10px 16px !important;
+        width: 100%;
+        height: 36px !important;
+        padding: 0 12px !important;
         border-radius: 4px;
         transition: background-color 0.2s;
-        gap: 12px;
-        height: auto !important;
+        gap: 10px;
         box-sizing: border-box;
 
         .option-left {
@@ -249,15 +284,25 @@
             align-items: center !important;
             justify-content: center !important;
             flex-shrink: 0;
-            color: #606266;
-            width: 16px;
-            height: 16px;
+            width: 24px;
+            height: 24px;
             line-height: 1;
+            border-radius: 6px;
+
+            &.system {
+              color: #4f6bed;
+              background: #eef3ff;
+            }
+
+            &.normal {
+              color: #409eff;
+              background: #f0f7ff;
+            }
 
             svg {
               display: block;
-              width: 100%;
-              height: 100%;
+              width: 16px;
+              height: 16px;
             }
           }
 
@@ -281,6 +326,7 @@
           padding: 4px 10px !important;
           border-radius: 4px;
           font-size: 12px;
+          font-weight: 600;
           line-height: 1 !important;
           white-space: nowrap;
           flex-shrink: 0;
@@ -289,8 +335,8 @@
           vertical-align: middle;
 
           &.system {
-            background-color: #fef0f0;
-            color: #f56c6c;
+            background-color: #eef3ff;
+            color: #4f6bed;
           }
 
           &.normal {

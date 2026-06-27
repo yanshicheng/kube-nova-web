@@ -26,36 +26,6 @@ export const devopsRoutes: AppRouteRecord[] = [
     ]
   },
   {
-    path: '/devops/project',
-    name: 'DevOpsProjectManagement',
-    component: '/index/index',
-    meta: {
-      title: '项目管理',
-      icon: 'ri:folder-settings-line',
-      roles: ['R_SUPER', 'R_ADMIN']
-    },
-    children: [
-      {
-        path: '/devops/project/center',
-        name: 'DevOpsProjectCenter',
-        component: '/devops/project/center',
-        meta: { title: '项目中心', icon: 'ri:folder-3-line', keepAlive: true }
-      },
-      {
-        path: '/devops/project/system',
-        name: 'DevOpsProjectSystem',
-        component: '/devops/project/system',
-        meta: { title: '应用管理', icon: 'ri:apps-2-line', keepAlive: true }
-      },
-      {
-        path: '/devops/project/channel',
-        name: 'DevOpsProjectChannelBinding',
-        component: '/devops/project/channel',
-        meta: { title: '项目绑定渠道', icon: 'ri:links-line', keepAlive: true }
-      }
-    ]
-  },
-  {
     path: '/devops/channel',
     name: 'DevOpsChannelManagement',
     component: '/index/index',
@@ -88,6 +58,12 @@ export const devopsRoutes: AppRouteRecord[] = [
         name: 'DevOpsChannelHost',
         component: '/devops/channel/host',
         meta: { title: '主机资产', icon: 'ri:computer-line', keepAlive: true }
+      },
+      {
+        path: '/devops/channel/project-binding',
+        name: 'DevOpsProjectChannelBinding',
+        component: '/devops/project/channel',
+        meta: { title: '渠道绑定', icon: 'ri:links-line', keepAlive: true }
       }
     ]
   },
@@ -148,6 +124,12 @@ export const devopsRoutes: AppRouteRecord[] = [
         name: 'DevOpsPipelineInstance',
         component: '/devops/pipeline/instance',
         meta: { title: '流水线', icon: 'ri:play-list-2-line', keepAlive: false }
+      },
+      {
+        path: '/devops/project/system',
+        name: 'DevOpsProjectSystem',
+        component: '/devops/project/system',
+        meta: { title: '应用管理', icon: 'ri:apps-2-line', keepAlive: true }
       }
     ]
   },
@@ -192,5 +174,5 @@ export const devopsRoutes: AppRouteRecord[] = [
         meta: { title: '渠道设置', icon: 'ri:links-line', keepAlive: true }
       }
     ]
-  },
+  }
 ]

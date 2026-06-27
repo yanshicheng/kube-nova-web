@@ -21,7 +21,6 @@ import { useCommon } from '@/hooks/core/useCommon'
 import { useWorktabStore } from '@/store/modules/worktab'
 import { useWorkloadStore } from '@/store/modules/workload'
 import { useApplicationManagementStore } from '@/store/modules/applicationManagement'
-import { useDevopsProjectStore } from '@/store/modules/devopsProject'
 import { getUserInfoApi } from '@/api/portal/user'
 import { ApiStatus } from '@/utils/http/status'
 import { isHttpError } from '@/utils/http/error'
@@ -126,18 +125,29 @@ async function handleRouteGuard(
     return
   }
 
-  // 2. 处理动态路由注册
+  // 2. URL 平台变化时重建平台上下文
+  if (userStore.isLogin && shouldRebuildPlatformContext(to)) {
+    await clearPlatformScopedState(
+      usePlatformStore().currentPlatformId,
+      getRoutePlatformId(to),
+      true
+    )
+    await handleDynamicRoutes(to, from, next, router)
+    return
+  }
+
+  // 3. 处理动态路由注册
   if (!routeRegistry?.isRegistered() && userStore.isLogin) {
     await handleDynamicRoutes(to, from, next, router)
     return
   }
 
-  // 3. 处理根路径重定向
+  // 4. 处理根路径重定向
   if (handleRootPathRedirect(to, next)) {
     return
   }
 
-  // 4. 处理已匹配的路由
+  // 5. 处理已匹配的路由
   if (to.matched.length > 0) {
     setWorktab(to)
     setPageTitle(to)
@@ -145,7 +155,7 @@ async function handleRouteGuard(
     return
   }
 
-  // 5. 未匹配到路由，跳转到 404
+  // 6. 未匹配到路由，跳转到 404
   next({ name: 'Exception404' })
 }
 
@@ -216,16 +226,15 @@ async function handleDynamicRoutes(
     // 1. 获取用户信息（如果失败会抛出错误）
     await fetchUserInfo()
 
-    // 2. 获取用户可用平台列表
+    // 2. 获取用户可用平台列表并确定当前平台
     const platformStore = usePlatformStore()
-    await platformStore.fetchUserPlatforms()
-
-    // 3. 选择平台，优先使用新页面 URL 指定的平台
+    const projectStore = useProjectStore()
     const previousPlatformId = platformStore.currentPlatformId
+    await platformStore.fetchUserPlatforms()
     const platformId = selectRoutePlatform(platformStore, getRoutePlatformId(to))
-    clearPlatformScopedState(previousPlatformId, platformId)
+    await clearPlatformScopedState(previousPlatformId, platformId)
 
-    // 4. 验证是否有可用平台
+    // 3. 验证是否有可用平台
     if (!platformId) {
       console.error('[RouteGuard] ❌ 没有可用的平台')
       closeLoading()
@@ -244,6 +253,15 @@ async function handleDynamicRoutes(
     }
 
     console.log('[RouteGuard] ✅ 选择平台 ID:', platformId)
+
+    // 4. 按当前平台拉取项目
+    await projectStore.reloadForPlatform(platformId)
+    const selectedProjectId = projectStore.selectedProjectId
+    if (selectedProjectId) {
+      await platformStore.fetchProjectPlatforms(selectedProjectId)
+    } else {
+      platformStore.clearProjectPlatforms()
+    }
 
     // 5. 获取菜单数据
     const menuList = await menuProcessor.getMenuList(platformId)
@@ -301,6 +319,7 @@ async function handleDynamicRoutes(
       menuList,
       homePath.value || '/'
     )
+    const nextQuery = withPlatformQuery(to.query as Record<string, any>, platformId)
 
     closeLoading()
 
@@ -311,18 +330,20 @@ async function handleDynamicRoutes(
       }
       next({
         path: validatedPath,
+        query: nextQuery,
         replace: true
       })
     } else {
       if (to.path === '/' || to.path === '') {
         next({
           path: validatedPath,
+          query: nextQuery,
           replace: true
         })
       } else {
         next({
           path: to.path,
-          query: to.query,
+          query: nextQuery,
           hash: to.hash,
           replace: true
         })
@@ -391,7 +412,8 @@ async function handleDynamicRoutes(
 
 function getRoutePlatformId(to: RouteLocationNormalized): number | null {
   const raw = Array.isArray(to.query.platformId) ? to.query.platformId[0] : to.query.platformId
-  const platformId = Number(raw)
+  const fallbackRaw = new URLSearchParams(window.location.search).get('platformId')
+  const platformId = Number(raw || fallbackRaw)
   if (!Number.isInteger(platformId) || platformId <= 0) {
     return null
   }
@@ -417,20 +439,47 @@ function selectRoutePlatform(
   return platformStore.selectDefaultPlatform()
 }
 
-function clearPlatformScopedState(
+function withPlatformQuery(query: Record<string, any>, platformId: number | null) {
+  if (!platformId) {
+    return { ...query }
+  }
+
+  return {
+    ...query,
+    platformId: String(platformId)
+  }
+}
+
+function shouldRebuildPlatformContext(to: RouteLocationNormalized): boolean {
+  if (!routeRegistry?.isRegistered()) {
+    return false
+  }
+
+  const requestedPlatformId = getRoutePlatformId(to)
+  if (!requestedPlatformId) {
+    return false
+  }
+
+  return usePlatformStore().currentPlatformId !== requestedPlatformId
+}
+
+async function clearPlatformScopedState(
   previousPlatformId: number | null,
-  nextPlatformId: number | null
-): void {
-  if (!previousPlatformId || !nextPlatformId || previousPlatformId === nextPlatformId) {
+  nextPlatformId: number | null,
+  force = false
+): Promise<void> {
+  if (!force && (!previousPlatformId || !nextPlatformId || previousPlatformId === nextPlatformId)) {
     return
   }
 
   routeRegistry?.unregister()
-  useProjectStore().clearAllStoredData()
+  const menuStore = useMenuStore()
+  menuStore.clearRemoveRouteFns()
+  menuStore.setMenuList([])
   useWorktabStore().clearAll()
+  useProjectStore().clearAllStoredData()
   useWorkloadStore().clearAllStoredData()
   useApplicationManagementStore().clearAllStoredData()
-  useDevopsProjectStore().clear()
   IframeRouteManager.getInstance().clear()
   sessionStorage.removeItem('iframeRoutes')
 }
@@ -487,7 +536,14 @@ function handleRootPathRedirect(to: RouteLocationNormalized, next: NavigationGua
 
   const { homePath } = useCommon()
   if (homePath.value && homePath.value !== '/') {
-    next({ path: homePath.value, replace: true })
+    next({
+      path: homePath.value,
+      query: withPlatformQuery(
+        to.query as Record<string, any>,
+        usePlatformStore().currentPlatformId || null
+      ),
+      replace: true
+    })
     return true
   }
 

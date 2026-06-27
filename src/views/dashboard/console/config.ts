@@ -226,6 +226,70 @@ export const platformConfigs: Record<number, PlatformConfig> = {
       '凭证分级授权',
       '交付趋势与风险排行'
     ]
+  },
+
+  // ==========================================
+  // ID 4: 门户平台
+  // ==========================================
+  4: {
+    id: 4,
+    name: '门户平台',
+    enName: 'Portal Hub',
+    subtitle: '统一租户、权限与公共能力管理中心',
+    description:
+      '统一维护项目、成员、平台绑定、用户、角色、菜单、权限和告警中心。容器平台、DevOps 平台等模块系统通过门户项目完成租户隔离与权限边界收敛。',
+    themeColor: '#2563eb',
+    bgGradient:
+      'radial-gradient(circle at 12% 22%, rgba(37, 99, 235, 0.14) 0%, transparent 38%), radial-gradient(circle at 88% 78%, rgba(20, 184, 166, 0.12) 0%, transparent 40%)',
+    icon: 'ri:shield-user-line',
+    highlights: [
+      { value: '统一', suffix: '', label: '项目主数据入口' },
+      { value: '多', suffix: '平台', label: '项目访问范围绑定' },
+      { value: '成员级', suffix: '', label: '租户权限隔离' },
+      { value: '公共', suffix: '', label: '告警与权限能力' }
+    ],
+    features: [
+      {
+        icon: 'ri:folder-settings-line',
+        title: '统一项目管理',
+        description: '项目增删改查、成员维护与平台绑定都在门户收口，模块系统不再维护项目主数据。'
+      },
+      {
+        icon: 'ri:team-line',
+        title: '项目成员边界',
+        description: '按项目关联用户，普通用户只能访问自己加入的项目，支撑多租户隔离。'
+      },
+      {
+        icon: 'ri:apps-2-line',
+        title: '平台访问绑定',
+        description: '项目可以绑定容器、微服务、DevOps 等平台，模块系统按绑定关系加载项目。'
+      },
+      {
+        icon: 'ri:menu-line',
+        title: '动态菜单治理',
+        description: '统一维护用户、角色、部门、权限、菜单和平台访问，动态菜单按平台加载。'
+      },
+      {
+        icon: 'ri:alarm-warning-line',
+        title: '告警中心',
+        description: '告警规则、渠道、分组和事件收敛到门户，作为公共通知能力复用。'
+      },
+      {
+        icon: 'ri:link-m',
+        title: '模块系统联动',
+        description: 'DevOps 通过 portalProjectUuid 关联门户项目，Mongo 仅保存模块扩展数据。'
+      }
+    ],
+    capabilities: [
+      '统一项目主数据',
+      '项目成员绑定',
+      '项目平台绑定',
+      '用户与角色管理',
+      '动态菜单管理',
+      '接口权限管理',
+      '告警规则与通知',
+      '模块系统数据同步'
+    ]
   }
 }
 
