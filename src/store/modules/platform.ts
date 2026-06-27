@@ -12,6 +12,29 @@ import { ref, computed } from 'vue'
 import { getUserPlatformsApi, type PlatformSysPlatform } from '@/api/portal/platform'
 import { ElMessage } from 'element-plus'
 
+const PLATFORM_VISUAL_MAP: Record<string, { icon: string; shortName: string; accent: string }> = {
+  portal: {
+    icon: 'ri:shield-user-line',
+    shortName: '门',
+    accent: '#2563eb'
+  },
+  container: {
+    icon: 'ri:ship-2-line',
+    shortName: '容',
+    accent: '#3b82f6'
+  },
+  microservice: {
+    icon: 'ri:links-line',
+    shortName: '微',
+    accent: '#10b981'
+  },
+  devops: {
+    icon: 'ri:rocket-2-line',
+    shortName: 'D',
+    accent: '#5d87ff'
+  }
+}
+
 /**
  * 平台 Store
  */
@@ -23,6 +46,9 @@ export const usePlatformStore = defineStore(
     /** 用户可用的平台列表 */
     const platformList = ref<PlatformSysPlatform[]>([])
 
+    /** 当前项目可用的平台列表 */
+    const projectPlatformList = ref<PlatformSysPlatform[]>([])
+
     /** 当前选中的平台 ID */
     const currentPlatformId = ref<number | null>(null)
 
@@ -33,8 +59,11 @@ export const usePlatformStore = defineStore(
     })
 
     /** 可用的平台列表（仅 isEnable=1） */
-    const enabledPlatforms = computed(() => {
-      return platformList.value.filter((p) => p.isEnable === 1)
+    const enabledPlatforms = computed(() => platformList.value.filter((p) => p.isEnable === 1))
+
+    /** 当前项目可用的平台列表（仅 isEnable=1） */
+    const enabledProjectPlatforms = computed(() => {
+      return projectPlatformList.value.filter((p) => p.isEnable === 1)
     })
 
     /** 是否有可用平台 */
@@ -46,18 +75,44 @@ export const usePlatformStore = defineStore(
 
     /**
      * 获取用户可用的平台列表
+     * @param projectId 项目ID
      * @returns 平台列表
      */
     async function fetchUserPlatforms(): Promise<PlatformSysPlatform[]> {
       try {
         const data = await getUserPlatformsApi()
         platformList.value = data || []
+        if (currentPlatformId.value && !isPlatformEnabled(currentPlatformId.value)) {
+          currentPlatformId.value = null
+        }
         return platformList.value
       } catch (error) {
         console.error('获取用户平台列表失败:', error)
         platformList.value = []
         throw error
       }
+    }
+
+    async function fetchProjectPlatforms(
+      projectId?: number | null
+    ): Promise<PlatformSysPlatform[]> {
+      if (!projectId) {
+        projectPlatformList.value = []
+        return []
+      }
+      try {
+        const data = await getUserPlatformsApi({ projectId })
+        projectPlatformList.value = data || []
+        return projectPlatformList.value
+      } catch (error) {
+        console.error('获取项目平台列表失败:', error)
+        projectPlatformList.value = []
+        throw error
+      }
+    }
+
+    function clearProjectPlatforms(): void {
+      projectPlatformList.value = []
     }
 
     /**
@@ -130,6 +185,7 @@ export const usePlatformStore = defineStore(
      */
     function clearPlatformState(): void {
       platformList.value = []
+      projectPlatformList.value = []
       currentPlatformId.value = null
       console.log('平台状态已清空')
     }
@@ -140,6 +196,28 @@ export const usePlatformStore = defineStore(
      */
     function setPlatformList(platforms: PlatformSysPlatform[]): void {
       platformList.value = platforms
+      if (currentPlatformId.value && !isPlatformEnabled(currentPlatformId.value)) {
+        currentPlatformId.value = null
+      }
+    }
+
+    function getPlatformVisual(platform?: Partial<PlatformSysPlatform> | null) {
+      const code = String(platform?.platformCode || '').toLowerCase()
+      const visual = PLATFORM_VISUAL_MAP[code]
+      if (visual) {
+        return {
+          icon: platform?.platformIcon || visual.icon,
+          shortName: visual.shortName,
+          accent: visual.accent
+        }
+      }
+
+      const platformName = String(platform?.platformName || '').trim()
+      return {
+        icon: platform?.platformIcon || 'ri:apps-2-line',
+        shortName: platformName.slice(0, 1).toUpperCase() || '平',
+        accent: '#5d87ff'
+      }
     }
 
     // ========== 返回 ==========
@@ -147,18 +225,23 @@ export const usePlatformStore = defineStore(
     return {
       // 状态
       platformList,
+      projectPlatformList,
       currentPlatformId,
       currentPlatform,
       enabledPlatforms,
+      enabledProjectPlatforms,
       hasEnabledPlatform,
 
       // Actions
       fetchUserPlatforms,
+      fetchProjectPlatforms,
+      clearProjectPlatforms,
       selectDefaultPlatform,
       setCurrentPlatform,
       isPlatformEnabled,
       clearPlatformState,
-      setPlatformList
+      setPlatformList,
+      getPlatformVisual
     }
   },
   {

@@ -206,7 +206,7 @@
     type AddProjectMemberRequest,
     type UpdateProjectMemberRequest,
     type HarborUser
-  } from '@/api'
+  } from '@/api/console/registry'
 
   interface Props {
     modelValue: boolean

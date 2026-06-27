@@ -134,12 +134,6 @@ export function useUserTableConfig() {
               disabled: isAnyLoading
             },
             {
-              key: 'platform',
-              label: '平台授权',
-              icon: 'lucide:layout-grid',
-              disabled: isAnyLoading
-            },
-            {
               key: 'resetPwd',
               label: isResettingPwd ? '重置中...' : '重置密码',
               icon: 'lucide:key',

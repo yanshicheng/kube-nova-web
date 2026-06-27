@@ -6,6 +6,7 @@ export interface DevopsProject {
   id: string
   name: string
   code: string
+  portalProjectUuid: string
   description: string
   pipelineEngineType?: string
   defaultEngineChannelId: string

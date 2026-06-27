@@ -1,6 +1,7 @@
 import axios, { AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import { ElMessageBox } from 'element-plus'
 import { useUserStore } from '@/store/modules/user'
+import { usePlatformStore } from '@/store/modules/platform'
 import { ApiStatus } from './status'
 import { HttpError, showError, showSuccess } from './error'
 import { BaseResponse } from '@/types'
@@ -70,7 +71,11 @@ const axiosInstance = axios.create({
 axiosInstance.interceptors.request.use(
   (request: InternalAxiosRequestConfig) => {
     const { accessToken } = useUserStore()
+    const platformId = getRequestPlatformId()
     if (accessToken) request.headers.set('Authorization', `Bearer ${accessToken}`)
+    if (platformId) {
+      request.headers.set('X-Platform-Id', String(platformId))
+    }
 
     if (request.data && !(request.data instanceof FormData) && !request.headers['Content-Type']) {
       request.headers.set('Content-Type', 'application/json')
@@ -87,6 +92,37 @@ axiosInstance.interceptors.request.use(
     return Promise.reject(requestError)
   }
 )
+
+function getRequestPlatformId(): number | null {
+  const routePlatformId = parsePlatformId(router.currentRoute.value.query.platformId)
+  if (routePlatformId) {
+    return routePlatformId
+  }
+
+  const hashQuery = new URLSearchParams(window.location.hash.split('?')[1] || '')
+  const hashPlatformId = parsePlatformId(hashQuery.get('platformId'))
+  if (hashPlatformId) {
+    return hashPlatformId
+  }
+
+  const searchPlatformId = parsePlatformId(
+    new URLSearchParams(window.location.search).get('platformId')
+  )
+  if (searchPlatformId) {
+    return searchPlatformId
+  }
+
+  return usePlatformStore().currentPlatformId || null
+}
+
+function parsePlatformId(raw: unknown): number | null {
+  const value = Array.isArray(raw) ? raw[0] : raw
+  const platformId = Number(value)
+  if (!Number.isInteger(platformId) || platformId <= 0) {
+    return null
+  }
+  return platformId
+}
 
 axiosInstance.interceptors.response.use(
   (response: AxiosResponse<BaseResponse>) => {
@@ -263,7 +299,9 @@ async function handleTokenError(code: number, message?: string): Promise<void> {
 
   const isUserLoggedIn = !!(userStore.accessToken && userStore.info)
   const currentRoute = router.currentRoute.value
-  const isPublicPage = ['Login', 'Register', 'ForgetPassword', 'ResetPassword'].includes(currentRoute.name as string)
+  const isPublicPage = ['Login', 'Register', 'ForgetPassword', 'ResetPassword'].includes(
+    currentRoute.name as string
+  )
 
   if (!isUserLoggedIn) {
     console.log('用户未登录，清理本地状态并跳转')
@@ -314,7 +352,9 @@ function handleUnauthorizedError(message?: string): never {
   const error = createHttpError(message || '未授权，请重新登录', BUSINESS_CODE.UNAUTHORIZED)
   const userStore = useUserStore()
   const currentRoute = router.currentRoute.value
-  const isPublicPage = ['Login', 'Register', 'ForgetPassword', 'ResetPassword'].includes(currentRoute.name as string)
+  const isPublicPage = ['Login', 'Register', 'ForgetPassword', 'ResetPassword'].includes(
+    currentRoute.name as string
+  )
   const isUserLoggedIn = !!(userStore.accessToken && userStore.info)
 
   if (!isUserLoggedIn || isPublicPage) {

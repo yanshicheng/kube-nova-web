@@ -1,24 +1,8 @@
 <template>
   <div class="devops-project-channel-page art-full-height">
     <div class="page-toolbar">
-      <div class="project-select-panel">
-        <span class="toolbar-label">当前项目</span>
-        <ElSelect
-          v-model="selectedProjectId"
-          filterable
-          :loading="baseLoading"
-          placeholder="请选择项目"
-          class="project-select"
-          @change="handleProjectChange"
-          @visible-change="handleProjectSelectVisibleChange"
-        >
-          <ElOption
-            v-for="item in projects"
-            :key="item.id"
-            :label="`${item.name}（${item.code}）`"
-            :value="item.id"
-          />
-        </ElSelect>
+      <div class="toolbar-title">
+        <h2>渠道绑定</h2>
       </div>
       <div class="summary-list">
         <div class="summary-item">
@@ -134,7 +118,7 @@
 
     <ElDialog
       v-model="dialogVisible"
-      :title="dialogMode === 'add' ? '新增项目渠道绑定' : '编辑项目渠道绑定'"
+      :title="dialogMode === 'add' ? '新增渠道绑定' : '编辑渠道绑定'"
       width="720px"
       align-center
       :close-on-click-modal="false"
@@ -149,163 +133,180 @@
         label-width="132px"
         :disabled="submitLoading || dialogLoading"
       >
-        <ElFormItem label="项目" prop="projectId">
-          <ElSelect
-            v-model="formData.projectId"
-            :disabled="true"
-            filterable
-            placeholder="请选择项目"
-            style="width: 100%"
-            @change="handleDialogProjectChange"
-          >
-            <ElOption
-              v-for="item in projects"
-              :key="item.id"
-              :label="`${item.name}（${item.code}）`"
-              :value="item.id"
-            />
-          </ElSelect>
-        </ElFormItem>
-        <ElFormItem label="渠道分组" prop="channelGroupCode">
-          <ElSelect
-            v-model="formData.channelGroupCode"
-            :disabled="submitLoading || dialogMode === 'edit'"
-            filterable
-            placeholder="请选择渠道分组"
-            style="width: 100%"
-            @change="handleDialogGroupChange"
-            @visible-change="handleBindingSourceVisibleChange"
-          >
-            <ElOption
-              v-for="item in dialogGroupOptions"
-              :key="item.code"
-              :label="item.label"
-              :value="item.code"
-              :disabled="item.disabled"
-            />
-          </ElSelect>
-        </ElFormItem>
-        <ElAlert
-          v-if="dialogMode === 'add' && filteredChannelOptions.length === 0"
-          class="bind-form-alert"
-          title="该分组下暂无可新增绑定的渠道实例，请先到渠道中心新增实例或检查是否已绑定"
-          type="warning"
-          show-icon
-          :closable="false"
-        />
-        <ElFormItem v-if="dialogMode === 'add'" label="渠道实例" prop="channelId">
-          <ElSelect
-            v-model="formData.channelId"
-            :disabled="submitLoading"
-            filterable
-            placeholder="请选择该分组下的渠道实例"
-            style="width: 100%"
-            @change="handleChannelChange"
-            @visible-change="handleBindingSourceVisibleChange"
-          >
-            <ElOption
-              v-for="item in filteredChannelOptions"
-              :key="item.value"
-              :label="item.label"
-              :value="item.value"
-            />
-            <template #empty>
-              <div class="select-empty">该分组暂无可绑定实例</div>
-            </template>
-          </ElSelect>
-        </ElFormItem>
-        <ElFormItem v-else label="渠道实例">
-          <ElInput :model-value="editingChannelLabel" disabled placeholder="当前绑定实例" />
-        </ElFormItem>
-        <ElFormItem v-if="isBuildGroup" label="默认构建渠道" prop="isDefault">
-          <ElSwitch
-            v-model="formData.isDefault"
-            :disabled="submitLoading || (dialogMode === 'edit' && editingBinding?.isDefault)"
-            inline-prompt
-            active-text="是"
-            inactive-text="否"
+        <div class="dialog-context">
+          <span>绑定项目</span>
+          <strong :title="selectedProjectLabel">{{ selectedProjectLabel || '-' }}</strong>
+        </div>
+
+        <div class="form-section">
+          <div class="form-section-title">基础配置</div>
+          <ElRow :gutter="16">
+            <ElCol :span="12">
+              <ElFormItem label="渠道分组" prop="channelGroupCode">
+                <ElSelect
+                  v-model="formData.channelGroupCode"
+                  :disabled="submitLoading || dialogMode === 'edit'"
+                  filterable
+                  placeholder="请选择渠道分组"
+                  style="width: 100%"
+                  @change="handleDialogGroupChange"
+                  @visible-change="handleBindingSourceVisibleChange"
+                >
+                  <ElOption
+                    v-for="item in dialogGroupOptions"
+                    :key="item.code"
+                    :label="item.label"
+                    :value="item.code"
+                    :disabled="item.disabled"
+                  />
+                </ElSelect>
+              </ElFormItem>
+            </ElCol>
+            <ElCol :span="12">
+              <ElFormItem v-if="dialogMode === 'add'" label="渠道实例" prop="channelId">
+                <ElSelect
+                  v-model="formData.channelId"
+                  :disabled="submitLoading"
+                  filterable
+                  placeholder="请选择渠道实例"
+                  style="width: 100%"
+                  @change="handleChannelChange"
+                  @visible-change="handleBindingSourceVisibleChange"
+                >
+                  <ElOption
+                    v-for="item in filteredChannelOptions"
+                    :key="item.value"
+                    :label="item.label"
+                    :value="item.value"
+                  />
+                  <template #empty>
+                    <div class="select-empty">该分组暂无可绑定实例</div>
+                  </template>
+                </ElSelect>
+              </ElFormItem>
+              <ElFormItem v-else label="渠道实例">
+                <ElInput :model-value="editingChannelLabel" disabled placeholder="当前绑定实例" />
+              </ElFormItem>
+            </ElCol>
+          </ElRow>
+          <ElAlert
+            v-if="dialogMode === 'add' && filteredChannelOptions.length === 0"
+            class="bind-form-alert"
+            title="该分组下暂无可新增绑定的渠道实例，请先到渠道中心新增实例或检查是否已绑定"
+            type="warning"
+            show-icon
+            :closable="false"
           />
-        </ElFormItem>
-        <ElFormItem label="允许全局凭据" prop="allowUseGlobalCredential">
-          <ElSwitch
-            v-model="formData.allowUseGlobalCredential"
-            :disabled="submitLoading"
-            inline-prompt
-            active-text="是"
-            inactive-text="否"
-          />
-        </ElFormItem>
-        <ElFormItem label="凭据策略">
-          <div class="form-tip">
-            {{
-              formData.allowUseGlobalCredential
-                ? '当前项目允许直接使用该渠道实例的全局凭据'
-                : '当前项目禁用该渠道实例的全局凭据，项目级凭据请到凭据管理中单独维护'
-            }}
-          </div>
-        </ElFormItem>
-        <ElFormItem label="项目凭据" prop="projectCredentialId">
-          <ElSelect
-            v-model="formData.projectCredentialId"
-            :disabled="submitLoading"
-            clearable
-            filterable
-            placeholder="请选择该渠道类型的项目级凭据"
-            style="width: 100%"
-            @visible-change="handleCredentialVisibleChange"
-          >
-            <ElOption
-              v-for="item in credentialOptions"
-              :key="item.value"
-              :label="item.label"
-              :value="item.value"
-            />
-            <template #empty>
-              <div class="select-empty">当前项目暂无匹配凭据，请先到凭证管理新增</div>
-            </template>
-          </ElSelect>
-        </ElFormItem>
-        <template v-if="isTektonBinding">
-          <ElFormItem label="流水线 Namespace" prop="tektonConfig.namespace">
-            <ElInput
-              v-model="formData.tektonConfig.namespace"
-              disabled
-              placeholder="按项目编码自动生成"
-            />
-          </ElFormItem>
-          <ElFormItem label="配置说明">
+        </div>
+
+        <div class="form-section">
+          <div class="form-section-title">凭据策略</div>
+          <ElRow :gutter="16">
+            <ElCol v-if="isBuildGroup" :span="12">
+              <ElFormItem label="默认构建渠道" prop="isDefault">
+                <ElSwitch
+                  v-model="formData.isDefault"
+                  :disabled="submitLoading || (dialogMode === 'edit' && editingBinding?.isDefault)"
+                  inline-prompt
+                  active-text="是"
+                  inactive-text="否"
+                />
+              </ElFormItem>
+            </ElCol>
+            <ElCol :span="isBuildGroup ? 12 : 24">
+              <ElFormItem label="允许全局凭据" prop="allowUseGlobalCredential">
+                <ElSwitch
+                  v-model="formData.allowUseGlobalCredential"
+                  :disabled="submitLoading"
+                  inline-prompt
+                  active-text="是"
+                  inactive-text="否"
+                />
+              </ElFormItem>
+            </ElCol>
+          </ElRow>
+          <ElFormItem label="策略说明">
             <div class="form-tip">
-              Pipeline 和 PipelineRun 固定使用 devops-项目编码命名空间，平台会自动创建；Task
-              命名空间在 Tekton 渠道实例中维护。
+              {{
+                formData.allowUseGlobalCredential
+                  ? '允许直接使用渠道实例的全局凭据'
+                  : '禁用全局凭据，项目级凭据请到凭据管理中维护'
+              }}
             </div>
           </ElFormItem>
-          <ElFormItem label="Task 命名空间">
-            <ElInput
-              :model-value="selectedTektonTaskNamespace"
-              disabled
-              placeholder="请先选择 Tekton 渠道实例"
-            />
-            <div v-if="!selectedTektonTaskNamespace" class="form-tip is-warning">
-              请先到渠道中心配置 Task 命名空间。
-            </div>
-          </ElFormItem>
-          <ElFormItem label="ServiceAccount">
-            <ElInput
-              v-model="formData.tektonConfig.serviceAccountName"
+          <ElFormItem label="项目凭据" prop="projectCredentialId">
+            <ElSelect
+              v-model="formData.projectCredentialId"
               :disabled="submitLoading"
-              placeholder="可选，必须已存在"
+              clearable
+              filterable
+              placeholder="请选择该渠道类型的项目级凭据"
+              style="width: 100%"
+              @visible-change="handleCredentialVisibleChange"
+            >
+              <ElOption
+                v-for="item in credentialOptions"
+                :key="item.value"
+                :label="item.label"
+                :value="item.value"
+              />
+              <template #empty>
+                <div class="select-empty">当前项目暂无匹配凭据，请先到凭证管理新增</div>
+              </template>
+            </ElSelect>
+          </ElFormItem>
+        </div>
+
+        <div class="form-section">
+          <div class="form-section-title">扩展配置</div>
+          <template v-if="isTektonBinding">
+            <ElRow :gutter="16">
+              <ElCol :span="12">
+                <ElFormItem label="流水线 Namespace" prop="tektonConfig.namespace">
+                  <ElInput
+                    v-model="formData.tektonConfig.namespace"
+                    disabled
+                    placeholder="按项目编码自动生成"
+                  />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="Task 命名空间">
+                  <ElInput
+                    :model-value="selectedTektonTaskNamespace"
+                    disabled
+                    placeholder="请先选择 Tekton 渠道实例"
+                  />
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
+            <ElFormItem label="ServiceAccount">
+              <ElInput
+                v-model="formData.tektonConfig.serviceAccountName"
+                :disabled="submitLoading"
+                placeholder="可选，必须已存在"
+              />
+            </ElFormItem>
+            <ElFormItem label="配置说明">
+              <div class="form-tip">
+                Pipeline 和 PipelineRun 固定使用 devops-项目编码命名空间，平台会自动创建；Task
+                命名空间在 Tekton 渠道实例中维护。
+              </div>
+              <div v-if="!selectedTektonTaskNamespace" class="form-tip is-warning">
+                请先到渠道中心配置 Task 命名空间。
+              </div>
+            </ElFormItem>
+          </template>
+          <ElFormItem v-else label="绑定配置" prop="bindingConfig">
+            <ElInput
+              v-model="formData.bindingConfig"
+              :disabled="submitLoading"
+              type="textarea"
+              :rows="4"
+              placeholder="请输入 JSON 配置，非必填"
             />
           </ElFormItem>
-        </template>
-        <ElFormItem v-else label="绑定配置" prop="bindingConfig">
-          <ElInput
-            v-model="formData.bindingConfig"
-            :disabled="submitLoading"
-            type="textarea"
-            :rows="4"
-            placeholder="请输入 JSON 配置，非必填"
-          />
-        </ElFormItem>
+        </div>
       </ElForm>
       <template #footer>
         <ElButton :disabled="submitLoading || dialogLoading" @click="dialogVisible = false">
@@ -325,7 +326,8 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, onActivated, onMounted, reactive, ref } from 'vue'
+  import { computed, onActivated, onMounted, reactive, ref, watch } from 'vue'
+  import { storeToRefs } from 'pinia'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import type { FormInstance, FormRules } from 'element-plus'
   import { Link, RefreshRight } from '@element-plus/icons-vue'
@@ -333,10 +335,8 @@
   import {
     addDevopsProjectChannelApi,
     deleteDevopsProjectChannelBindingApi,
-    listDevopsProjectApi,
     listDevopsProjectChannelBindingApi,
     updateDevopsProjectChannelBindingApi,
-    type DevopsProject,
     type DevopsProjectChannelBinding
   } from '@/api/devops/project'
   import {
@@ -349,6 +349,7 @@
     listDevopsCredentialApi,
     type DevopsCredential
   } from '@/api/devops/channel'
+  import { useDevopsProjectStore } from '@/store/modules/devopsProject'
 
   defineOptions({ name: 'DevopsProjectChannel' })
 
@@ -359,13 +360,13 @@
   const dialogVisible = ref(false)
   const dialogMode = ref<'add' | 'edit'>('add')
   const formRef = ref<FormInstance>()
-  const projects = ref<DevopsProject[]>([])
   const groups = ref<DevopsChannelGroup[]>([])
   const channels = ref<DevopsChannel[]>([])
   const channelTypes = ref<DevopsChannelType[]>([])
   const credentials = ref<DevopsCredential[]>([])
   const bindings = ref<DevopsProjectChannelBinding[]>([])
-  const selectedProjectId = ref('')
+  const devopsProjectStore = useDevopsProjectStore()
+  const { projects, selectedProject, selectedProjectId } = storeToRefs(devopsProjectStore)
   const editingBinding = ref<DevopsProjectChannelBinding | null>(null)
 
   const defaultForm = () => ({
@@ -394,6 +395,10 @@
   }
 
   const defaultBindingCount = computed(() => bindings.value.filter((item) => item.isDefault).length)
+  const selectedProjectLabel = computed(() => {
+    if (!selectedProject.value) return ''
+    return `${selectedProject.value.name}（${selectedProject.value.code}）`
+  })
   const visibleGroups = computed(() =>
     groups.value.filter((item) => item.status === 1 && groupBindings(item.code).length > 0)
   )
@@ -658,18 +663,14 @@
   const getBaseData = async () => {
     baseLoading.value = true
     try {
-      const [projectRes, groupRes, channelRes] = await Promise.all([
-        listDevopsProjectApi({ page: 1, pageSize: 200, status: 1 }),
+      await devopsProjectStore.fetchProjects(true)
+      const [groupRes, channelRes] = await Promise.all([
         listDevopsChannelGroupApi({ page: 1, pageSize: 200, status: 1 }),
         listDevopsChannelApi({ page: 1, pageSize: 200, status: 1 })
       ])
-      projects.value = projectRes.items || []
       groups.value = (groupRes.items || []).sort((a, b) => a.sortOrder - b.sortOrder)
       channels.value = (channelRes.items || []).filter((item) => !item.isSystem)
       await loadChannelTypesForChannels(channels.value)
-      if (!selectedProjectId.value && projects.value.length > 0) {
-        selectedProjectId.value = projects.value[0].id
-      }
     } finally {
       baseLoading.value = false
     }
@@ -698,10 +699,6 @@
   const refreshAll = async () => {
     await getBaseData()
     await getBindings()
-  }
-
-  const handleProjectChange = () => {
-    getBindings()
   }
 
   const hasBuildDefault = () =>
@@ -760,8 +757,6 @@
       dialogLoading.value = false
     }
   }
-
-  const handleDialogProjectChange = () => {}
 
   const handleDialogGroupChange = async () => {
     Object.assign(formData, {
@@ -831,7 +826,6 @@
           status: formData.status
         })
       }
-      selectedProjectId.value = formData.projectId
       ElMessage.success(dialogMode.value === 'add' ? '绑定成功' : '保存成功')
       dialogVisible.value = false
       await getBindings()
@@ -849,12 +843,6 @@
     await deleteDevopsProjectChannelBindingApi(row.id)
     ElMessage.success('删除成功')
     await getBindings()
-  }
-
-  const handleProjectSelectVisibleChange = async (visible: boolean) => {
-    if (visible) {
-      await getBaseData()
-    }
   }
 
   const handleBindingSourceVisibleChange = async (visible: boolean) => {
@@ -879,6 +867,9 @@
     }
     refreshAll()
   })
+  watch(selectedProjectId, () => {
+    getBindings()
+  })
 </script>
 
 <style lang="scss" scoped>
@@ -892,40 +883,52 @@
 
   .page-toolbar {
     display: grid;
-    grid-template-columns: minmax(280px, 360px) minmax(320px, 1fr) auto;
-    gap: 12px;
-    align-items: stretch;
+    grid-template-columns: minmax(140px, 1fr) minmax(320px, 440px) auto;
+    gap: 16px;
+    align-items: center;
+    padding: 14px 16px;
     margin-bottom: 12px;
-  }
-
-  .project-select-panel,
-  .summary-item {
-    padding: 14px;
     background: var(--el-bg-color);
     border: 1px solid var(--el-border-color-light);
     border-radius: 8px;
   }
 
-  .toolbar-label,
-  .summary-item span {
-    display: block;
-    margin-bottom: 8px;
-    font-size: 13px;
-    color: var(--el-text-color-secondary);
+  .toolbar-title {
+    min-width: 0;
   }
 
-  .project-select {
-    width: 100%;
+  .toolbar-title h2 {
+    margin: 0;
+    overflow: hidden;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 24px;
+    color: var(--el-text-color-primary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .summary-item {
+    min-width: 0;
+    padding: 2px 14px;
+    border-left: 1px solid var(--el-border-color-lighter);
+  }
+
+  .summary-item span {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--el-text-color-secondary);
   }
 
   .summary-list {
     display: grid;
     grid-template-columns: repeat(3, minmax(100px, 1fr));
-    gap: 10px;
   }
 
   .summary-item strong {
-    font-size: 22px;
+    font-size: 20px;
     line-height: 1;
     color: var(--el-text-color-primary);
   }
@@ -934,6 +937,7 @@
     display: flex;
     gap: 8px;
     align-items: center;
+    justify-content: flex-end;
   }
 
   .binding-scroll {
@@ -961,7 +965,7 @@
   .group-section-head {
     display: flex;
     gap: 12px;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     margin-bottom: 12px;
   }
@@ -1114,11 +1118,52 @@
   }
 
   .bind-form-alert {
-    margin-bottom: 16px;
+    margin: 0 0 12px;
+  }
+
+  .dialog-context {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    background: var(--el-fill-color-extra-light);
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 8px;
+  }
+
+  .dialog-context span {
+    font-size: 13px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .dialog-context strong {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--el-text-color-primary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .form-section {
+    padding: 12px 14px 2px;
+    margin-bottom: 14px;
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 8px;
+  }
+
+  .form-section-title {
+    margin-bottom: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    color: var(--el-text-color-primary);
   }
 
   .form-tip {
-    margin-top: 6px;
     font-size: 12px;
     line-height: 18px;
     color: var(--el-text-color-secondary);
@@ -1140,18 +1185,42 @@
     overflow-y: auto;
   }
 
+  :deep(.el-dialog__body .el-form-item__label) {
+    font-weight: 500;
+  }
+
   @media (width <= 960px) {
     .page-toolbar {
       grid-template-columns: 1fr;
     }
 
-    .toolbar-actions {
-      justify-content: flex-end;
+    .summary-list {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .summary-item:first-child {
+      border-left: 0;
     }
 
     .group-section-head {
       flex-direction: column;
       align-items: flex-start;
+    }
+  }
+
+  @media (width <= 720px) {
+    :deep(.el-dialog) {
+      width: calc(100vw - 24px) !important;
+    }
+
+    :deep(.el-col-12) {
+      max-width: 100%;
+      flex: 0 0 100%;
+    }
+
+    .dialog-context {
+      grid-template-columns: 1fr;
+      gap: 4px;
     }
   }
 </style>

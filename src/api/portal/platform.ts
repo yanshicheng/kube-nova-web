@@ -62,18 +62,6 @@ export interface PlatformSearchResponse {
   total: number // 总数
 }
 
-/** 用户绑定平台请求 */
-export interface PlatformBindUserRequest {
-  userId: number // 用户ID
-  platformIds: number[] // 平台ID列表
-}
-
-/** 用户解绑平台请求 */
-export interface PlatformUnbindUserRequest {
-  userId: number // 用户ID
-  platformIds: number[] // 平台ID列表
-}
-
 /** 获取平台下用户请求 */
 export interface PlatformGetUsersRequest {
   platformId: number // 平台ID
@@ -85,6 +73,11 @@ export interface PlatformGetUsersRequest {
 export interface PlatformGetUsersResponse {
   userIds: number[] // 用户ID列表
   total: number // 总数
+}
+
+/** 获取用户可访问平台请求 */
+export interface PlatformGetUserPlatformsRequest {
+  projectId?: number // 项目ID
 }
 
 // ========== API 接口 ==========
@@ -213,36 +206,14 @@ export async function getAllEnabledPlatformsApi() {
 }
 
 /**
- * 用户绑定平台
- * @param data 绑定请求参数
- * @returns 操作结果
+ * 获取用户可访问的平台列表
+ * @param params 查询参数
+ * @returns 用户可访问的平台列表
  */
-export async function bindUserPlatformApi(data: PlatformBindUserRequest) {
-  return request.post<string>({
-    url: `${PLATFORM_BASE_PATH}/user/bind`,
-    data
-  })
-}
-
-/**
- * 用户解绑平台
- * @param data 解绑请求参数
- * @returns 操作结果
- */
-export async function unbindUserPlatformApi(data: PlatformUnbindUserRequest) {
-  return request.post<string>({
-    url: `${PLATFORM_BASE_PATH}/user/unbind`,
-    data
-  })
-}
-
-/**
- * 获取用户绑定的平台列表
- * @returns 用户绑定的平台列表
- */
-export async function getUserPlatformsApi() {
+export async function getUserPlatformsApi(params?: PlatformGetUserPlatformsRequest) {
   return request.get<PlatformSysPlatform[]>({
-    url: `${PLATFORM_BASE_PATH}/user/platforms`
+    url: `${PLATFORM_BASE_PATH}/user/platforms`,
+    params
   })
 }
 

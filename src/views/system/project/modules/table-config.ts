@@ -14,6 +14,8 @@ interface Project {
 interface TableConfigHandlers {
   handleEditProject: (row: Project) => void
   handleDeleteProject: (id: number) => void
+  handleProjectMembers: (row: Project) => void
+  handleProjectPlatforms: (row: Project) => void
 }
 
 export function useProjectTableConfig() {
@@ -35,7 +37,8 @@ export function useProjectTableConfig() {
   }
 
   const createTableColumns = (handlers: TableConfigHandlers) => {
-    const { handleEditProject, handleDeleteProject } = handlers
+    const { handleEditProject, handleDeleteProject, handleProjectMembers, handleProjectPlatforms } =
+      handlers
 
     const allColumns = [
       {
@@ -84,7 +87,7 @@ export function useProjectTableConfig() {
       {
         prop: 'operation',
         label: '操作',
-        width: 160,
+        width: 280,
         fixed: 'right' as const,
         visible: true,
         formatter: (row: Record<string, any>): VNode => {
@@ -94,6 +97,27 @@ export function useProjectTableConfig() {
           const isAnyLoading = isDeleting || submitLoading.value
 
           return h('div', { class: 'table-operation-buttons' }, [
+            h(
+              ElButton,
+              {
+                type: 'primary',
+                size: 'small',
+                disabled: isAnyLoading || isSystemProject,
+                onClick: () => handleProjectMembers(project)
+              },
+              () => '成员'
+            ),
+            h(
+              ElButton,
+              {
+                type: 'success',
+                size: 'small',
+                disabled: isAnyLoading || isSystemProject,
+                onClick: () => handleProjectPlatforms(project),
+                style: 'margin-left: 8px;'
+              },
+              () => '平台'
+            ),
             h(
               ElTooltip,
               {
